@@ -88,8 +88,10 @@ for (const [name, pathname] of [
 }
 
 await test('downloads Maven Central files from its mirror', async () => {
-  await call('/maven/repo1.maven.org/maven2/org/dyn4j/dyn4j/5.0.2/dyn4j-5.0.2.jar')
-  assert.equal(upstreamRequests[0].url, 'https://maven-central.storage-download.googleapis.com/maven2/org/dyn4j/dyn4j/5.0.2/dyn4j-5.0.2.jar')
+  for (const host of ['repo1.maven.org', 'repo.maven.apache.org']) {
+    await call(`/maven/${host}/maven2/org/dyn4j/dyn4j/5.0.2/dyn4j-5.0.2.jar`)
+    assert.equal(upstreamRequests[0].url, 'https://maven-central.storage-download.googleapis.com/maven2/org/dyn4j/dyn4j/5.0.2/dyn4j-5.0.2.jar')
+  }
 })
 
 await test('rejects uploads to a maven repository', async () => {

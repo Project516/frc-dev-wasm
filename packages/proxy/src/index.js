@@ -27,6 +27,7 @@ export const MAVEN_REPOSITORIES = [
   'https://maven.revrobotics.com/',
   'https://packages.lumynlabs.com/repo/',
   'https://plugins.gradle.org/m2/',
+  'https://repo.maven.apache.org/maven2/',
   'https://repo1.maven.org/maven2/',
   'https://shenzhen-robotics-alliance.github.io/maple-sim/vendordep/repos/releases/',
   'https://software.thethriftybot.com/maven/',
@@ -37,7 +38,8 @@ export const MAVEN_REPOSITORIES = [
 ]
 
 // Maven Central blocks Cloudflare's shared outgoing addresses, so its files come from Google's copy.
-const MIRRORS = { 'https://repo1.maven.org/maven2/': 'https://maven-central.storage-download.googleapis.com/maven2/' }
+const CENTRAL_MIRROR = 'https://maven-central.storage-download.googleapis.com/maven2/'
+const MIRRORS = { 'https://repo.maven.apache.org/maven2/': CENTRAL_MIRROR, 'https://repo1.maven.org/maven2/': CENTRAL_MIRROR }
 
 const ARTIFACT = /(\.(jar|pom|module|json|sha1|sha256|md5)|\/maven-metadata\.xml)$/
 const GIT_SERVICES = ['git-upload-pack', 'git-receive-pack']

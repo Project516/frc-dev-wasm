@@ -16,5 +16,4 @@ export class TelemetryReporter {
     return Promise.resolve()
   }
 }
-export const httpsOverHttp = unavailable('tunnel')
 export default TelemetryReporter

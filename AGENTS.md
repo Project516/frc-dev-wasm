@@ -253,7 +253,10 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   repositories. The GitHub extension (Clone from GitHub, Publish to GitHub) signs in
   through a `github` authentication provider the IDE registers
   (`apps/ide/src/git/githubSessions.ts`), backed by the token and sign-in gh and git
-  use.
+  use. Its GitHub API calls go through the extension host's `@vscode/internal-github`
+  module, which the workbench's GitHub service
+  (`@codingame/monaco-vscode-github-service-override`, in `apps/ide/src/setup.ts`) serves
+  to built-in extensions. The bundle leaves that module external.
 - `packages/vscode-wpilib`: the WPILib VS Code extension (vscode-wpilib, the release each
   season's installer ships), built per season (`build.mjs`, `--year`) into
   `runtime/<year>/vscode-wpilib/` and bundled for the browser: its TypeScript at the

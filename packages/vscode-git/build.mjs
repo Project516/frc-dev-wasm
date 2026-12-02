@@ -7,7 +7,7 @@ import path from 'node:path'
 import { rolldown } from 'rolldown'
 
 // The commit of VS Code that @codingame/monaco-vscode-api is built from
-const VSCODE_COMMIT = 'c4453f8ea430795f941c1b2ff6c9321135a74a02'
+const VSCODE_COMMIT = '661626d0e72f97806550790a98fb87116c9db825'
 const HERE = import.meta.dirname
 const ROOT = path.resolve(HERE, '..', '..')
 const WORK = path.join(ROOT, '.cache', 'vscode-git')
@@ -38,6 +38,7 @@ const alias = {
   fs: shim('fs.js'),
   'fs/promises': shim('fs-promises.js'),
   os: shim('os.js'),
+  'node:module': shim('module.js'),
   http: shim('unavailable.js'),
   crypto: shim('unavailable.js'),
   '@vscode/fs-copyfile': shim('unavailable.js'),
@@ -46,8 +47,6 @@ const alias = {
   querystring: shim('small.js'),
   util: shim('small.js'),
   which: shim('which.js'),
-  https: shim('https.js'),
-  tunnel: shim('unavailable.js'),
   timers: shim('timers.js'),
   path: dep('path-browserify'),
   events: dep('events'),
@@ -65,7 +64,7 @@ async function build(name, entry, copy, nlsEdits = () => ({})) {
   const bundle = await rolldown({
     input: path.join(ext, 'src', entry),
     platform: 'browser',
-    external: ['vscode'],
+    external: ['vscode', '@vscode/internal-github'],
     // The extension's sources are outside this package, so its node_modules is searched as well
     resolve: { modules: ['node_modules', path.join(HERE, 'node_modules')], alias },
     transform: {

@@ -6,10 +6,13 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { rolldown } from 'rolldown'
 
-// The commit of VS Code that @codingame/monaco-vscode-api is built from
-const VSCODE_COMMIT = '661626d0e72f97806550790a98fb87116c9db825'
 const HERE = import.meta.dirname
 const ROOT = path.resolve(HERE, '..', '..')
+// The commit of VS Code that the workbench (@codingame/monaco-vscode-api) is built from, so a workbench update
+// needs no change here
+const PRODUCT = path.join(ROOT, 'apps/ide/node_modules/@codingame/monaco-vscode-api/vscode/src/vs/platform/product/common/product.js')
+const VSCODE_COMMIT = fs.readFileSync(PRODUCT, 'utf8').match(/\bcommit: '([0-9a-f]{40})'/)?.[1]
+if (!VSCODE_COMMIT) throw new Error(`no VS Code commit in ${PRODUCT}; run pnpm install`)
 const WORK = path.join(ROOT, '.cache', 'vscode-git')
 const REPO = path.join(WORK, 'vscode')
 const OUT = path.join(ROOT, 'apps', 'ide', 'public', 'runtime', 'vscode-git')

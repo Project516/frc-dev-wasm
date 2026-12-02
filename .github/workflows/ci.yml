@@ -295,3 +295,12 @@ jobs:
             packages/*/test-results
           if-no-files-found: ignore
           retention-days: 7
+
+  # The check master requires: fails when the checks or a suite group failed, passes when they passed or were skipped
+  ci:
+    if: always()
+    needs: [changes, checks, suites]
+    runs-on: ubuntu-latest
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

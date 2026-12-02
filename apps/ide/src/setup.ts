@@ -11,6 +11,7 @@ import getExplorerServiceOverride from '@codingame/monaco-vscode-explorer-servic
 import getExtensionGalleryServiceOverride from '@codingame/monaco-vscode-extension-gallery-service-override'
 import getExtensionServiceOverride from '@codingame/monaco-vscode-extensions-service-override'
 import getFilesServiceOverride from '@codingame/monaco-vscode-files-service-override'
+import getGitHubServiceOverride from '@codingame/monaco-vscode-github-service-override'
 import getKeybindingsServiceOverride from '@codingame/monaco-vscode-keybindings-service-override'
 import getLanguagesServiceOverride from '@codingame/monaco-vscode-languages-service-override'
 import getLifecycleServiceOverride from '@codingame/monaco-vscode-lifecycle-service-override'
@@ -129,6 +130,7 @@ const services: IEditorOverrideServices = {
   ...getLogServiceOverride(),
   ...getExtensionServiceOverride({ enableWorkerExtensionHost: true }),
   ...getFilesServiceOverride(),
+  ...getGitHubServiceOverride(),
   ...getConfigurationServiceOverride(),
   ...getModelServiceOverride(),
   ...getNotificationServiceOverride(),

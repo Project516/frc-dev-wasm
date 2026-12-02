@@ -330,10 +330,38 @@ export async function browserTests({ root, check }) {
 
     // VS Code's GitHub extension, against a stand-in for api.github.com
     if (want('github')) {
-      const repo = { id: 1, name: 'robot', full_name: 'tester/robot', owner: { login: 'tester', type: 'User' }, clone_url: 'https://github.com/tester/robot.git', private: false, description: 'A robot', pushed_at: '2026-01-01T00:00:00Z', default_branch: 'main' }
+      // The workbench's GitHub client rejects responses that lack the fields GitHub sends
+      const owner = { id: 7, node_id: 'U_7', login: 'tester', type: 'User', avatar_url: '', html_url: 'https://github.com/tester' }
+      const repo = {
+        id: 1,
+        node_id: 'R_1',
+        name: 'robot',
+        full_name: 'tester/robot',
+        owner,
+        private: false,
+        html_url: 'https://github.com/tester/robot',
+        url: 'https://api.github.com/repos/tester/robot',
+        description: 'A robot',
+        fork: false,
+        clone_url: 'https://github.com/tester/robot.git',
+        ssh_url: 'git@github.com:tester/robot.git',
+        archived: false,
+        disabled: false,
+        language: null,
+        stargazers_count: 0,
+        pushed_at: '2026-01-01T00:00:00Z',
+        default_branch: 'main'
+      }
       const { context, page } = await newPage(undefined, (route) => {
         const path = new URL(route.request().url()).pathname
-        const body = path === '/user' ? { login: 'tester', id: 7 } : path === '/user/repos' ? [repo] : path.startsWith('/search/') ? { total_count: 1, items: [repo] } : {}
+        const body =
+          path === '/user'
+            ? { ...owner, name: null, email: null, bio: null, location: null }
+            : path === '/user/repos'
+              ? [repo]
+              : path.startsWith('/search/')
+                ? { total_count: 1, incomplete_results: false, items: [{ ...repo, score: 1 }] }
+                : {}
         return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) })
       })
       const cloneFromGitHub = async () => {

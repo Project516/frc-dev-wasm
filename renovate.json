@@ -8,6 +8,11 @@
   "rangeStrategy": "pin",
   "packageRules": [
     {
+      "description": "Updates merge themselves once the ci check passes, which master requires; majors wait for review",
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest", "lockFileMaintenance"],
+      "automerge": true
+    },
+    {
       "description": "Node stays a range: the project supports any Node 26 or newer (engines), and .nvmrc names the major",
       "matchDepNames": ["node"],
       "rangeStrategy": "auto"

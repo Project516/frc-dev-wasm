@@ -55,7 +55,8 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   natives, and exposes NetworkTables to dashboards. Like a robot's own server, the
   IDE's NT4 server serves only while a robot program runs: it refuses connections
   before, and drops them when the program stops, so dashboards show disconnected
-  and reconnect on the next run. `Nt4JvmClient` connects a
+  and reconnect on the next run. It sends a client's values at the smallest `periodic` of its subscriptions
+  (default 100 ms, at least 20 ms), keeping every value for an `all` subscription. `Nt4JvmClient` connects a
   Swing tool's NetworkTables client (SmartDashboard) to the same NT4 server. DataLogs a robot program
   writes are copied into the project's `logs/` folder when it exits.
   `vendor.ts` (`VendorLibraries`) gets vendor jars: the site does not serve
@@ -199,7 +200,9 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
     and writes them through `/ws`), and in the browser without a project. The
     GUI draws at most 30 frames per second, and 10 after a second without input
     (a connected gamepad counts as input), because the robot JVM shares its thread
-    and presenting the canvas is the expensive part. In 2027 the Teleoperated entry only
+    and presenting the canvas is the expensive part. While the IDE hides the tab (`data-hidden` on the
+    frame, set in `apps/ide/src/frc/toolView.ts`) the frames and the driver station run as before, but the
+    canvas is drawn only 4 times a second. In 2027 the Teleoperated entry only
     selects the mode and the Enable button enables the robot, once the program has started
     (the Mirror sets it). Op modes are mirrored through three DriverStation keys of ours
     (`>opmode`, `<opmode_options`, `<program_state`, see `docs/bridge-protocol.md`), so the OpMode

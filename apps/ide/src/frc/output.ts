@@ -2,6 +2,27 @@ import type * as vscode from 'vscode'
 
 const NAME = 'WPILib'
 
+// Collects text and writes it at most once per `delayMs`. Call flush before any other write to the same sink.
+export function batchWrites(write: (text: string) => void, delayMs = 50) {
+  let pending = ''
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const flush = () => {
+    clearTimeout(timer)
+    timer = undefined
+    if (!pending) return
+    const text = pending
+    pending = ''
+    write(text)
+  }
+  return {
+    push(text: string) {
+      pending += text
+      timer ??= setTimeout(flush, delayMs)
+    },
+    flush
+  }
+}
+
 // A pseudoterminal that build and simulation output goes to, mirrored in an output channel.
 export function createOutput(api: typeof vscode) {
   const channel = api.window.createOutputChannel(NAME)

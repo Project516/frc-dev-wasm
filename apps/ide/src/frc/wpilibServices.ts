@@ -39,6 +39,7 @@ import {
 import type * as vscode from 'vscode'
 import { NotRobotProject, type FrcHost, type FrcServices, type FrcTool, type RunOptions } from './services'
 import { compileKey, storeBuild, storedBuild } from './buildCache'
+import { batchWrites } from './output'
 import { serveToolFiles } from './toolFiles'
 import { openSwingTool, openTool } from './toolView'
 import { createVendorSupport, type VendorSupport } from './vendorLibraries'
@@ -403,11 +404,17 @@ export function createWpilibServices(host: FrcHost): FrcServices {
       setStatus('starting')
       simRoot = built.root.path
       if (options.gui ?? true) await host.showSimGui(simYear)
-      robotWrite = write
+      const robotOutput = batchWrites(write)
+      const writeNow = (text: string) => {
+        robotOutput.flush()
+        write(text)
+      }
+      robotWrite = robotOutput.push
       let ended = false
       const end = () => {
         if (ended) return
         ended = true
+        robotOutput.flush()
         host.closeSimGui()
         if (endRun === end) {
           endRun = undefined
@@ -430,15 +437,15 @@ export function createWpilibServices(host: FrcHost): FrcServices {
             if (status === 'starting') setStatus('running')
             onRobotMessages(messages)
           },
-          onOutput: (text) => write(`${text}\n`),
+          onOutput: (text) => writeNow(`${text}\n`),
           onLogFiles: async (files) => {
             for (const file of files.filter((f) => isLogFile(f.path))) {
               await api.workspace.fs.writeFile(api.Uri.joinPath(built.root, file.path), file.data)
-              write(`Saved ${file.path}\n`)
+              writeNow(`Saved ${file.path}\n`)
             }
           },
           onExit: (code) => {
-            write(`\nRobot program exited with code ${code}\n`)
+            writeNow(`\nRobot program exited with code ${code}\n`)
             end()
             if (robot) {
               robot = undefined

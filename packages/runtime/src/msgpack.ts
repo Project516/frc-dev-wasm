@@ -1,6 +1,11 @@
 // The MessagePack subset NT4 uses. Numbers need an explicit encoding because
 // NT4 sends a double as float 64 even when its value is a whole number.
 
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+const TWO_32 = 2 ** 32;
+
+/** Writes one message set. Do not write to it after `finish`. */
 export class Writer {
   private buf = new Uint8Array(256);
   private view = new DataView(this.buf.buffer);
@@ -30,7 +35,17 @@ export class Writer {
       else if (v < 0x10000) (this.buf[this.len++] = 0xcd), this.view.setUint16(this.len, v), (this.len += 2);
       else (this.buf[this.len++] = 0xce), this.view.setUint32(this.len, v), (this.len += 4);
     } else if (v >= -0x80000000 && v < 0) (this.buf[this.len++] = 0xd2), this.view.setInt32(this.len, v), (this.len += 4);
-    else (this.buf[this.len++] = v < 0 ? 0xd3 : 0xcf), this.view.setBigInt64(this.len, BigInt(Math.trunc(v))), (this.len += 8);
+    else {
+      this.buf[this.len++] = v < 0 ? 0xd3 : 0xcf;
+      const n = Math.trunc(v);
+      if (Number.isSafeInteger(n)) {
+        // Two words, since a BigInt per timestamp is slow. A negative high word wraps to two's complement.
+        const high = Math.floor(n / TWO_32);
+        this.view.setUint32(this.len, high);
+        this.view.setUint32(this.len + 4, n - high * TWO_32);
+      } else this.view.setBigInt64(this.len, BigInt(n));
+      this.len += 8;
+    }
   }
 
   f64(v: number) {
@@ -56,7 +71,7 @@ export class Writer {
   }
 
   str(v: string) {
-    const bytes = new TextEncoder().encode(v);
+    const bytes = encoder.encode(v);
     const n = bytes.length;
     this.reserve(5 + n);
     if (n < 32) this.buf[this.len++] = 0xa0 | n;
@@ -89,9 +104,7 @@ export class Writer {
   }
 
   finish(): Uint8Array {
-    const out = this.buf.slice(0, this.len);
-    this.len = 0;
-    return out;
+    return this.buf.subarray(0, this.len);
   }
 }
 
@@ -100,7 +113,6 @@ export type Unpacked = null | boolean | number | string | Uint8Array | Unpacked[
 /** Decodes every MessagePack value in `data`, in order. */
 export function unpackAll(data: Uint8Array): Unpacked[] {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-  const decoder = new TextDecoder();
   let pos = 0;
 
   const bytes = (n: number) => {
@@ -140,11 +152,11 @@ export function unpackAll(data: Uint8Array): Unpacked[] {
       case 0xcc: return data[pos++];
       case 0xcd: v = view.getUint16(pos); pos += 2; return v;
       case 0xce: v = view.getUint32(pos); pos += 4; return v;
-      case 0xcf: v = Number(view.getBigUint64(pos)); pos += 8; return v;
+      case 0xcf: v = view.getUint32(pos) * TWO_32 + view.getUint32(pos + 4); pos += 8; return v;
       case 0xd0: v = view.getInt8(pos); pos += 1; return v;
       case 0xd1: v = view.getInt16(pos); pos += 2; return v;
       case 0xd2: v = view.getInt32(pos); pos += 4; return v;
-      case 0xd3: v = Number(view.getBigInt64(pos)); pos += 8; return v;
+      case 0xd3: v = view.getInt32(pos) * TWO_32 + view.getUint32(pos + 4); pos += 8; return v;
       case 0xd9: return decoder.decode(bytes(data[pos++]));
       case 0xda: v = view.getUint16(pos); pos += 2; return decoder.decode(bytes(v));
       case 0xdb: v = view.getUint32(pos); pos += 4; return decoder.decode(bytes(v));

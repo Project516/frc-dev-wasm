@@ -81,8 +81,11 @@ EM_JS(void, frc_sim_connect, (), {
   Module.frcSim = { host };
   if (!host) return;
   const status = (s) => (s === 'running' ? 2 : s === 'starting' ? 1 : 0);
+  // Same types as IsRobotDevice, dropped before the JSON round trip into C++.
+  const ignored = new Set(['console', 'exit', 'hello', 'stop']);
   const receive = (messages) => {
-    if (messages.length) ccall('frc_sim_receive', null, ['string'], [JSON.stringify(messages)]);
+    const robot = messages.filter((m) => !ignored.has(m.type) && !m.type.startsWith('nt.'));
+    if (robot.length) ccall('frc_sim_receive', null, ['string'], [JSON.stringify(robot)]);
   };
   receive(host.snapshot());
   ccall('frc_sim_status', null, ['number'], [status(host.status())]);

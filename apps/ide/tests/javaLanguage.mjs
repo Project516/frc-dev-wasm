@@ -143,8 +143,9 @@ try {
   await prompt.locator('.monaco-button', { hasText: 'Turn On' }).click()
 
   // A file added after the language server started reaches it through the file watcher
-  await shell(`d=$(echo src/main/java/*/robot) && (grep -m1 '^package' $d/Robot.java; printf '%s\\n' ${CHECK_LINES.map((line) => `'${line}'`).join(' ')}) > $d/JavaLanguageCheck.java`)
-  await openFile('JavaLanguageCheck.java')
+  // `code` opens it directly: Quick Open's file index can take over a minute to list a new file
+  await shell(`d=$(echo src/main/java/*/robot) && (grep -m1 '^package' $d/Robot.java; printf '%s\\n' ${CHECK_LINES.map((line) => `'${line}'`).join(' ')}) > $d/JavaLanguageCheck.java && code $d/JavaLanguageCheck.java`)
+  await page.locator('.tab.active', { hasText: 'JavaLanguageCheck.java' }).waitFor({ timeout: 30_000 })
   const diagnosed = await waitForDiagnostic(turnedOn)
   check('the Problems view shows the type error of a new file', true, `${diagnosed} after turning it on`)
   check('the type error comes from the Java language server', (await problems()).some((row) => /Type mismatch: cannot convert from String to int/.test(row)), JSON.stringify(await problems()))

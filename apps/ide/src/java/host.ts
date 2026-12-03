@@ -19,7 +19,9 @@ const dataFolder = (path: string) => path.replace(/[^A-Za-z0-9.-]/g, (c) => `_${
 type Extensions = JavaHost['extensions']
 
 export function createJavaHost(api: typeof vscode, services: FrcServices, year: string, extensions: Extensions, log: (text: string) => void): JavaHost {
-  const root = api.workspace.workspaceFolders![0].uri
+  const folder = api.workspace.workspaceFolders?.[0]
+  if (!folder) throw new Error('Java language support needs an open folder')
+  const root = folder.uri
   const listeners = new Set<() => void>()
   // Vendor jars of the project by their path in the VM. They are written to the VM when it starts and when they change.
   const vendorJars = new Map<string, VendorJar>()
@@ -120,7 +122,6 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
       const jar = request.args.indexOf('-jar')
       const launcher = jar >= 0 ? request.args[jar + 1] : undefined
       if (!launcher || !assets) throw new Error('The Java language server did not get a launcher or a project')
-      const vmArgument = (prefix: string) => request.args.find((arg) => arg.startsWith(prefix))
       const watchers = [...watchSources(), ...watchProject()]
       let exited = false
       const exit = (code: number) => {
@@ -142,7 +143,8 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         // The configuration folder is rewritten at every start. The data folder keeps the language server's index of the
         // project and the JDK between visits.
         args: ['-configuration', '/tmp/jdtls-configuration', '-data', `/files/frcdevwasm/jdtls/${dataFolder(root.path)}`],
-        maxHeap: vmArgument('-Xmx')?.slice('-Xmx'.length).toLowerCase(),
+        // The JVM's own form, such as -Xmx2G
+        maxHeap: request.args.map((arg) => /^-Xmx(\d+[kmgt]?)$/i.exec(arg)?.[1]).find((size) => size !== undefined)?.toLowerCase(),
         files: await javaFiles(),
         libraries: await newLibraries(),
         onStdout: request.stdout,

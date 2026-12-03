@@ -52,7 +52,11 @@ export async function registerVscodeJava(api: typeof vscode, services: FrcServic
   const startOnce = () => {
     if (started) return
     started = true
-    start(api, services, year, log).catch((error: unknown) => log(`Java language support did not start: ${String(error)}\n`))
+    start(api, services, year, log).catch((error: unknown) => {
+      // Turning the setting off and on again tries again
+      started = false
+      log(`Java language support did not start: ${String(error)}\n`)
+    })
   }
   api.workspace.onDidChangeConfiguration((event) => {
     if (!event.affectsConfiguration(`wpilib.${SETTING}`)) return

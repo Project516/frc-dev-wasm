@@ -31,6 +31,7 @@ if (fs.existsSync(stamp) && fs.readFileSync(stamp, 'utf8') === COMMIT && copied 
   process.exit(0)
 }
 
+fs.rmSync(stamp, { force: true })
 const run = (cmd, args, env) => execFileSync(cmd, args, { cwd: SOURCE, stdio: 'inherit', env: { ...process.env, ...env } })
 fs.rmSync(SOURCE, { recursive: true, force: true })
 fs.mkdirSync(SOURCE, { recursive: true })

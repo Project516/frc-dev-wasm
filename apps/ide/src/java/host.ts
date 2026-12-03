@@ -24,7 +24,9 @@ const CLEAN_KEY = 'frc-dev-wasm.java-clean.'
 type Extensions = JavaHost['extensions']
 
 export function createJavaHost(api: typeof vscode, services: FrcServices, year: string, extensions: Extensions, log: (text: string) => void): JavaHost {
-  const root = api.workspace.workspaceFolders![0].uri
+  const folder = api.workspace.workspaceFolders?.[0]
+  if (!folder) throw new Error('Java language support needs an open folder')
+  const root = folder.uri
   const listeners = new Set<() => void>()
   // Vendor jars of the project by their path in the VM. They are written to the VM when it starts and when they change.
   const vendorJars = new Map<string, VendorJar>()
@@ -32,11 +34,16 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
   let assets: RuntimeAssets | undefined
   let server: JdtlsServer | undefined
   let current = ''
+  // Changes seen while the server starts, sent once it runs
+  let early: WorkspaceChange[] | undefined
+  const send = (changes: WorkspaceChange[]) => (server ? server.changeFiles(changes) : early?.push(...changes))
 
   const exists = (path: string) => api.workspace.fs.stat(api.Uri.joinPath(root, path)).then(() => true, () => false)
 
   async function settings(): Promise<JavaProjectSettings> {
-    const libraries = await services.javaLibraries(root.path)
+    // Without the season's runtime there is no classpath; start() then reports that the server cannot start
+    const libraries = await services.javaLibraries(root.path).catch((error: unknown) => (log(`Java language support: ${String(error)}\n`), undefined))
+    if (!libraries) return { sourcePaths: [], referencedLibraries: { include: [], sources: {} } }
     assets = libraries.assets
     for (const jar of libraries.vendor) vendorJars.set(vendorJarPath(jar), jar)
     const vendor = libraries.vendor.map(vendorJarPath)
@@ -57,7 +64,9 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
       return (await Promise.all(found)).flat()
     }
     const uris = await walk(folder)
-    return Promise.all(uris.map(async (uri) => ({ path: uri.path, data: await api.workspace.fs.readFile(uri) })))
+    // A file deleted since the walk is left out; its delete event follows
+    const read = await Promise.all(uris.map((uri) => api.workspace.fs.readFile(uri).then((data) => ({ path: uri.path, data }), () => undefined)))
+    return read.filter((change) => change !== undefined)
   }
 
   const javaFiles = async () => (await Promise.all(SOURCE_FOLDERS.map((folder) => javaFilesIn(api.Uri.joinPath(root, folder))))).flat()
@@ -71,40 +80,46 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
   }
 
   // Keeps the VM's copy of the source files up to date. A deleted folder is one change: the VM deletes what is in it.
-  function watchSources(): vscode.Disposable[] {
+  function watchSources(refresh: () => void): vscode.Disposable[] {
+    const tests = api.Uri.joinPath(root, 'src/test/java').path
     const sources = api.workspace.createFileSystemWatcher(new api.RelativePattern(root, `{src,${GENERATED_SOURCES}}/**`))
     const write = (uri: vscode.Uri) => {
-      if (JAVA_FILE.test(uri.path)) void api.workspace.fs.readFile(uri).then((data) => server?.changeFiles([{ path: uri.path, data }]), () => undefined)
+      if (JAVA_FILE.test(uri.path)) void api.workspace.fs.readFile(uri).then((data) => send([{ path: uri.path, data }]), (error: unknown) => log(`Java language support: ${String(error)}\n`))
     }
     // A folder moved or unpacked in arrives as one event
-    sources.onDidCreate((uri) =>
-      JAVA_FILE.test(uri.path) ? write(uri) : void javaFilesIn(uri).then((changes) => server?.changeFiles(changes), (error: unknown) => log(`Java language support: ${String(error)}\n`))
-    )
+    sources.onDidCreate((uri) => {
+      // The first file of the test folder makes it a source folder
+      if (uri.path.startsWith(`${tests}/`) && !current.includes('"src/test/java"')) refresh()
+      if (JAVA_FILE.test(uri.path)) write(uri)
+      else void javaFilesIn(uri).then((changes) => send(changes), (error: unknown) => log(`Java language support: ${String(error)}\n`))
+    })
     sources.onDidChange(write)
-    sources.onDidDelete((uri) => server?.changeFiles([{ path: uri.path }]))
+    sources.onDidDelete((uri) => send([{ path: uri.path }]))
     return [sources]
   }
 
   // The libraries change with build.gradle and the vendordeps, and the test and generated folders with their first file
-  function watchProject(): vscode.Disposable[] {
+  function watchProject(): { refresh: () => void; disposables: vscode.Disposable[] } {
     let timer: ReturnType<typeof setTimeout> | undefined
     const refresh = () => {
       clearTimeout(timer)
       timer = setTimeout(() => {
         const before = current
-        void settings().then(async () => {
-          // The language server can fetch the new settings before this, so new jars are written either way
-          const added = server ? await newLibraries() : []
-          for (const { path, data } of added) server?.addLibrary(path, data)
-          if (current !== before || added.length > 0) for (const listener of listeners) listener()
-        }, (error: unknown) => log(`Java language support: ${String(error)}\n`))
+        void settings()
+          .then(async () => {
+            // The language server can fetch the new settings before this, so new jars are written either way
+            const added = server ? await newLibraries() : []
+            for (const { path, data } of added) server?.addLibrary(path, data)
+            if (current !== before || added.length > 0) for (const listener of listeners) listener()
+          })
+          .catch((error: unknown) => log(`Java language support: ${String(error)}\n`))
       }, REFRESH_DELAY_MS)
     }
     const watcher = api.workspace.createFileSystemWatcher(new api.RelativePattern(root, `{build.gradle,gradle.properties,vendordeps/*.json,src/test/java,${GENERATED_SOURCES}}`))
     watcher.onDidCreate(refresh)
     watcher.onDidChange(refresh)
     watcher.onDidDelete(refresh)
-    return [watcher, { dispose: () => clearTimeout(timer) }]
+    return { refresh, disposables: [watcher, { dispose: () => clearTimeout(timer) }] }
   }
 
   return {
@@ -118,8 +133,8 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
       const jar = request.args.indexOf('-jar')
       const launcher = jar >= 0 ? request.args[jar + 1] : undefined
       if (!launcher || !assets) throw new Error('The Java language server did not get a launcher or a project')
-      const vmArgument = (prefix: string) => request.args.find((arg) => arg.startsWith(prefix))
-      const watchers = [...watchSources(), ...watchProject()]
+      const project = watchProject()
+      const watchers = [...watchSources(project.refresh), ...project.disposables]
       let exited = false
       const exit = (code: number) => {
         if (exited) return
@@ -131,6 +146,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
       written.clear()
       const data = `/files/frcdevwasm/jdtls/${dataFolder(root.path)}`
       const clean = localStorage.getItem(CLEAN_KEY + dataFolder(root.path)) !== null
+      early = []
       const loader = assets.jvmLoader
       const started = async () => JdtlsServer.start({
         loader,
@@ -141,7 +157,8 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         // The configuration folder is rewritten at every start. The data folder keeps the language server's index of the
         // project and the JDK between visits.
         args: ['-configuration', '/tmp/jdtls-configuration', '-data', data],
-        maxHeap: vmArgument('-Xmx')?.slice('-Xmx'.length).toLowerCase(),
+        // The JVM's own form, such as -Xmx2G
+        maxHeap: request.args.map((arg) => /^-Xmx(\d+[kmgt]?)$/i.exec(arg)?.[1]).find((size) => size !== undefined)?.toLowerCase(),
         // The first batch is applied before the server starts, so a deleted data folder is a fresh index
         files: [...(clean ? [{ path: data }] : []), ...(await javaFiles())],
         libraries: await newLibraries(),
@@ -151,9 +168,12 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
       })
       const jdtls = await started().catch((error: unknown) => {
         for (const watcher of watchers) watcher.dispose()
+        early = undefined
         throw error
       })
       server = jdtls
+      jdtls.changeFiles(early ?? [])
+      early = undefined
       localStorage.removeItem(CLEAN_KEY + dataFolder(root.path))
       return {
         write: async (bytes) => jdtls.write(bytes),

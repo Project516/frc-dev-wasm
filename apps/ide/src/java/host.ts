@@ -75,22 +75,26 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
   }
 
   // Keeps the VM's copy of the source files up to date. A deleted folder is one change: the VM deletes what is in it.
-  function watchSources(): vscode.Disposable[] {
+  function watchSources(refresh: () => void): vscode.Disposable[] {
+    const tests = api.Uri.joinPath(root, 'src/test/java').path
     const sources = api.workspace.createFileSystemWatcher(new api.RelativePattern(root, 'src/**'))
     const write = (uri: vscode.Uri) => {
       if (JAVA_FILE.test(uri.path)) void api.workspace.fs.readFile(uri).then((data) => send([{ path: uri.path, data }]), (error: unknown) => log(`Java language support: ${String(error)}\n`))
     }
     // A folder moved or unpacked in arrives as one event
-    sources.onDidCreate((uri) =>
-      JAVA_FILE.test(uri.path) ? write(uri) : void javaFilesIn(uri).then((changes) => send(changes), (error: unknown) => log(`Java language support: ${String(error)}\n`))
-    )
+    sources.onDidCreate((uri) => {
+      // The first file of the test folder makes it a source folder
+      if (uri.path.startsWith(`${tests}/`) && !current.includes('"src/test/java"')) refresh()
+      if (JAVA_FILE.test(uri.path)) write(uri)
+      else void javaFilesIn(uri).then((changes) => send(changes), (error: unknown) => log(`Java language support: ${String(error)}\n`))
+    })
     sources.onDidChange(write)
     sources.onDidDelete((uri) => send([{ path: uri.path }]))
     return [sources]
   }
 
-  // The libraries change with build.gradle and the vendordeps, and the test folder with its first file
-  function watchProject(): vscode.Disposable[] {
+  // The libraries change with build.gradle and the vendordeps
+  function watchProject(): { refresh: () => void; disposables: vscode.Disposable[] } {
     let timer: ReturnType<typeof setTimeout> | undefined
     const refresh = () => {
       clearTimeout(timer)
@@ -110,7 +114,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
     watcher.onDidCreate(refresh)
     watcher.onDidChange(refresh)
     watcher.onDidDelete(refresh)
-    return [watcher, { dispose: () => clearTimeout(timer) }]
+    return { refresh, disposables: [watcher, { dispose: () => clearTimeout(timer) }] }
   }
 
   return {
@@ -122,7 +126,8 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
       const jar = request.args.indexOf('-jar')
       const launcher = jar >= 0 ? request.args[jar + 1] : undefined
       if (!launcher || !assets) throw new Error('The Java language server did not get a launcher or a project')
-      const watchers = [...watchSources(), ...watchProject()]
+      const project = watchProject()
+      const watchers = [...watchSources(project.refresh), ...project.disposables]
       let exited = false
       const exit = (code: number) => {
         if (exited) return

@@ -27,6 +27,9 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
   let assets: RuntimeAssets | undefined
   let server: JdtlsServer | undefined
   let current = ''
+  // Changes seen while the server starts, sent once it runs
+  let early: WorkspaceChange[] | undefined
+  const send = (changes: WorkspaceChange[]) => (server ? server.changeFiles(changes) : early?.push(...changes))
 
   const exists = (path: string) => api.workspace.fs.stat(api.Uri.joinPath(root, path)).then(() => true, () => false)
 
@@ -54,7 +57,9 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
       return (await Promise.all(found)).flat()
     }
     const uris = await walk(folder)
-    return Promise.all(uris.map(async (uri) => ({ path: uri.path, data: await api.workspace.fs.readFile(uri) })))
+    // A file deleted since the walk is left out; its delete event follows
+    const read = await Promise.all(uris.map((uri) => api.workspace.fs.readFile(uri).then((data) => ({ path: uri.path, data }), () => undefined)))
+    return read.filter((change) => change !== undefined)
   }
 
   const javaFiles = async () => (await Promise.all(SOURCE_FOLDERS.map((folder) => javaFilesIn(api.Uri.joinPath(root, folder))))).flat()
@@ -71,14 +76,14 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
   function watchSources(): vscode.Disposable[] {
     const sources = api.workspace.createFileSystemWatcher(new api.RelativePattern(root, 'src/**'))
     const write = (uri: vscode.Uri) => {
-      if (JAVA_FILE.test(uri.path)) void api.workspace.fs.readFile(uri).then((data) => server?.changeFiles([{ path: uri.path, data }]), (error: unknown) => log(`Java language support: ${String(error)}\n`))
+      if (JAVA_FILE.test(uri.path)) void api.workspace.fs.readFile(uri).then((data) => send([{ path: uri.path, data }]), (error: unknown) => log(`Java language support: ${String(error)}\n`))
     }
     // A folder moved or unpacked in arrives as one event
     sources.onDidCreate((uri) =>
-      JAVA_FILE.test(uri.path) ? write(uri) : void javaFilesIn(uri).then((changes) => server?.changeFiles(changes), (error: unknown) => log(`Java language support: ${String(error)}\n`))
+      JAVA_FILE.test(uri.path) ? write(uri) : void javaFilesIn(uri).then((changes) => send(changes), (error: unknown) => log(`Java language support: ${String(error)}\n`))
     )
     sources.onDidChange(write)
-    sources.onDidDelete((uri) => server?.changeFiles([{ path: uri.path }]))
+    sources.onDidDelete((uri) => send([{ path: uri.path }]))
     return [sources]
   }
 
@@ -126,6 +131,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         request.exit(code)
       }
       written.clear()
+      early = []
       const loader = assets.jvmLoader
       const started = async () => JdtlsServer.start({
         loader,
@@ -145,9 +151,12 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
       })
       const jdtls = await started().catch((error: unknown) => {
         for (const watcher of watchers) watcher.dispose()
+        early = undefined
         throw error
       })
       server = jdtls
+      jdtls.changeFiles(early ?? [])
+      early = undefined
       return {
         write: async (bytes) => jdtls.write(bytes),
         // Removing the VM ends it without an exit code

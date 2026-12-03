@@ -78,7 +78,7 @@ export class JdtlsServer {
 
   /** Feeds the server's standard input. */
   write(bytes: Uint8Array): void {
-    this.jvm!.window.javaWebWriteStdin(this.decoder.decode(bytes, { stream: true }));
+    this.jvm?.window.javaWebWriteStdin(this.decoder.decode(bytes, { stream: true }));
   }
 
   /** Makes a file readable at a `/str/` path, such as a vendor jar. */

@@ -46,6 +46,22 @@ function frcRegisterHelperDevices() {
     r.set(b, a.length);
     return r;
   };
+  // Bytes as git writes them one at a time
+  const growable = () => {
+    let bytes = new Uint8Array(4096);
+    let length = 0;
+    return {
+      push(byte) {
+        if (length === bytes.length) {
+          const bigger = new Uint8Array(length * 2);
+          bigger.set(bytes);
+          bytes = bigger;
+        }
+        bytes[length++] = byte;
+      },
+      view: () => bytes.subarray(0, length)
+    };
+  };
   // End of the packet that starts at `start`, or -1 when it is not complete yet
   const packetEnd = (buf, start) => {
     if (buf.length - start < 4) return -1;
@@ -180,7 +196,7 @@ function frcRegisterHelperDevices() {
       const preamble = cat(specs.reduce((all, spec) => cat(all, packet(`${spec}\n`)), new Uint8Array(0)), enc.encode('0000'));
       let input = cat(preamble, this.receivePack || enc.encode('0000'));
       let at = 0;
-      const out = [];
+      const out = growable();
       let posted = false;
       // send-pack wraps the request in packets of its own, up to a flush packet. What it writes
       // after that is the status of each ref.
@@ -195,12 +211,18 @@ function frcRegisterHelperDevices() {
           }
           parts.push(bytes.subarray(pos + 4, end));
         }
-        return parts.reduce(cat, new Uint8Array(0));
+        const body = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
+        let offset = 0;
+        for (const part of parts) {
+          body.set(part, offset);
+          offset += part.length;
+        }
+        return body;
       };
       const stdin = () => {
         if (at === input.length && !posted) {
           posted = true;
-          const body = unwrap(new Uint8Array(out));
+          const body = unwrap(out.view());
           const response = request('POST', this.url, '/git-receive-pack', { 'Content-Type': 'application/x-git-receive-pack-request', Accept: 'application/x-git-receive-pack-result' }, body, false);
           input = cat(input, response.error ? errPacket(response.error) : response.body);
         }
@@ -213,9 +235,9 @@ function frcRegisterHelperDevices() {
       if (o.verbosity === '0') args.push('--quiet');
       else if (Number(o.verbosity) > 1) args.push('--verbose');
       args.push(o.progress === 'true' ? '--progress' : '--no-progress', this.url, '--stdin');
-      Module['frcRun'](args, { stdin, stdout: (byte) => out.push(byte), stderr: Module['stderr'] });
+      Module['frcRun'](args, { stdin, stdout: out.push, stderr: Module['stderr'] });
       // After the reply send-pack writes one more flush, an empty request, then the status
-      const report = posted ? dec.decode(new Uint8Array(out.slice(reportStart))).replace(/^0000/, '') : '';
+      const report = posted ? dec.decode(out.view().subarray(reportStart)).replace(/^0000/, '') : '';
       this.send(`${report}\n`);
     }
     command(line) {

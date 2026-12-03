@@ -88,7 +88,7 @@
     "@frc-dev-wasm/vscode-wpilib": "workspace:*",
     "buffer": "6.0.3",
     "fflate": "0.8.3",
-    "isomorphic-git": "1.44.20",
+    "isomorphic-git": "1.44.22",
     "just-bash": "3.6.1",
     "modern-tar": "0.8.7",
     "monaco-editor": "npm:@codingame/monaco-vscode-editor-api@41.0.0",

@@ -87,12 +87,14 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
       clearTimeout(timer)
       timer = setTimeout(() => {
         const before = current
-        void settings().then(async () => {
-          // The language server can fetch the new settings before this, so new jars are written either way
-          const added = server ? await newLibraries() : []
-          for (const { path, data } of added) server?.addLibrary(path, data)
-          if (current !== before || added.length > 0) for (const listener of listeners) listener()
-        }, (error: unknown) => log(`Java language support: ${String(error)}\n`))
+        void settings()
+          .then(async () => {
+            // The language server can fetch the new settings before this, so new jars are written either way
+            const added = server ? await newLibraries() : []
+            for (const { path, data } of added) server?.addLibrary(path, data)
+            if (current !== before || added.length > 0) for (const listener of listeners) listener()
+          })
+          .catch((error: unknown) => log(`Java language support: ${String(error)}\n`))
       }, REFRESH_DELAY_MS)
     }
     const watcher = api.workspace.createFileSystemWatcher(new api.RelativePattern(root, '{build.gradle,gradle.properties,vendordeps/*.json,src/test/java}'))

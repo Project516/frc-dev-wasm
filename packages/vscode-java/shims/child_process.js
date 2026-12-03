@@ -19,11 +19,12 @@ export function spawn(command, args = [], options = {}) {
   let vm
   child.kill = () => {
     child.killed = true
-    vm?.then((server) => server.kill())
+    vm?.then((server) => server.kill(), () => undefined)
     return true
   }
   child.stdin = new Writable({
     write(chunk, _encoding, done) {
+      if (!vm) return done(unavailable(command))
       vm.then((server) => server.write(Buffer.from(chunk))).then(() => done(), done)
     }
   })

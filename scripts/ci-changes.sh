@@ -32,8 +32,8 @@ while IFS= read -r file; do
     apps/ide/tests/*) ide=1 ;;
     # Builds, simulation and vendor libraries, which the team projects exercise
     apps/ide/src/frc/* | packages/runtime/src/*) ide=1 java=1 jb=1 tools=1 teams=1 ;;
-    # test:2027 and the 2027 tools test run on java-web
-    packages/java-web/*) java=1 jb=1 tools=1 ;;
+    # test:2027, the 2027 tools test and the Java language server run on java-web
+    packages/java-web/*) ide=1 java=1 jb=1 tools=1 ;;
     # smoke and test:2027 open the Sim GUI
     packages/sim-gui/* | packages/wpigui-tools/*) ide=1 jb=1 tools=1 ;;
     packages/git-wasm/*) ide=1 java=1 ;;

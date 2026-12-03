@@ -318,7 +318,7 @@ export const readdirSync = (path) => {
     return names(p, memoryPaths())
   })
 }
-export const openSync = (path) => memoryOnly(path, () => path)
+export const openSync = (path, flags = 'r') => memoryOnly(path, () => (String(flags).startsWith('w') && writeMemory(path, new Uint8Array(0)), path))
 export const closeSync = () => undefined
 
 export function createReadStream(path, options) {

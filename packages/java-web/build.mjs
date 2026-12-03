@@ -24,7 +24,9 @@ if (!process.argv.includes('--force') && !WPILIB_YEARS.some((year) => JAVA_WEB_Y
 }
 
 const stamp = path.join(OUT, '.version')
-if (fs.existsSync(stamp) && fs.readFileSync(stamp, 'utf8') === COMMIT && fs.existsSync(path.join(OUT, 'java-web.js')) && fs.existsSync(path.join(DIST, 'node.js'))) {
+// jdk.localedata.jar is checked too, since earlier builds of the same commit left it out
+const copied = ['java-web.js', 'jdk/jdk.localedata.jar'].every((file) => fs.existsSync(path.join(OUT, file)))
+if (fs.existsSync(stamp) && fs.readFileSync(stamp, 'utf8') === COMMIT && copied && fs.existsSync(path.join(DIST, 'node.js'))) {
   console.log(`java-web ${COMMIT} is in ${OUT}`)
   process.exit(0)
 }

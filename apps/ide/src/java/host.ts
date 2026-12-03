@@ -13,6 +13,9 @@ const JAVA_FILE = /\.java$/
 const PLATFORM_PROPERTIES = ['osgi.arch=x86_64', 'osgi.os=linux', 'org.osgi.framework.processor=x86-64', 'org.osgi.framework.os.name=Linux']
 const REFRESH_DELAY_MS = 2000
 
+// One folder name per project path: every character other than letters, digits, `.` and `-` is `_` and its code
+const dataFolder = (path: string) => path.replace(/[^A-Za-z0-9.-]/g, (c) => `_${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
+
 type Extensions = JavaHost['extensions']
 
 export function createJavaHost(api: typeof vscode, services: FrcServices, year: string, extensions: Extensions, log: (text: string) => void): JavaHost {
@@ -69,7 +72,9 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
       if (JAVA_FILE.test(uri.path)) void api.workspace.fs.readFile(uri).then((data) => server?.changeFiles([{ path: uri.path, data }]), () => undefined)
     }
     // A folder moved or unpacked in arrives as one event
-    sources.onDidCreate((uri) => (JAVA_FILE.test(uri.path) ? write(uri) : void javaFilesIn(uri).then((changes) => server?.changeFiles(changes))))
+    sources.onDidCreate((uri) =>
+      JAVA_FILE.test(uri.path) ? write(uri) : void javaFilesIn(uri).then((changes) => server?.changeFiles(changes), (error: unknown) => log(`Java language support: ${String(error)}\n`))
+    )
     sources.onDidChange(write)
     sources.onDidDelete((uri) => server?.changeFiles([{ path: uri.path }]))
     return [sources]
@@ -126,7 +131,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         properties: [...request.args.filter((arg) => arg.startsWith('-D')).map((arg) => arg.slice(2)), ...PLATFORM_PROPERTIES],
         // The configuration folder is rewritten at every start. The data folder keeps the language server's index of the
         // project and the JDK between visits.
-        args: ['-configuration', '/tmp/jdtls-configuration', '-data', `/files/frcdevwasm/jdtls/${root.path.replace(/[^\w.-]/g, '_')}`],
+        args: ['-configuration', '/tmp/jdtls-configuration', '-data', `/files/frcdevwasm/jdtls/${dataFolder(root.path)}`],
         maxHeap: vmArgument('-Xmx')?.slice('-Xmx'.length).toLowerCase(),
         files: await javaFiles(),
         libraries: await newLibraries(),

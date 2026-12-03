@@ -2,6 +2,9 @@
 // java-web) in a WPILib 2027 project and checks it: a type error in a new file shows in the Problems view, completion
 // on a WPILib object, hover with the javadoc of WPILib's sources, and go to definition into them. It needs the builds
 // of test:2027 and `pnpm build:vscode-java`, and skips with a message when one is missing.
+// Then it builds a project with a class that an annotation processor (Epilogue) generates, and checks that the language
+// server stops reporting the class once the build has written it to build/generated, and that Java: Clean Java Language
+// Server Workspace deletes the server's data folder and the server starts again.
 // SMOKE_URL=<site> runs it against a deployed site. JAVA_RELOAD=1 also reloads the page and times the second start.
 // JAVA_DEBUG=1 prints the page's console.
 import { existsSync, mkdirSync } from 'node:fs'
@@ -69,7 +72,7 @@ async function waitForWorkbench() {
 const shellScreen = () => page.locator('.terminal-wrapper:visible .xterm-rows').first().innerText()
 
 // Runs a command in a new FRC Shell and returns once the prompt is back
-async function shell(command) {
+async function shell(command, timeout = 60_000) {
   await runCommand(page, 'Terminal: Create New Terminal')
   await page.waitForFunction(() => /frc:\S*\$\s*$/.test([...document.querySelectorAll('.terminal-wrapper')].find((w) => w.offsetParent)?.querySelector('.xterm-rows')?.innerText ?? ''), undefined, { timeout: 30_000 })
   await page.waitForFunction(() => {
@@ -79,7 +82,7 @@ async function shell(command) {
   }, undefined, { timeout: 10_000 })
   await page.keyboard.type(command, { delay: 4 })
   await page.keyboard.press('Enter')
-  for (const start = Date.now(); Date.now() - start < 60_000; await page.waitForTimeout(200)) {
+  for (const start = Date.now(); Date.now() - start < timeout; await page.waitForTimeout(200)) {
     const text = await shellScreen()
     const at = text.lastIndexOf(command.slice(0, 30))
     if (/frc:\S*\$\s*$/.test(text) && at >= 0) return
@@ -190,6 +193,62 @@ try {
     await openFile('JavaLanguageCheck.java')
     check('the language server starts again after a reload', true, `${await waitForDiagnostic(reloaded)} after the reload`)
   }
+  // A class that a processor generates: Epilogue writes AnnotatedCheckLogger for a @Logged class. The language server runs no
+  // processors, so it reports the class until a build writes it to build/generated, as Gradle does. The type error of the
+  // check file is replaced, since it would fail the build (coreutils, which has rm, is not built in every checkout).
+  await shell(`d=$(echo src/main/java/*/robot) && p=$(grep -m1 '^package' $d/Robot.java) && printf '%s\\n' "$p" 'class JavaLanguageCheck {}' > $d/JavaLanguageCheck.java && printf '%s\\n' "$p" 'import org.wpilib.epilogue.Logged;' '@Logged public class AnnotatedCheck { double speed = 1.0; }' > $d/AnnotatedCheck.java && printf '%s\\n' "$p" 'class UsesGenerated { AnnotatedCheckLogger logger = new AnnotatedCheckLogger(); }' > $d/UsesGenerated.java && code $d/UsesGenerated.java`)
+  await page.locator('.tab.active', { hasText: 'UsesGenerated.java' }).waitFor({ timeout: 30_000 })
+  await page.keyboard.press('Control+Shift+M')
+  const reported = () => [...document.querySelectorAll('.markers-panel .monaco-list-row')].some((row) => /AnnotatedCheckLogger cannot be resolved/.test(row.textContent ?? ''))
+  await page.waitForFunction(reported, undefined, { timeout: 120_000 })
+  check('the language server reports a class that a processor generates before the first build', true)
+  const built = Date.now()
+  await shell('./gradlew build', 300_000)
+  await shell('test -f build/generated/sources/annotationProcessor/java/main/*/robot/AnnotatedCheckLogger.java && echo found $((6*7))', 30_000)
+  check('the build writes the generated source to build/generated/sources/annotationProcessor/java/main', /found 42/.test(await shellScreen()))
+  await page.waitForFunction(() => ![...document.querySelectorAll('.markers-panel .monaco-list-row')].some((row) => /AnnotatedCheckLogger/.test(row.textContent ?? '')), undefined, { timeout: 180_000 })
+  check('the language server stops reporting the generated class once the build has written it', true, `${seconds(built)} after starting the build`)
+
+  // The server's index of the project is in the VM's /files, which java-web keeps in IndexedDB. A file of ours in it shows
+  // whether the folder is deleted, since the restarted server writes its own files there again.
+  const dataFiles = () => page.evaluate(() => new Promise((resolve, reject) => {
+    const open = indexedDB.open('java-web', 1)
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => {
+      const files = open.result.transaction('files', 'readonly').objectStore('files')
+      const keys = files.getAllKeys()
+      keys.onsuccess = () => resolve(keys.result.filter((key) => key.includes('/jdtls/')))
+    }
+  }))
+  const marked = await page.evaluate(async (keys) => {
+    const root = keys.find((key) => /\/jdtls\/[^/]+\/\.metadata\//.test(key))?.replace(/\/\.metadata\/.*$/, '')
+    if (!root) return false
+    await new Promise((resolve, reject) => {
+      const open = indexedDB.open('java-web', 1)
+      open.onsuccess = () => {
+        const tx = open.result.transaction('files', 'readwrite')
+        tx.objectStore('files').put({ data: new Uint8Array([1]), mtime: Date.now() }, `${root}/clean-check.txt`)
+        tx.oncomplete = () => resolve(undefined)
+        tx.onerror = () => reject(tx.error)
+      }
+    })
+    return true
+  }, await dataFiles())
+  check('the language server has written its index to the data folder', marked)
+  const cleanKey = (await dataFiles()).find((key) => key.endsWith('/clean-check.txt'))
+  await runCommand(page, 'Java: Clean Java Language Server Workspace')
+  const reloaded = page.waitForEvent('load', { timeout: 60_000 })
+  await page.locator('.notification-toast .monaco-button', { hasText: 'Reload and delete' }).first().click()
+  await reloaded
+  await waitForWorkbench()
+  const restarted = Date.now()
+  await openFile('UsesGenerated.java')
+  // The status bar says Ready once the server has started and imported the project
+  await page.locator('.statusbar-item', { hasText: 'Java: Ready' }).waitFor({ timeout: 420_000 })
+  check('the language server starts again after cleaning its workspace', true, `${seconds(restarted)} after the reload`)
+  const after = await dataFiles()
+  check('cleaning the workspace deleted the data folder before the server started', !!cleanKey && !after.includes(cleanKey), `${after.length} files in it now`)
+  check('the server wrote its index again', after.some((key) => /\/\.metadata\//.test(key)))
 } catch (error) {
   failures.push('exception')
   console.error(error)

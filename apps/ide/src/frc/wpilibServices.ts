@@ -41,6 +41,7 @@ import {
 import type * as vscode from 'vscode'
 import { NotRobotProject, type FrcHost, type FrcServices, type FrcTool, type RunOptions } from './services'
 import { compileKey, storeBuild, storedBuild } from './buildCache'
+import { writeGeneratedSources } from './generatedSources'
 import { batchWrites } from './output'
 import { serveToolFiles } from './toolFiles'
 import { openSwingTool, openTool } from './toolView'
@@ -255,6 +256,7 @@ export function createWpilibServices(host: FrcHost): FrcServices {
     if (stored) {
       write('UP-TO-DATE\n')
       reportDiagnostics(api, diagnostics, root, stored, () => undefined, 'src/main/java')
+      if (stored.jar) await writeGeneratedSources(api, root, stored.jar)
       if (finish) write(buildLine(true, started))
       const done = { result: stored, root, assets: rt, project, runtimeJars: jars.runtime }
       if (id === builds) lastBuild = done
@@ -268,6 +270,7 @@ export function createWpilibServices(host: FrcHost): FrcServices {
       result = await run
       reportDiagnostics(api, diagnostics, root, result, write, 'src/main/java')
       if (result.success && key) await storeBuild(api, root, key, result)
+      if (result.jar) await writeGeneratedSources(api, root, result.jar)
     } finally {
       if (key && compiling.get(key) === run) compiling.delete(key)
     }

@@ -14,6 +14,7 @@ import { createJavaHost } from './host'
 
 const RUNTIME = new URL(`${import.meta.env.BASE_URL}runtime/vscode-java/`, window.location.href)
 const SETTING = 'javaLanguageSupport'
+const DECLINED = 'frc-dev-wasm.javaLanguageDeclined'
 
 const built = (): Promise<boolean> => fetch(new URL('java/package.json', RUNTIME), { method: 'HEAD' }).then((r) => r.ok, () => false)
 
@@ -60,17 +61,21 @@ export async function registerVscodeJava(api: typeof vscode, services: FrcServic
   })
   if (enabled()) return startOnce()
 
-  // Offered once, when the first Java file of the project opens
-  let offered = false
+  // Offered when the first Java file opens, until the user turns it on or declines
+  let offered = localStorage.getItem(DECLINED) === 'true'
   const offer = (document: vscode.TextDocument) => {
     if (offered || document.languageId !== 'java' || document.uri.scheme !== 'file') return
     offered = true
     void api.window
       .showInformationMessage(
         'Turn on Java language support for code completion, errors as you type and go to definition? The first start takes about a minute and the language server uses over a gigabyte of memory.',
-        'Turn On'
+        'Turn On',
+        "Don't Ask Again"
       )
-      .then((choice) => choice && api.workspace.getConfiguration('wpilib').update(SETTING, true, api.ConfigurationTarget.Global))
+      .then((choice) => {
+        if (choice === 'Turn On') void api.workspace.getConfiguration('wpilib').update(SETTING, true, api.ConfigurationTarget.Global)
+        else if (choice) localStorage.setItem(DECLINED, 'true')
+      })
   }
   api.workspace.textDocuments.forEach(offer)
   api.workspace.onDidOpenTextDocument(offer)

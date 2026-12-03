@@ -44,12 +44,13 @@ fs.rmSync(DOWNLOADS, { recursive: true, force: true })
 
 fs.rmSync(OUT, { recursive: true, force: true })
 fs.mkdirSync(OUT, { recursive: true })
-// The files of java-web's npm package. jdk.localedata is only read with the localeData option, which the IDE does not set.
+// The files of java-web's npm package. jdk.localedata (26 MB) is only read by a program that formats other locales, and by
+// the Java language server's indexer of the JDK, which reads every module.
 fs.cpSync(path.join(DIST, 'java-web.js'), path.join(OUT, 'java-web.js'))
 fs.cpSync(path.join(DIST, 'java-web-worker.js'), path.join(OUT, 'java-web-worker.js'))
 fs.cpSync(path.join(DIST, 'boot.pack'), path.join(OUT, 'boot.pack'))
 for (const name of fs.readdirSync(path.join(DIST, 'jdk'))) {
-  if ((name.endsWith('.jar') && !name.startsWith('jdk.localedata.')) || ['app.pack', 'javac.pack', 'legal'].includes(name)) {
+  if (name.endsWith('.jar') || ['app.pack', 'javac.pack', 'legal'].includes(name)) {
     fs.cpSync(path.join(DIST, 'jdk', name), path.join(OUT, 'jdk', name), { recursive: true })
   }
 }

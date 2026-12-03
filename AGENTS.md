@@ -285,6 +285,27 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   the browser-only commands, and has its earlier versions of the others for when the
   extension is not built. Its commands need the `isWorkspaceTrusted` context key, which
   the IDE sets.
+- `packages/vscode-java`: the Java extensions the WPILib 2027 installer bundles, running for real: Language Support for
+  Java (Red Hat's vscode-java 1.55.0, with the Eclipse JDT language server) and Project Manager for Java
+  (vscode-java-dependency 0.27.6). `build.mjs` builds each into `runtime/vscode-java/<name>/`: its sources at the release
+  tag with `patches/<name>/`, Node's modules as `shims/`, and the vsix's server, schemas and webview pages. Only for
+  seasons on java-web, since JDT LS needs Java 21. Off by default (`wpilib.javaLanguageSupport`): `apps/ide/src/java/`
+  asks when a 2027 project's first `.java` file opens, then registers both extensions after the workbench restores, at
+  the paths where java-web finds their files too, so the bundle paths Project Manager gives the server need no mapping.
+  The `child_process` shim runs vscode-java's `java` command through `frcDevWasmJava` (`host.d.ts`, `host.ts`) in
+  `JdtlsServer` (`packages/runtime/src/jdtls.ts`): a java-web VM in its own frame that runs `Launcher`
+  (`packages/java/jdtls`, `frcdevwasm-jdtls.jar`), which starts Equinox with LSP over `System.in`
+  (`javaWebWriteStdin`) and a native for `System.out`. The `java` arguments become system properties; `-configuration`
+  is in `/tmp` and `-data`, JDT LS's index, in `/files/frcdevwasm/jdtls/` per project. Every folder of the server has a
+  `java-web.list`, since Equinox finds bundles by listing, and so does the site root (a plugin in `vite.config.ts`: java-web
+  reads listings only from a site that has one there). A server must answer 404 for a missing file, which `vite preview`
+  does with `appType: 'mpa'`. There is no Gradle or Maven import: the project is an
+  invisible one, with `java.project.sourcePaths` and `referencedLibraries` from the host (a `getJavaConfig` patch):
+  the WPILib jars under `/app/` with the sources jars `fetch-deps` serves, and the vendor jars of `VendorLibraries`,
+  written to the VM's `/str/`. The VM keeps the project's `.java` files at their workbench path: a copy at start, then
+  the file watcher's changes through the native `Launcher.files`. `onProjectChanged` sends new settings when
+  build.gradle or a vendordep changes. The fs shim answers for `/jdk`, which `java.jdt.ls.java.home` defaults to.
+  `pnpm --filter @frc-dev-wasm/ide test:java-language` tests it.
 - `apps/ide/src/copilot/`: GitHub Copilot in VS Code's own Chat view. Chat is opt-in
   (`enabled.ts`, localStorage `frc-dev-wasm.copilot`): its services (`services.ts`: chat, MCP,
   notebook) are imported before the workbench starts only when it is on, since they add about a
@@ -316,7 +337,7 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   read with HTTP Range (`.jar` so hosts such as GitHub Pages do not compress them, since they apply Range to the
   compressed bytes), `app.pack` (what a typical program reads beyond boot, loaded on first use), `javac.pack` (javac
   loads it on first use) and the OpenJDK license notices, shared by the seasons that use it. `jdk.localedata.jar`
-  (26 MB) stays out: the IDE does not turn on java-web's `localeData`, so other locales format as English. A browser
+  (26 MB) is served for the Java language server, whose JDK indexer reads every module. Programs do not read it: the IDE does not turn on java-web's `localeData`, so other locales format as English. A browser
   fetches only the parts of the modules a program uses. It skips unless a season
   of `WPILIB_YEARS` runs on it (`--force` builds anyway). `check-dist.sh` refuses a dist without it.
   `pnpm --filter @frc-dev-wasm/java-web test` (`test/frc.mjs`) runs the 2027 HAL and shim tests on java-web under

@@ -93,7 +93,8 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
     onProjectChanged: (listener) => void listeners.add(listener),
 
     async start(request: JavaServerRequest) {
-      const launcher = request.args[request.args.indexOf('-jar') + 1]
+      const jar = request.args.indexOf('-jar')
+      const launcher = jar >= 0 ? request.args[jar + 1] : undefined
       if (!launcher || !assets) throw new Error('The Java language server did not get a launcher or a project')
       const vmArgument = (prefix: string) => request.args.find((arg) => arg.startsWith(prefix))
       const watchers = [...watchSources(), ...watchProject()]

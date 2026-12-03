@@ -1,14 +1,14 @@
 // Runs the 2027 HAL and shim tests on java-web under Node: all must pass, and as many must run as on
 // HotSpot. Compiles WPILib's templates with javac on java-web, which must print and write what it does on
 // HotSpot. Then runs a TimedRobot on the shim and checks that its loop keeps time.
-// Usage: node --expose-gc test/frc.mjs. Runs java-web's npm package (pinned in package.json) and builds the 2027
-// shim first, so it needs what fetch-deps --year 2027 downloads.
+// Usage: node --expose-gc test/frc.mjs. Runs the java-web that build.mjs built and builds the 2027 shim first, so it
+// needs what fetch-deps --year 2027 downloads.
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
-import { runNode } from '@project516/java-web'
+import { pathToFileURL } from 'node:url'
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..', '..')
 const RUNTIME = path.join(ROOT, 'apps', 'ide', 'public', 'runtime', '2027')
@@ -16,6 +16,10 @@ const BUILD = path.join(ROOT, 'packages', 'java', 'build', '2027')
 const CACHE = path.join(ROOT, '.cache', '2027')
 const ROBOT = path.join(ROOT, '.cache', 'java-web', 'frc-robot')
 const COMPILE = path.join(ROOT, '.cache', 'java-web', 'frc-compile')
+const JAVA_WEB = path.join(ROOT, '.cache', 'java-web', 'source', 'dist', 'node.js')
+
+if (!fs.existsSync(JAVA_WEB)) throw new Error('java-web is not built: run pnpm build:java-web')
+const { runNode } = await import(pathToFileURL(JAVA_WEB))
 
 // A filter that matches no test: the shim's tests are compiled and the vendor jars transformed, nothing runs
 execFileSync('node', [path.join(ROOT, 'packages', 'java', 'build.mjs'), '--year', '2027', '--test', 'none'], { stdio: 'inherit' })

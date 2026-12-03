@@ -23,7 +23,7 @@ public final class StatusSignalNativeImpl {
       for (long i = 0; i < count; i++) {
         MemorySegment signal = signal_values_t.asSlice(signals, i);
         MemorySegment result = return_values_t.asSlice(returns, i);
-        double value = StatusSignalJNIImpl.read(signal_values_t.deviceHash(signal), signal_values_t.spn(signal));
+        double value = StatusSignalJNIImpl.read(signal_values_t.deviceHash(signal), signal_values_t.spn(signal), now);
         return_values_t.outValue(result, Double.isNaN(value) ? 0 : value);
         return_values_t.hwtimestampSeconds(result, now);
         return_values_t.swtimestampSeconds(result, now);

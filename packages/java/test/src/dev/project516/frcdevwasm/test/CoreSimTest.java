@@ -44,6 +44,16 @@ public final class CoreSimTest {
     return c.getAsBoolean();
   }
 
+  private static List<Object> dedupeValues(LocalTransport transport) {
+    List<Object> values = new java.util.ArrayList<>();
+    for (var m : transport.sent()) {
+      if (m.get("type").equals("Dedupe") && ((Map<?, ?>) m.get("data")).containsKey("<val")) {
+        values.add(((Map<?, ?>) m.get("data")).get("<val"));
+      }
+    }
+    return values;
+  }
+
   public static void run(Tests t) {
     LocalTransport transport = BridgeLoop.local();
     HAL.initialize(500, 0);
@@ -307,6 +317,105 @@ public final class CoreSimTest {
           "sim.timing".equals(m.get("type")) && Boolean.TRUE.equals(((Map<?, ?>) m.get("data")).get("paused"))), 2000), "paused reported");
       transport.inject("sim.timing", "", map("op", "resume"));
       Tests.check(waitFor(() -> !SimHooks.isTimingPaused(), 2000), "resumed");
+    });
+
+    t.test("descriptors and match info reach the robot only at refresh", () -> {
+      var ds = DriverStationData.get();
+      ds.reset();
+      ds.setJoystickName(2, "One");
+      ds.setJoystickIsXbox(2, true);
+      ds.setJoystickType(2, 3);
+      ds.setJoystickAxisType(2, 1, 4);
+      ds.setJoystickAxisCount(2, 3);
+      ds.setJoystickPovCount(2, 2);
+      ds.setJoystickButtonCount(2, 7);
+      ds.setEventName("Event A");
+      ds.setMatchType(2);
+      ds.setMatchNumber(4);
+      ds.setReplayNumber(1);
+      ds.setGameSpecificMessage("LRL");
+      ds.refresh();
+      Tests.eq("One", ds.currentDescriptor(2).name, "name");
+      Tests.check(ds.currentDescriptor(2).isXbox, "xbox");
+      Tests.eq(3, ds.currentDescriptor(2).type, "type");
+      Tests.eq(4, (int) ds.currentDescriptor(2).axisTypes[1], "axis type");
+      Tests.eq(3, ds.currentDescriptor(2).axisCount, "axis count");
+      Tests.eq(2, ds.currentDescriptor(2).descriptorPovCount, "pov count");
+      Tests.eq(7, ds.currentDescriptor(2).descriptorButtonCount, "button count");
+      Tests.eq("Event A", ds.currentMatchInfo().eventName, "event");
+      Tests.eq(4, ds.currentMatchInfo().matchNumber, "match number");
+      Tests.eq("LRL", new String(ds.currentMatchInfo().gameSpecificMessage), "game message");
+
+      ds.setJoystickName(2, "Two");
+      ds.setJoystickType(2, 6);
+      ds.setMatchNumber(9);
+      Tests.eq("One", ds.currentDescriptor(2).name, "name waits for refresh");
+      Tests.eq(4, ds.currentMatchInfo().matchNumber, "match info waits for refresh");
+      ds.refresh();
+      Tests.eq("Two", ds.currentDescriptor(2).name, "new name");
+      Tests.eq(6, ds.currentDescriptor(2).type, "new type");
+      Tests.eq(9, ds.currentMatchInfo().matchNumber, "new match number");
+
+      ds.setMatchInfo("Event B", "RRL", 11, 2, 3);
+      ds.setJoystickIsXbox(2, false);
+      ds.refresh();
+      Tests.eq("Event B", ds.currentMatchInfo().eventName, "event from setMatchInfo");
+      Tests.eq("RRL", new String(ds.currentMatchInfo().gameSpecificMessage), "message from setMatchInfo");
+      Tests.check(!ds.currentDescriptor(2).isXbox, "xbox cleared");
+
+      ds.reset();
+      ds.refresh();
+      Tests.eq("", ds.currentDescriptor(2).name, "reset clears the descriptor");
+      Tests.eq(0, ds.currentMatchInfo().matchNumber, "reset clears the match info");
+    });
+
+    t.test("a joystick snapshot is copied only when the stick changed", () -> {
+      var ds = DriverStationData.get();
+      ds.reset();
+      ds.notifyNewData();
+      ds.refresh();
+      var untouched = ds.currentStick(3);
+      var moved = ds.currentStick(0);
+      ds.setJoystickAxes(0, new float[] {0.5f, 0.25f}, 2);
+      ds.notifyNewData();
+      Tests.check(ds.refresh(), "new data");
+      Tests.check(ds.currentStick(3) == untouched, "unchanged stick is reused");
+      Tests.check(ds.currentStick(0) != moved, "changed stick is copied");
+      Tests.near(0.25, ds.currentStick(0).axes[1], 1e-6, "axis");
+      var settled = ds.currentStick(0);
+      ds.setJoystickAxis(0, 1, 0.75);
+      ds.refresh();
+      Tests.check(ds.currentStick(0) == settled, "no new data, no new snapshot");
+      ds.setJoystickButton(0, 2, true);
+      ds.notifyNewData();
+      ds.refresh();
+      Tests.near(0.75, ds.currentStick(0).axes[1], 1e-6, "earlier change included");
+      Tests.check((ds.currentStick(0).buttons & 2) != 0, "button copied");
+      ds.reset();
+    });
+
+    t.test("a SimDevice value that did not change is sent to the page once", () -> {
+      try (SimDevice dev = SimDevice.create("Dedupe:7")) {
+        SimDouble value = dev.createDouble("val", SimDevice.Direction.kOutput, 1.0);
+        SimDeviceSim sim = new SimDeviceSim("Dedupe:7");
+        AtomicInteger notified = new AtomicInteger();
+        var cb = sim.registerValueChangedCallback(sim.getDouble("val"), (n, h, d, v) -> notified.incrementAndGet(), false);
+        BridgeLoop.flush();
+        transport.clearSent();
+        for (double v : new double[] {2.0, 2.0, 3.0, 3.0}) {
+          value.set(v);
+          BridgeLoop.flush();
+        }
+        Tests.eq(List.of(2.0, 3.0), dedupeValues(transport), "only changes are sent");
+        Tests.eq(4, notified.get(), "callbacks still run for every set");
+        transport.clearSent();
+        transport.inject("hello", "", map());
+        Tests.check(waitFor(() -> dedupeValues(transport).size() == 1, 2000), "state resent on hello");
+        value.set(3.0);
+        BridgeLoop.flush();
+        Tests.eq(List.of(3.0, 3.0), dedupeValues(transport), "the same value goes out again after hello");
+        cb.close();
+      }
     });
   }
 }

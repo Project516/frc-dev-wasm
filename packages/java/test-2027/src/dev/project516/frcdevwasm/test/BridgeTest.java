@@ -123,6 +123,27 @@ public final class BridgeTest {
       }
       Tests.eq(List.of("out", "err", "out"), streams, "stream order");
     });
+
+    t.test("console output written in a burst arrives whole and in order", () -> {
+      transport.clearSent();
+      StringBuilder expected = new StringBuilder();
+      for (int i = 0; i < 1000; i++) {
+        String line = "burst " + i + " \"q\" \u00e9\t";
+        System.out.println(line);
+        expected.append(line).append(System.lineSeparator());
+      }
+      System.out.println("burst-end");
+      Tests.check(waitFor(() -> transport.sent().stream().anyMatch(m -> "console".equals(m.get("type")) && String.valueOf(((Map<String, Object>) m.get("data")).get("text")).contains("burst-end"))), "console sent");
+      StringBuilder got = new StringBuilder();
+      for (Map<String, Object> m : transport.sent()) {
+        if ("console".equals(m.get("type")) && "out".equals(((Map<String, Object>) m.get("data")).get("stream"))) {
+          got.append(((Map<String, Object>) m.get("data")).get("text"));
+        }
+      }
+      // The runner's own result lines share the stream
+      String burst = got.toString().lines().filter(l -> l.startsWith("burst")).collect(java.util.stream.Collectors.joining(System.lineSeparator(), "", System.lineSeparator()));
+      Tests.eq(expected + "burst-end" + System.lineSeparator(), burst, "text");
+    });
   }
 
   private static Map<String, Object> map(Object... kv) {

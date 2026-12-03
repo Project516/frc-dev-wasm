@@ -57,6 +57,7 @@ public final class Sim {
   private static void startNetworkTables() {
     NtBridge.useHalClock();
     NtBridge.setSink(BridgeLoop::sendJson);
+    BridgeLoop.beforeFlush(NtBridge::flush);
     BridgeLoop.onHello(() -> NtBridge.handleMessage("hello", "{}"));
     BridgeLoop.on(
         "nt.",

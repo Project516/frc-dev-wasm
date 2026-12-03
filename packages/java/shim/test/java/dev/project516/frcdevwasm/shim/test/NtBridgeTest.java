@@ -114,6 +114,105 @@ public final class NtBridgeTest {
     NetworkTablesJNIImpl.destroyInstance(inst);
   }
 
+  /** wpi::json double text as the page always got it: Double.toString with its exponent rewritten. */
+  private static String referenceNumber(double d) {
+    if (Double.isNaN(d) || Double.isInfinite(d)) {
+      return "null";
+    }
+    String t = Double.toString(d);
+    int e = t.indexOf('E');
+    if (e < 0) {
+      return t;
+    }
+    int exp = Integer.parseInt(t.substring(e + 1));
+    if (exp >= 0 && exp < 15) {
+      String plain = new java.math.BigDecimal(t).toPlainString();
+      return plain.contains(".") ? plain : plain + ".0";
+    }
+    String mant = t.substring(0, e);
+    if (mant.endsWith(".0")) {
+      mant = mant.substring(0, mant.length() - 2);
+    }
+    int abs = Math.abs(exp);
+    return mant + "e" + (exp < 0 ? "-" : "+") + (abs < 10 ? "0" : "") + abs;
+  }
+
+  private static String referenceString(String s) {
+    StringBuilder sb = new StringBuilder("\"");
+    for (int i = 0; i < s.length(); i++) {
+      char c = s.charAt(i);
+      switch (c) {
+        case '"' -> sb.append("\\\"");
+        case '\\' -> sb.append("\\\\");
+        case '\b' -> sb.append("\\b");
+        case '\f' -> sb.append("\\f");
+        case '\n' -> sb.append("\\n");
+        case '\r' -> sb.append("\\r");
+        case '\t' -> sb.append("\\t");
+        default -> sb.append(c < 0x20 ? String.format("\\u%04x", (int) c) : String.valueOf(c));
+      }
+    }
+    return sb.append('"').toString();
+  }
+
+  private static String lastValue(List<String> messages) {
+    String m = messages.get(messages.size() - 1);
+    int at = m.indexOf(",\"value\":");
+    return m.substring(at + ",\"value\":".length(), m.length() - 2);
+  }
+
+  public static void testNumbersAndStringsOnTheWire() {
+    int inst = NetworkTablesJNIImpl.createInstance();
+    List<String> out = attach(inst);
+    NtBridge.handleMessage("hello", "{}");
+    double[] doubles = {
+      0.0, -0.0, 1.0, -1.0, 0.1, -0.1, 2.5, 1e-5, 1e-300, 1e20, -1e20, 123456789.0, 12345678.9, 1e7, 1e14,
+      999999999999999.0, 1e15, 1e16, 4.9e-324, Double.MAX_VALUE, (double) Long.MAX_VALUE, 9007199254740993.0,
+      Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY
+    };
+    for (int i = 0; i < doubles.length; i++) {
+      NetworkTablesJNIImpl.setDouble(NetworkTablesJNIImpl.getEntry(inst, "/n/" + i), 0, doubles[i]);
+      List<String> m = take(out);
+      T.eq(referenceNumber(doubles[i]), lastValue(m), "double " + doubles[i] + ": " + m);
+    }
+    java.util.Random random = new java.util.Random(516);
+    double[] many = new double[400];
+    StringBuilder expected = new StringBuilder("[");
+    for (int i = 0; i < many.length; i++) {
+      many[i] = switch (i % 4) {
+        case 0 -> random.nextInt(2000000) - 1000000;
+        case 1 -> random.nextDouble() * 1000;
+        case 2 -> Double.longBitsToDouble(random.nextLong());
+        default -> random.nextGaussian() * Math.pow(10, random.nextInt(40) - 20);
+      };
+      expected.append(i > 0 ? "," : "").append(referenceNumber(many[i]));
+    }
+    NetworkTablesJNIImpl.setDoubleArray(NetworkTablesJNIImpl.getEntry(inst, "/many"), 0, many);
+    T.eq(expected.append(']').toString(), lastValue(take(out)), "double array");
+
+    float[] floats = {0f, -0f, 1f, 0.1f, 1e10f, 1e-10f, Float.NaN, Float.MAX_VALUE, 16777216f};
+    expected = new StringBuilder("[");
+    for (int i = 0; i < floats.length; i++) {
+      expected.append(i > 0 ? "," : "").append(referenceNumber(floats[i]));
+    }
+    NetworkTablesJNIImpl.setFloatArray(NetworkTablesJNIImpl.getEntry(inst, "/floats"), 0, floats);
+    T.eq(expected.append(']').toString(), lastValue(take(out)), "float array");
+
+    String[] strings = {"", "plain", "a\"b\\c", "line\nbreak\ttab\r", "\u0001\u001f\b\f", "caf\u00e9 \u4e2d", "x".repeat(300)};
+    for (int i = 0; i < strings.length; i++) {
+      NetworkTablesJNIImpl.setString(NetworkTablesJNIImpl.getEntry(inst, "/s/" + i), 0, strings[i]);
+      T.eq(referenceString(strings[i]), lastValue(take(out)), "string " + i);
+    }
+    NetworkTablesJNIImpl.setStringArray(NetworkTablesJNIImpl.getEntry(inst, "/sa"), 0, strings);
+    expected = new StringBuilder("[");
+    for (int i = 0; i < strings.length; i++) {
+      expected.append(i > 0 ? "," : "").append(referenceString(strings[i]));
+    }
+    T.eq(expected.append(']').toString(), lastValue(take(out)), "string array");
+    NtBridge.setSink(null);
+    NetworkTablesJNIImpl.destroyInstance(inst);
+  }
+
   public static void testNtSetFromPage() {
     int inst = NetworkTablesJNIImpl.createInstance();
     List<String> out = attach(inst);

@@ -3,6 +3,8 @@ package dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.sim;
 import org.wpilib.math.trajectory.ExponentialProfile;
 import org.wpilib.math.trajectory.TrapezoidProfile;
 import dev.project516.frcdevwasm.sim.DriverStationData;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * A Talon FX. It emulates the output stage of the firmware: control requests, closed loops with
@@ -324,10 +326,13 @@ public final class TalonFxSim extends Device {
 
   /** Catches up to the HAL clock. */
   void sync() {
+    sync(PhoenixSim.now());
+  }
+
+  void sync(double now) {
     if (syncing) {
       return;
     }
-    double now = PhoenixSim.now();
     double dt = now - lastTime;
     if (dt < MIN_DT && !dirty && enabled == DriverStationData.get().robotEnabled()) {
       return;
@@ -587,41 +592,119 @@ public final class TalonFxSim extends Device {
 
   // signals
 
+  private static final int S_VOLTAGE = 0;
+  private static final int S_DUTY = 1;
+  private static final int S_TORQUE_CURRENT = 2;
+  private static final int S_STATOR_CURRENT = 3;
+  private static final int S_SUPPLY_CURRENT = 4;
+  private static final int S_SUPPLY_VOLTAGE = 5;
+  private static final int S_TEMP = 6;
+  private static final int S_POLARITY = 7;
+  private static final int S_ROTOR_POSITION = 8;
+  private static final int S_ROTOR_VELOCITY = 9;
+  private static final int S_POSITION = 10;
+  private static final int S_VELOCITY = 11;
+  private static final int S_ACCELERATION = 12;
+  private static final int S_SLOT = 13;
+  private static final int S_ENABLED = 14;
+  private static final int S_AT_TARGET = 15;
+  private static final int S_MOTION_MAGIC_RUNNING = 16;
+  private static final int S_REFERENCE = 17;
+  private static final int S_REFERENCE_SLOPE = 18;
+  private static final int S_REFERENCE_ERROR = 19;
+  private static final int S_CLOSED_LOOP_OUTPUT = 20;
+  private static final int S_PROPORTIONAL = 21;
+  private static final int S_INTEGRAL = 22;
+  private static final int S_DERIVATIVE = 23;
+  private static final int S_FEEDFORWARD = 24;
+  private static final int S_PRO_LICENSED = 25;
+  private static final int S_KT = 26;
+  private static final int S_KV = 27;
+  private static final int S_STALL = 28;
+
+  private static final Map<String, Integer> SIGNAL_IDS = new HashMap<>();
+
+  static {
+    SIGNAL_IDS.put("PRO_MotorOutput_MotorVoltage", S_VOLTAGE);
+    SIGNAL_IDS.put("PRO_MotorOutput_DutyCycle", S_DUTY);
+    SIGNAL_IDS.put("PRO_MotorOutput_TorqueCurrent", S_TORQUE_CURRENT);
+    SIGNAL_IDS.put("PRO_SupplyAndTemp_StatorCurrent", S_STATOR_CURRENT);
+    SIGNAL_IDS.put("PRO_SupplyAndTemp_SupplyCurrent", S_SUPPLY_CURRENT);
+    SIGNAL_IDS.put("PRO_SupplyAndTemp_SupplyVoltage", S_SUPPLY_VOLTAGE);
+    SIGNAL_IDS.put("PRO_SupplyAndTemp_DeviceTemp", S_TEMP);
+    SIGNAL_IDS.put("PRO_SupplyAndTemp_ProcessorTemp", S_TEMP);
+    SIGNAL_IDS.put("PRO_SupplyAndTemp_DeviceTemp2", S_TEMP);
+    SIGNAL_IDS.put("PRO_MotorOutput_RotorPolarity", S_POLARITY);
+    SIGNAL_IDS.put("PRO_RotorPosAndVel_Position", S_ROTOR_POSITION);
+    SIGNAL_IDS.put("PRO_RotorPosAndVel_Velocity", S_ROTOR_VELOCITY);
+    SIGNAL_IDS.put("PRO_PosAndVel_Position", S_POSITION);
+    SIGNAL_IDS.put("PRO_PosAndVel_Velocity", S_VELOCITY);
+    SIGNAL_IDS.put("PRO_PosAndVel_Acceleration", S_ACCELERATION);
+    SIGNAL_IDS.put("PRO_PIDOutput_Slot", S_SLOT);
+    SIGNAL_IDS.put("PRO_DiffPIDOutput_Slot", S_SLOT);
+    SIGNAL_IDS.put("PRO_PIDStateEnables_RobotEnable", S_ENABLED);
+    SIGNAL_IDS.put("PRO_PIDStateEnables_DeviceEnable", S_ENABLED);
+    SIGNAL_IDS.put("PRO_PIDStateEnables_MotionMagicAtTarget", S_AT_TARGET);
+    SIGNAL_IDS.put("PRO_PIDStateEnables_IsMotionMagicRunning", S_MOTION_MAGIC_RUNNING);
+    SIGNAL_IDS.put("PRO_PIDRefPIDErr_PIDRef_Position", S_REFERENCE);
+    SIGNAL_IDS.put("PRO_PIDRefSlopeECUTime_ReferenceSlope_Position", S_REFERENCE_SLOPE);
+    SIGNAL_IDS.put("PRO_PIDRefPIDErr_PIDErr_Position", S_REFERENCE_ERROR);
+    SIGNAL_IDS.put("PRO_PIDOutput_Output_DC", S_CLOSED_LOOP_OUTPUT);
+    SIGNAL_IDS.put("PRO_PIDOutput_ProportionalOutput_DC", S_PROPORTIONAL);
+    SIGNAL_IDS.put("PRO_PIDStateEnables_IntegratedAccum_DC", S_INTEGRAL);
+    SIGNAL_IDS.put("PRO_PIDOutput_DerivativeOutput_DC", S_DERIVATIVE);
+    SIGNAL_IDS.put("PRO_PIDStateEnables_FeedForward_DC", S_FEEDFORWARD);
+    SIGNAL_IDS.put("Version_IsProLicensed", S_PRO_LICENSED);
+    SIGNAL_IDS.put("TalonFX_MotorConstants_kT", S_KT);
+    SIGNAL_IDS.put("TalonFX_MotorConstants_kV", S_KV);
+    SIGNAL_IDS.put("TalonFX_MotorConstants_StallCurrent", S_STALL);
+  }
+
+  @Override
+  public int signalId(String spn) {
+    return SIGNAL_IDS.getOrDefault(spn, -1);
+  }
+
   @Override
   public double signal(String spn) {
+    return signal(signalId(spn), PhoenixSim.now());
+  }
+
+  @Override
+  public double signal(int id, double now) {
     synchronized (PhoenixSim.LOCK) {
-      sync();
+      sync(now);
       boolean positional = request.kind != Kind.VELOCITY && request.kind != Kind.MOTION_MAGIC_VELOCITY;
-      return switch (spn) {
-        case "PRO_MotorOutput_MotorVoltage" -> voltage;
-        case "PRO_MotorOutput_DutyCycle" -> duty;
-        case "PRO_MotorOutput_TorqueCurrent" -> torqueCurrent;
-        case "PRO_SupplyAndTemp_StatorCurrent" -> statorCurrent;
-        case "PRO_SupplyAndTemp_SupplyCurrent" -> supplyCurrent;
-        case "PRO_SupplyAndTemp_SupplyVoltage" -> supplyVoltage;
-        case "PRO_SupplyAndTemp_DeviceTemp", "PRO_SupplyAndTemp_ProcessorTemp", "PRO_SupplyAndTemp_DeviceTemp2" -> 25;
-        case "PRO_MotorOutput_RotorPolarity" -> polarity < 0 ? 1 : 0;
-        case "PRO_RotorPosAndVel_Position" -> polarity * rawPosition;
-        case "PRO_RotorPosAndVel_Velocity" -> polarity * rotorVelocity;
-        case "PRO_PosAndVel_Position" -> position();
-        case "PRO_PosAndVel_Velocity" -> velocity();
-        case "PRO_PosAndVel_Acceleration" -> polarity * rotorAcceleration / rotorToSensor / sensorToMechanism;
-        case "PRO_PIDOutput_Slot", "PRO_DiffPIDOutput_Slot" -> request.slot;
-        case "PRO_PIDStateEnables_RobotEnable", "PRO_PIDStateEnables_DeviceEnable" -> enabled ? 1 : 0;
-        case "PRO_PIDStateEnables_MotionMagicAtTarget" -> atTarget ? 1 : 0;
-        case "PRO_PIDStateEnables_IsMotionMagicRunning" -> isMotionMagic() && enabled ? 1 : 0;
-        case "PRO_PIDRefPIDErr_PIDRef_Position" -> positional ? referencePosition : referenceVelocity;
-        case "PRO_PIDRefSlopeECUTime_ReferenceSlope_Position" -> positional ? referenceVelocity : referenceAcceleration;
-        case "PRO_PIDRefPIDErr_PIDErr_Position" -> referenceError;
-        case "PRO_PIDOutput_Output_DC" -> closedLoopOutput;
-        case "PRO_PIDOutput_ProportionalOutput_DC" -> proportionalOutput;
-        case "PRO_PIDStateEnables_IntegratedAccum_DC" -> integralOutput;
-        case "PRO_PIDOutput_DerivativeOutput_DC" -> derivativeOutput;
-        case "PRO_PIDStateEnables_FeedForward_DC" -> feedforwardOutput;
-        case "Version_IsProLicensed" -> 1;
-        case "TalonFX_MotorConstants_kT" -> KT[motorType];
-        case "TalonFX_MotorConstants_kV" -> FREE_RPM_PER_VOLT[motorType];
-        case "TalonFX_MotorConstants_StallCurrent" -> STALL_AMPS[motorType];
+      return switch (id) {
+        case S_VOLTAGE -> voltage;
+        case S_DUTY -> duty;
+        case S_TORQUE_CURRENT -> torqueCurrent;
+        case S_STATOR_CURRENT -> statorCurrent;
+        case S_SUPPLY_CURRENT -> supplyCurrent;
+        case S_SUPPLY_VOLTAGE -> supplyVoltage;
+        case S_TEMP -> 25;
+        case S_POLARITY -> polarity < 0 ? 1 : 0;
+        case S_ROTOR_POSITION -> polarity * rawPosition;
+        case S_ROTOR_VELOCITY -> polarity * rotorVelocity;
+        case S_POSITION -> position();
+        case S_VELOCITY -> velocity();
+        case S_ACCELERATION -> polarity * rotorAcceleration / rotorToSensor / sensorToMechanism;
+        case S_SLOT -> request.slot;
+        case S_ENABLED -> enabled ? 1 : 0;
+        case S_AT_TARGET -> atTarget ? 1 : 0;
+        case S_MOTION_MAGIC_RUNNING -> isMotionMagic() && enabled ? 1 : 0;
+        case S_REFERENCE -> positional ? referencePosition : referenceVelocity;
+        case S_REFERENCE_SLOPE -> positional ? referenceVelocity : referenceAcceleration;
+        case S_REFERENCE_ERROR -> referenceError;
+        case S_CLOSED_LOOP_OUTPUT -> closedLoopOutput;
+        case S_PROPORTIONAL -> proportionalOutput;
+        case S_INTEGRAL -> integralOutput;
+        case S_DERIVATIVE -> derivativeOutput;
+        case S_FEEDFORWARD -> feedforwardOutput;
+        case S_PRO_LICENSED -> 1;
+        case S_KT -> KT[motorType];
+        case S_KV -> FREE_RPM_PER_VOLT[motorType];
+        case S_STALL -> STALL_AMPS[motorType];
         default -> Double.NaN;
       };
     }

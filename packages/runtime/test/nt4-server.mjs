@@ -13,10 +13,10 @@ const announce = (server, id, name) =>
   server.handleRobotMessage({ type: 'nt.announce', device: '', data: { id, name, type: 'double', properties: {} } });
 const set = (server, id, value, ts = ++stamp) => server.handleRobotMessage({ type: 'nt.value', device: '', data: { id, ts, value } });
 
-function connect(server, subscriptions) {
+function connect(server, subscriptions, name = 'test') {
   const frames = [];
   const text = [];
-  const conn = server.connect('/nt/test', [PROTOCOL], {
+  const conn = server.connect(`/nt/${name}`, [PROTOCOL], {
     text: (data) => text.push({ at: performance.now(), messages: JSON.parse(data) }),
     binary: (data) => frames.push({ at: performance.now(), values: unpackAll(data) }),
     close() {},
@@ -83,6 +83,18 @@ test('periodic 0.02 sends at that period', async () => {
   assert.ok(c.frames.length >= 10, `${c.frames.length} frames`);
   assert.ok(gaps(c.frames).every((g) => g >= 15), gaps(c.frames).join(' '));
   c.conn.close();
+});
+
+test('the Sim GUI gets every flush whatever period it asks for, as halsim_gui reads the robot instance', async () => {
+  const server = serverWith('/a');
+  const gui = connect(server, [{ options: { prefix: true } }], 'simgui');
+  const glass = connect(server, [{ options: { prefix: true } }], 'glass');
+  await feed(server, 450);
+  await sleep(50);
+  assert.ok(gui.frames.length >= 10, `${gui.frames.length} Sim GUI frames`);
+  assert.ok(glass.frames.length <= 6, `${glass.frames.length} Glass frames`);
+  gui.conn.close();
+  glass.conn.close();
 });
 
 test('a period under 20 ms is raised to 20 ms', async () => {

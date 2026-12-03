@@ -56,7 +56,8 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   IDE's NT4 server serves only while a robot program runs: it refuses connections
   before, and drops them when the program stops, so dashboards show disconnected
   and reconnect on the next run. It sends a client's values at the smallest `periodic` of its subscriptions
-  (default 100 ms, at least 20 ms), keeping every value for an `all` subscription. `Nt4JvmClient` connects a
+  (default 100 ms, at least 20 ms), keeping every value for an `all` subscription. The Sim GUI's client
+  (`simgui`) gets every flush, since desktop halsim_gui reads the robot's own instance. `Nt4JvmClient` connects a
   Swing tool's NetworkTables client (SmartDashboard) to the same NT4 server. DataLogs a robot program
   writes are copied into the project's `logs/` folder when it exits.
   `vendor.ts` (`VendorLibraries`) gets vendor jars: the site does not serve

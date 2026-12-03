@@ -404,11 +404,7 @@ importers:
 
   packages/java: {}
 
-  packages/java-web:
-    dependencies:
-      '@project516/java-web':
-        specifier: 0.1.3
-        version: 0.1.3
+  packages/java-web: {}
 
   packages/proxy: {}
 
@@ -777,11 +773,6 @@ packages:
     resolution: {integrity: sha512-Rb+5RPo9gWSaHtzJeauhHxiC8KP/IF2DEPkHPEOGOnuy2wnJzRqyeLRankUCYd6ADqtxS6GnWGv6Ie343d8aYw==}
     peerDependencies:
       preact: '>= 10.25.0 || >=11.0.0-0'
-
-  '@project516/java-web@0.1.3':
-    resolution: {integrity: sha512-nIJXir/IoRPayAKjR6eqM7vcTiLkxpsQpX/bzyEDpbfSJnkFsEFwXiUIheF6IGaC3WCeLNtAJqhKC+TUhWLSbA==}
-    engines: {node: '>=23.6'}
-    hasBin: true
 
   '@rolldown/binding-android-arm-eabi@1.3.4':
     resolution: {integrity: sha512-xCW8CkL/ualx/SbYqeG9iK87lJCZGDQ0soE+kaORJ0Bd+pHALyE4qK7BStmEAyYWLEzZ3/biSIpA6/7GDFvzIg==}
@@ -2244,8 +2235,6 @@ snapshots:
     dependencies:
       '@preact/signals-core': 1.14.5
       preact: 11.2.0
-
-  '@project516/java-web@0.1.3': {}
 
   '@rolldown/binding-android-arm-eabi@1.3.4':
     optional: true

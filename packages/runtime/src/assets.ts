@@ -10,6 +10,8 @@ export interface RuntimeAssets {
   wpilibClasspath: string[];
   /** `group:artifact` of the jars in `wpilibClasspath`. */
   provided: Set<string>;
+  /** CheerpJ paths of the sources jars the site serves, by the path of the jar they belong to. */
+  wpilibSources: Map<string, string>;
   tools: string;
   shim: string;
   /** The JUnit launcher of `./gradlew test`. */
@@ -23,7 +25,9 @@ export interface RuntimeAssets {
 interface Manifest {
   wpilib: string;
   classpath: string[];
+  optional?: string[];
   provided: string[];
+  sources?: string[];
 }
 
 /** `base` is the shared runtime folder; the season's files are in its `<year>/` folder. */
@@ -38,11 +42,17 @@ export async function loadRuntimeAssets(year: string, base: string | URL = 'runt
   if (!res.ok) throw new Error(`WPILib ${year} runtime missing (${res.status}); run pnpm fetch-deps --year ${year}`);
   const manifest = (await res.json()) as Manifest;
   const url = (file: string) => new URL(file, root);
+  const wpilibSources = new Map<string, string>();
+  for (const file of manifest.sources ?? []) {
+    const jar = `lib/${file.slice('sources/'.length).replace(/-sources\.jar$/, '.jar')}`;
+    if (manifest.classpath.includes(jar) || manifest.optional?.includes(jar)) wpilibSources.set(appPath(url(jar)), appPath(url(file)));
+  }
   return {
     year,
     wpilibVersion: manifest.wpilib,
     wpilibClasspath: manifest.classpath.map((file) => appPath(url(file))),
     provided: new Set(manifest.provided),
+    wpilibSources,
     tools: appPath(url('frcdevwasm-tools.jar')),
     shim: appPath(url('frcdevwasm-shim.jar')),
     junit: appPath(url('frcdevwasm-junit.jar')),

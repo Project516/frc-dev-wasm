@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { unzipSync, zipSync } from 'fflate';
 import { pomDependencies } from '../packages/runtime/src/pom.ts';
-import { WPILIB_YEARS } from '../packages/runtime/src/years.ts';
+import { JAVA_WEB_YEARS, WPILIB_YEARS } from '../packages/runtime/src/years.ts';
 import { patchLombok } from './patch-lombok.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -487,13 +487,21 @@ async function fetchSeason(year) {
 
   const classpath = [];
   const optional = [];
+  const sources = [];
   for (const jar of season.jars) {
     const name = path.basename(mavenUrl(jar));
     await download(mavenUrl(jar), path.join(runtime, 'lib', name), true);
     if (!jar.optional) classpath.push(`lib/${name}`);
     else optional.push(`lib/${name}`);
     if (jar.sources) {
-      await download(mavenUrl(jar, 'sources'), path.join(cache, 'sources', path.basename(mavenUrl(jar, 'sources'))), true);
+      const sourcesName = path.basename(mavenUrl(jar, 'sources'));
+      await download(mavenUrl(jar, 'sources'), path.join(cache, 'sources', sourcesName), true);
+      // The Java language server shows these on hover and go to definition
+      if (JAVA_WEB_YEARS.includes(year)) {
+        fs.mkdirSync(path.join(runtime, 'sources'), { recursive: true });
+        fs.copyFileSync(path.join(cache, 'sources', sourcesName), path.join(runtime, 'sources', sourcesName));
+        sources.push(`sources/${sourcesName}`);
+      }
     }
   }
   for (const zip of season.zips) {
@@ -507,7 +515,7 @@ async function fetchSeason(year) {
   for (const tool of season.swingTools ?? []) await download(tool.url, path.join(RUNTIME, 'tools', tool.dest), true);
 
   const provided = [...season.provided];
-  fs.writeFileSync(path.join(runtime, 'manifest.json'), `${JSON.stringify({ wpilib: season.version, jdk: season.jdk, classpath, optional, provided }, null, 2)}\n`);
+  fs.writeFileSync(path.join(runtime, 'manifest.json'), `${JSON.stringify({ wpilib: season.version, jdk: season.jdk, classpath, optional, provided, ...(sources.length > 0 && { sources }) }, null, 2)}\n`);
   fs.writeFileSync(path.join(cache, 'java-home'), season.javaHome);
   console.log(`WPILib ${season.version} with ${season.jdk} at ${season.javaHome}`);
 }

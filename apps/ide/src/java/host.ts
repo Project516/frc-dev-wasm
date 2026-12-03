@@ -71,7 +71,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
   function watchSources(): vscode.Disposable[] {
     const sources = api.workspace.createFileSystemWatcher(new api.RelativePattern(root, 'src/**'))
     const write = (uri: vscode.Uri) => {
-      if (JAVA_FILE.test(uri.path)) void api.workspace.fs.readFile(uri).then((data) => server?.changeFiles([{ path: uri.path, data }]), () => undefined)
+      if (JAVA_FILE.test(uri.path)) void api.workspace.fs.readFile(uri).then((data) => server?.changeFiles([{ path: uri.path, data }]), (error: unknown) => log(`Java language support: ${String(error)}\n`))
     }
     // A folder moved or unpacked in arrives as one event
     sources.onDidCreate((uri) =>

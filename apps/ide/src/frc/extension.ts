@@ -333,7 +333,7 @@ export async function registerFrcExtension(createServices: FrcServicesFactory, v
     void registerVscodeGit((process) => gitHandle.realGit(process))
   }
   if (vscodeWpilib) registerVscodeWpilib(vscodeWpilib, host, services, gitHandle)
-  void registerVscodeJava(api, services, host.log)
+  registerVscodeJava(api, services, host.log).catch((error: unknown) => host.log(`Java language support did not start: ${String(error)}\n`))
   registerCopilot(gitHandle, createAgentTerminal(api, services, gitHandle)).catch((error: unknown) => host.log(`GitHub Copilot did not start: ${String(error)}\n`))
 
   const status = api.window.createStatusBarItem(api.StatusBarAlignment.Left, 100)

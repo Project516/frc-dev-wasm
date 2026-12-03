@@ -10,6 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node test/run.mjs",
     "test:vendor": "node test/vendor.mjs",
+    "test:compiler": "node test/compiler.mjs",
+    "test:limit": "node test/limit.mjs",
     "test:gradle": "node test/gradle.mjs",
     "test:gversion": "node test/gversion.mjs",
     "test:logs": "node test/logs.mjs",

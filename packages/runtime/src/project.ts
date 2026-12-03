@@ -8,6 +8,7 @@ import { gradleRioVersion, gradleRioYear, matchesPattern, parseGradleBuild, pars
 import { generateGversionFile, gversionOptions, gversionPaths, type GitRunner } from './gversion.ts';
 import { appPath } from './app-path.ts';
 import { selectLibraries, type Libraries } from './libraries.ts';
+import { FILE_CONCURRENCY, limiter } from './limit.ts';
 import { CENTRAL, assertSafeCoordinate, loadVendorIndex, type VendorIndex, type VendorRequirement } from './vendor.ts';
 import { WPILIB_YEARS } from './years.ts';
 
@@ -84,15 +85,24 @@ export async function availableVendorDeps(assets: RuntimeAssets): Promise<Availa
   }));
 }
 
+/** Reads files a few at a time. Unreadable files are left out, and the rest keep the order of `paths`. */
+async function readAll(files: ProjectFiles, paths: string[]): Promise<Array<[string, Uint8Array]>> {
+  const limit = limiter(FILE_CONCURRENCY);
+  const data = await Promise.all(paths.map((path) => limit(() => files.read(path))));
+  const read: Array<[string, Uint8Array]> = [];
+  paths.forEach((path, i) => {
+    const bytes = data[i];
+    if (bytes) read.push([path, bytes]);
+  });
+  return read;
+}
+
 /** The Java sources and resources of `src/test`, keyed by path relative to the source root. Empty when there are no Java tests. */
 export async function loadTestSources(files: ProjectFiles): Promise<Record<string, Uint8Array>> {
   const sources: Record<string, Uint8Array> = {};
   for (const root of ['src/test/java/', 'src/test/resources/']) {
-    for (const path of await files.list(root)) {
-      if (root === 'src/test/java/' && !path.endsWith('.java')) continue;
-      const data = await files.read(path);
-      if (data) sources[path.slice(root.length)] = data;
-    }
+    const paths = (await files.list(root)).filter((path) => root !== 'src/test/java/' || path.endsWith('.java'));
+    for (const [path, data] of await readAll(files, paths)) sources[path.slice(root.length)] = data;
   }
   return Object.keys(sources).some((path) => path.endsWith('.java')) ? sources : {};
 }
@@ -143,12 +153,10 @@ export async function loadRobotProject(files: ProjectFiles, assets: RuntimeAsset
   warnings.push(...excludes.warnings);
   const sources: Record<string, Uint8Array> = {};
   for (const root of ['src/main/java/', 'src/main/resources/']) {
-    for (const path of await files.list(root)) {
-      if (root === 'src/main/java/' && !path.endsWith('.java')) continue;
-      if (root === 'src/main/java/' && excludes.patterns.some((pattern) => matchesPattern(path.slice(root.length), pattern))) continue;
-      const data = await files.read(path);
-      if (data) sources[path.slice(root.length)] = data;
-    }
+    const paths = (await files.list(root)).filter(
+      (path) => root !== 'src/main/java/' || (path.endsWith('.java') && !excludes.patterns.some((pattern) => matchesPattern(path.slice(root.length), pattern)))
+    );
+    for (const [path, data] of await readAll(files, paths)) sources[path.slice(root.length)] = data;
   }
   const generated: Record<string, string> = {};
   const version = gversionOptions(gradle);
@@ -187,9 +195,8 @@ export async function loadRobotProject(files: ProjectFiles, assets: RuntimeAsset
   }
 
   const deployFiles: Record<string, Uint8Array> = {};
-  for (const path of await files.list('src/main/deploy/')) {
-    const data = await files.read(path);
-    if (data) deployFiles[path.slice('src/main/deploy/'.length)] = data;
+  for (const [path, data] of await readAll(files, await files.list('src/main/deploy/'))) {
+    deployFiles[path.slice('src/main/deploy/'.length)] = data;
   }
   const deploy = Object.keys(deployFiles).length ? zipSync(deployFiles, { level: 0 }) : undefined;
 
@@ -232,10 +239,7 @@ async function readLibraries(
 ): Promise<{ libraries: Libraries; test: GradleTest }> {
   const text = new Map<string, string>();
   const paths = ['gradle.properties', ...(await files.list('vendordeps/')).filter((p) => p.endsWith('.json')), ...referencedFiles(gradle)];
-  for (const path of paths) {
-    const data = await files.read(path);
-    if (data) text.set(path, decoder.decode(data));
-  }
+  for (const [path, data] of await readAll(files, paths)) text.set(path, decoder.decode(data));
   const build = parseGradleBuild(gradle, text);
   warnings.push(...build.warnings);
   const libraries = selectLibraries(

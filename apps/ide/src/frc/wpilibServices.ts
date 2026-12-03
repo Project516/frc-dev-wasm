@@ -1,6 +1,7 @@
 import {
   DEFAULT_YEAR,
   DeviceState,
+  FILE_CONCURRENCY,
   availableVendorDeps,
   JavaCompiler,
   Nt4JvmClient,
@@ -12,6 +13,7 @@ import {
   generateProject,
   isLogFile,
   isRobotProject,
+  limiter,
   listProjectTemplates,
   loadRobotProject,
   loadRuntimeAssets,
@@ -602,41 +604,43 @@ function basename(uri: vscode.Uri): string {
 
 // Projects live in the browser workspace, up to two levels below it. The open folder counts too.
 async function findRobotProjects(api: typeof vscode): Promise<vscode.Uri[]> {
-  const out: vscode.Uri[] = []
-  const visit = async (dir: vscode.Uri, depth: number) => {
-    if (await isRobotProject(workspaceFiles(api, dir))) {
-      out.push(dir)
-      return
-    }
-    if (depth === 0) return
-    const entries = await api.workspace.fs.readDirectory(dir).then(undefined, () => [] as [string, vscode.FileType][])
-    for (const [name, type] of entries) {
-      if (type === api.FileType.Directory && !name.startsWith('.') && name !== 'build' && name !== 'node_modules') {
-        await visit(api.Uri.joinPath(dir, name), depth - 1)
-      }
-    }
+  const limit = limiter(FILE_CONCURRENCY)
+  const visit = async (dir: vscode.Uri, depth: number): Promise<vscode.Uri[]> => {
+    if (await limit(() => isRobotProject(workspaceFiles(api, dir)))) return [dir]
+    if (depth === 0) return []
+    const entries = await limit(() => api.workspace.fs.readDirectory(dir).then(undefined, () => [] as [string, vscode.FileType][]))
+    const found = entries
+      .filter(([name, type]) => type === api.FileType.Directory && !name.startsWith('.') && name !== 'build' && name !== 'node_modules')
+      .map(([name]) => visit(api.Uri.joinPath(dir, name), depth - 1))
+    return (await Promise.all(found)).flat()
   }
-  await visit(api.Uri.file(workspaceFolder.path), 2)
+  const out = await visit(api.Uri.file(workspaceFolder.path), 2)
   const open = api.workspace.workspaceFolders?.[0]?.uri
   if (open && !out.some((uri) => uri.path === open.path) && (await isRobotProject(workspaceFiles(api, open)))) out.push(open)
   return out
+}
+
+// Every file below `dir` (relative to `root`, ending in `/` or empty), in directory order
+async function listFiles(api: typeof vscode, root: vscode.Uri, dir: string, skip?: ReadonlySet<string>): Promise<string[]> {
+  const limit = limiter(FILE_CONCURRENCY)
+  const walk = async (rel: string): Promise<string[]> => {
+    const entries = await limit(() => api.workspace.fs.readDirectory(api.Uri.joinPath(root, rel)).then(undefined, () => [] as [string, vscode.FileType][]))
+    const found = entries
+      .filter(([name]) => !skip?.has(name))
+      .map(async ([name, type]) => (type === api.FileType.Directory ? walk(`${rel}${name}/`) : type === api.FileType.File ? [`${rel}${name}`] : []))
+    return (await Promise.all(found)).flat()
+  }
+  return walk(dir)
 }
 
 const NOT_MIRRORED = new Set(['.git', '.gradle', 'build', 'node_modules'])
 
 // Everything in the workspace except folders that are large and generated.
 async function readWorkspaceFiles(api: typeof vscode, root: vscode.Uri): Promise<Record<string, Uint8Array>> {
-  const out: Record<string, Uint8Array> = {}
-  const walk = async (rel: string) => {
-    const entries = await api.workspace.fs.readDirectory(api.Uri.joinPath(root, rel)).then(undefined, () => [] as [string, vscode.FileType][])
-    for (const [name, type] of entries) {
-      if (NOT_MIRRORED.has(name)) continue
-      if (type === api.FileType.Directory) await walk(`${rel}${name}/`)
-      else if (type === api.FileType.File) out[`${rel}${name}`] = await api.workspace.fs.readFile(api.Uri.joinPath(root, rel, name))
-    }
-  }
-  await walk('')
-  return out
+  const limit = limiter(FILE_CONCURRENCY)
+  const paths = await listFiles(api, root, '', NOT_MIRRORED)
+  const data = await Promise.all(paths.map((path) => limit(() => api.workspace.fs.readFile(api.Uri.joinPath(root, path)))))
+  return Object.fromEntries(paths.map((path, i) => [path, data[i]]))
 }
 
 async function writeWorkspaceChanges(api: typeof vscode, root: vscode.Uri, changes: FileChange[]) {
@@ -653,18 +657,8 @@ function workspaceFiles(api: typeof vscode, root: vscode.Uri): ProjectFiles {
     async read(path) {
       return api.workspace.fs.readFile(api.Uri.joinPath(root, path)).then(undefined, () => undefined)
     },
-    async list(dir) {
-      const out: string[] = []
-      const walk = async (rel: string) => {
-        const entries = await api.workspace.fs.readDirectory(api.Uri.joinPath(root, rel)).then(undefined, () => [] as [string, vscode.FileType][])
-        for (const [name, type] of entries) {
-          const path = `${rel}${name}`
-          if (type === api.FileType.Directory) await walk(`${path}/`)
-          else if (type === api.FileType.File) out.push(path)
-        }
-      }
-      await walk(dir)
-      return out
+    list(dir) {
+      return listFiles(api, root, dir)
     }
   }
 }

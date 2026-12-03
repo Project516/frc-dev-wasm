@@ -10,6 +10,7 @@ export { SwingApp, type FileChange, type SwingAppOptions, type SwingBridge } fro
 export { TestRun, type TestRunOptions } from './tester.ts';
 export { resolveTestJars, testClassNames, type TestJars, type TestResolver } from './testing.ts';
 export { isLogFile } from './logs.ts';
+export { FILE_CONCURRENCY, limiter } from './limit.ts';
 export { RobotSession, type BridgeMessage, type RobotSessionOptions } from './robot.ts';
 export { DeviceState, SIM_HOST_GLOBAL, type SimHost, type SimStatus } from './sim-host.ts';
 export { generateProject, listProjectTemplates, type ProjectTemplate } from './new-project.ts';

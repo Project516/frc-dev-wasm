@@ -32,6 +32,8 @@ public final class CompilerTest {
         CompilerTest::commandTemplate);
     t.test("compiler 2027: OpModeRobot finds the op modes of a compiled project", CompilerTest::opModeTemplate);
     t.test("compiler 2027: avaje-jsonb generates an adapter", CompilerTest::avajeAdapter);
+    t.test("compiler 2027: a classes jar at a new path is read again", CompilerTest::classesJarAtNewPath);
+    t.test("compiler 2027: a failed compile leaves the next one working", CompilerTest::failedCompileLeavesNextOneWorking);
   }
 
   private static void commandTemplate() throws Exception {
@@ -119,6 +121,49 @@ public final class CompilerTest {
       try (JarFile jf = new JarFile(jar.toFile())) {
         check(jf.getEntry("demo/PointJsonAdapter.class") != null, "adapter class");
       }
+    } finally {
+      delete(dir);
+    }
+  }
+
+  // The driver keeps its file manager, which caches each classpath jar by path
+  private static void classesJarAtNewPath() throws Exception {
+    Path dir = Files.createTempDirectory("compilertest");
+    try {
+      String user = "package demo;\npublic class User {\n  int f() { return Dep.%s(); }\n}\n";
+      Path first = Files.createDirectory(dir.resolve("first"));
+      Path firstJar = first.resolve("classes-1.jar");
+      String built = Compiler.compile(zip(first, "demo/Dep.java",
+          "package demo;\npublic class Dep { public static int one() { return 1; } }\n").toString(), "", "", firstJar.toString());
+      check(built.startsWith("{\"success\":true"), built);
+      Path second = Files.createDirectory(dir.resolve("second"));
+      Path secondJar = second.resolve("classes-2.jar");
+      built = Compiler.compile(zip(second, "demo/Dep.java",
+          "package demo;\npublic class Dep { public static int two() { return 2; } }\n").toString(), "", "", secondJar.toString());
+      check(built.startsWith("{\"success\":true"), built);
+
+      Path users = Files.createDirectory(dir.resolve("users"));
+      String result = Compiler.compile(zip(users, "demo/User.java", user.formatted("one")).toString(), firstJar.toString(), "",
+          users.resolve("out-1.jar").toString());
+      check(result.startsWith("{\"success\":true"), result);
+      result = Compiler.compile(zip(users, "demo/User.java", user.formatted("two")).toString(), secondJar.toString(), "",
+          users.resolve("out-2.jar").toString());
+      check(result.startsWith("{\"success\":true"), result);
+      result = Compiler.compile(zip(users, "demo/User.java", user.formatted("one")).toString(), secondJar.toString(), "",
+          users.resolve("out-3.jar").toString());
+      check(result.startsWith("{\"success\":false"), "the classes of the second jar replace the first: " + result);
+    } finally {
+      delete(dir);
+    }
+  }
+
+  private static void failedCompileLeavesNextOneWorking() throws Exception {
+    Path dir = Files.createTempDirectory("compilertest");
+    try {
+      String bad = Compiler.compile(zip(dir, "Bad.java", "class Bad { int x = }\n").toString(), "", "", dir.resolve("bad.jar").toString());
+      check(bad.startsWith("{\"success\":false"), bad);
+      String good = Compiler.compile(zip(dir, "Good.java", "class Good {}\n").toString(), "", "", dir.resolve("good.jar").toString());
+      eq("{\"success\":true,\"diagnostics\":[]}", good, "second compile");
     } finally {
       delete(dir);
     }

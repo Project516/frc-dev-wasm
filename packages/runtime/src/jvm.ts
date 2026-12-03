@@ -17,10 +17,13 @@ let fileCounter = 0;
  * down in place, so disposing the iframe is how a JVM is stopped.
  */
 export class Jvm {
-  private constructor(
-    private readonly frame: HTMLIFrameElement,
-    readonly window: CheerpJWindow,
-  ) {}
+  private readonly frame: HTMLIFrameElement;
+  readonly window: CheerpJWindow;
+
+  private constructor(frame: HTMLIFrameElement, window: CheerpJWindow) {
+    this.frame = frame;
+    this.window = window;
+  }
 
   static async create(options: JvmOptions = {}): Promise<Jvm> {
     let frame = options.frame;

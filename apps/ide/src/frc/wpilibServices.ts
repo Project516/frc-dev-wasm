@@ -387,6 +387,18 @@ export function createWpilibServices(host: FrcHost): FrcServices {
 
     test,
 
+    async javaLibraries(root) {
+      const folder = api.Uri.file(root)
+      const { year } = await yearOf(folder)
+      const assets = await runtime(year)
+      const project = await loadRobotProject(workspaceFiles(api, folder), assets, basename(folder), { git: (args) => host.git(args, root) })
+      const vendor = await resolveProjectJars(project, (requirements) => vendors(year).resolve(requirements, host.log)).then(
+        (jars) => jars.compile,
+        (error) => (host.log(`Java language support: ${String(error)}\n`), [])
+      )
+      return { assets, site: [...project.classpath, ...assets.wpilibClasspath], vendor }
+    },
+
     async simulationInfo(root) {
       const folder = await projectRoot(root)
       const gradle = new TextDecoder().decode(await api.workspace.fs.readFile(api.Uri.joinPath(folder, 'build.gradle')))

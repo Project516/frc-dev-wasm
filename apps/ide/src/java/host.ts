@@ -1,0 +1,133 @@
+// What the Java extensions (packages/vscode-java) call in the IDE: the language server in a java-web VM of its own,
+// the open project's source files in that VM, and the project's classpath.
+import { JdtlsServer, appPath, vendorJarPath, type RuntimeAssets, type VendorJar, type WorkspaceChange } from '@frc-dev-wasm/runtime'
+import type { JavaHost, JavaProjectSettings, JavaServerRequest } from '@frc-dev-wasm/vscode-java/host'
+import type * as vscode from 'vscode'
+import type { FrcServices } from '../frc/services'
+
+const RUNTIME = new URL(`${import.meta.env.BASE_URL}runtime/`, window.location.href)
+const SOURCE_FOLDERS = ['src/main/java', 'src/test/java']
+// Java's file names are the only files the language server reads from the project
+const JAVA_FILE = /\.java$/
+// What java-web reports as os.arch is not one that Equinox knows, so it does not pick its native-capable bundles
+const PLATFORM_PROPERTIES = ['osgi.arch=x86_64', 'osgi.os=linux', 'org.osgi.framework.processor=x86-64', 'org.osgi.framework.os.name=Linux']
+const REFRESH_DELAY_MS = 2000
+
+type Extensions = JavaHost['extensions']
+
+export function createJavaHost(api: typeof vscode, services: FrcServices, year: string, extensions: Extensions, log: (text: string) => void): JavaHost {
+  const root = api.workspace.workspaceFolders![0].uri
+  const listeners = new Set<() => void>()
+  // Vendor jars of the project by their path in the VM. They are written to the VM when it starts and when they change.
+  const vendorJars = new Map<string, VendorJar>()
+  let assets: RuntimeAssets | undefined
+  let server: JdtlsServer | undefined
+  let current = ''
+
+  const exists = (path: string) => api.workspace.fs.stat(api.Uri.joinPath(root, path)).then(() => true, () => false)
+
+  async function settings(): Promise<JavaProjectSettings> {
+    const libraries = await services.javaLibraries(root.path)
+    assets = libraries.assets
+    for (const jar of libraries.vendor) vendorJars.set(vendorJarPath(jar), jar)
+    const vendor = libraries.vendor.map(vendorJarPath)
+    const sources = Object.fromEntries(libraries.site.flatMap((jar) => (libraries.assets.wpilibSources.has(jar) ? [[jar, libraries.assets.wpilibSources.get(jar)!]] : [])))
+    const result: JavaProjectSettings = {
+      sourcePaths: (await Promise.all(SOURCE_FOLDERS.map(async (folder) => ((await exists(folder)) ? [folder] : [])))).flat(),
+      referencedLibraries: { include: [...vendor, ...libraries.site], sources }
+    }
+    current = JSON.stringify(result)
+    return result
+  }
+
+  async function javaFiles(): Promise<WorkspaceChange[]> {
+    const walk = async (dir: vscode.Uri): Promise<vscode.Uri[]> => {
+      const entries = await api.workspace.fs.readDirectory(dir).then(undefined, () => [] as [string, vscode.FileType][])
+      const found = entries.map(([name, type]) => (type === api.FileType.Directory ? walk(api.Uri.joinPath(dir, name)) : JAVA_FILE.test(name) ? [api.Uri.joinPath(dir, name)] : []))
+      return (await Promise.all(found)).flat()
+    }
+    const uris = (await Promise.all(SOURCE_FOLDERS.map((folder) => walk(api.Uri.joinPath(root, folder))))).flat()
+    return Promise.all(uris.map(async (uri) => ({ path: uri.path, data: await api.workspace.fs.readFile(uri) })))
+  }
+
+  async function libraryFiles(): Promise<{ path: string; data: Uint8Array }[]> {
+    return Promise.all([...vendorJars].map(async ([path, jar]) => ({ path, data: await jar.data() })))
+  }
+
+  // Keeps the VM's copy of the source files up to date. A deleted folder is one change: the VM deletes what is in it.
+  function watchSources(): vscode.Disposable[] {
+    const sources = api.workspace.createFileSystemWatcher(new api.RelativePattern(root, 'src/**'))
+    const write = (uri: vscode.Uri) => {
+      if (JAVA_FILE.test(uri.path)) void api.workspace.fs.readFile(uri).then((data) => server?.changeFiles([{ path: uri.path, data }]), () => undefined)
+    }
+    sources.onDidCreate(write)
+    sources.onDidChange(write)
+    sources.onDidDelete((uri) => server?.changeFiles([{ path: uri.path }]))
+    return [sources]
+  }
+
+  // The libraries change with build.gradle and the vendordeps, and the test folder with its first file
+  function watchProject(): vscode.Disposable[] {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const refresh = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        const before = current
+        void settings().then(async () => {
+          if (current === before) return
+          for (const { path, data } of await libraryFiles()) server?.addLibrary(path, data)
+          for (const listener of listeners) listener()
+        }, (error: unknown) => log(`Java language support: ${String(error)}\n`))
+      }, REFRESH_DELAY_MS)
+    }
+    const watcher = api.workspace.createFileSystemWatcher(new api.RelativePattern(root, '{build.gradle,gradle.properties,vendordeps/*.json,src/test/java}'))
+    watcher.onDidCreate(refresh)
+    watcher.onDidChange(refresh)
+    watcher.onDidDelete(refresh)
+    return [watcher, { dispose: () => clearTimeout(timer) }]
+  }
+
+  return {
+    extensions,
+    projectSettings: settings,
+    onProjectChanged: (listener) => void listeners.add(listener),
+
+    async start(request: JavaServerRequest) {
+      const launcher = request.args[request.args.indexOf('-jar') + 1]
+      if (!launcher || !assets) throw new Error('The Java language server did not get a launcher or a project')
+      const vmArgument = (prefix: string) => request.args.find((arg) => arg.startsWith(prefix))
+      const watchers = [...watchSources(), ...watchProject()]
+      const jdtls = await JdtlsServer.start({
+        loader: assets.jvmLoader,
+        jar: appPath(new URL(`${year}/frcdevwasm-jdtls.jar`, RUNTIME)),
+        server: launcher.replace(/\/plugins\/[^/]+$/, ''),
+        launcher,
+        properties: [...request.args.filter((arg) => arg.startsWith('-D')).map((arg) => arg.slice(2)), ...PLATFORM_PROPERTIES],
+        // The configuration folder is rewritten at every start. The data folder keeps the language server's index of the
+        // project and the JDK between visits.
+        args: ['-configuration', '/tmp/jdtls-configuration', '-data', `/files/frcdevwasm/jdtls/${root.path.replace(/[^\w.-]/g, '_')}`],
+        maxHeap: vmArgument('-Xmx')?.slice('-Xmx'.length).toLowerCase(),
+        files: await javaFiles(),
+        libraries: await libraryFiles(),
+        onStdout: request.stdout,
+        onOutput: request.stderr,
+        onExit(code) {
+          for (const watcher of watchers) watcher.dispose()
+          server = undefined
+          request.exit(code)
+        }
+      })
+      server = jdtls
+      return {
+        write: async (bytes) => jdtls.write(bytes),
+        // Removing the VM ends it without an exit code
+        kill: () => {
+          for (const watcher of watchers) watcher.dispose()
+          jdtls.kill()
+          server = undefined
+          request.exit(0)
+        }
+      }
+    }
+  }
+}

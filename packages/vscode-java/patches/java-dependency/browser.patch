@@ -1,0 +1,43 @@
+diff --git a/extension.bundle.ts b/extension.bundle.ts
+index e07cf41..0c84a9c 100644
+--- a/extension.bundle.ts
++++ b/extension.bundle.ts
+@@ -4,7 +4,7 @@
+ export { activate, deactivate } from "./src/extension";
+ 
+ // context value test
+-export { INodeData, NodeKind, TypeKind } from "./src/java/nodeData";
++export { NodeKind, TypeKind } from "./src/java/nodeData";
+ export { PackageRootKind } from "./src/java/packageRootNodeData";
+ export { ContainerNode } from "./src/views/containerNode";
+ export { DataNode } from "./src/views/dataNode";
+@@ -15,7 +15,6 @@ export { PackageRootNode } from "./src/views/packageRootNode";
+ export { PrimaryTypeNode } from "./src/views/PrimaryTypeNode";
+ export { ProjectNode } from "./src/views/projectNode";
+ export { WorkspaceNode } from "./src/views/workspaceNode";
+-export { IMainClassInfo } from "./src/tasks/buildArtifact/ResolveMainClassExecutor";
+ 
+ // project view test
+ export { contextManager } from "./src/contextManager";
+diff --git a/src/extension.ts b/src/extension.ts
+index 4142bfc..3b1ce49 100644
+--- a/src/extension.ts
++++ b/src/extension.ts
+@@ -106,9 +106,6 @@ async function activateExtension(_operationId: string, context: ExtensionContext
+     context.subscriptions.push(DependencyExplorer.getInstance(context));
+     context.subscriptions.push(contextManager);
+     context.subscriptions.push(syncHandler);
+-    context.subscriptions.push(tasks.registerTaskProvider(DeprecatedExportJarTaskProvider.type, new DeprecatedExportJarTaskProvider()));
+-    context.subscriptions.push(tasks.registerTaskProvider(BuildArtifactTaskProvider.exportJarType, new BuildArtifactTaskProvider()));
+-    context.subscriptions.push(tasks.registerTaskProvider(BuildTaskProvider.type, new BuildTaskProvider()));
+     context.subscriptions.push(instrumentOperationAsVsCodeCommand(Commands.VIEW_MENUS_FILE_NEW_JAVA_CLASS, newJavaFile));
+     context.subscriptions.push(window.onDidChangeActiveTextEditor((e: TextEditor | undefined) => {
+         setContextForReloadProject(e?.document);
+@@ -142,7 +139,6 @@ async function activateExtension(_operationId: string, context: ExtensionContext
+             await updateExportTaskType(document, range);
+         }
+     ));
+-    setContextForDeprecatedTasks();
+ 
+     // Register Copilot context providers after Java Language Server is ready.
+     languageServerApiManager.ready().then((isReady) => {

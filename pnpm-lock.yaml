@@ -362,6 +362,9 @@ importers:
       '@frc-dev-wasm/sim-gui':
         specifier: workspace:*
         version: link:../../packages/sim-gui
+      '@frc-dev-wasm/vscode-java':
+        specifier: workspace:*
+        version: link:../../packages/vscode-java
       '@frc-dev-wasm/vscode-wpilib':
         specifier: workspace:*
         version: link:../../packages/vscode-wpilib
@@ -485,6 +488,55 @@ importers:
         specifier: 2.0.0
         version: 2.0.0
     devDependencies:
+      rolldown:
+        specifier: 1.4.0
+        version: 1.4.0
+
+  packages/vscode-java:
+    dependencies:
+      await-lock:
+        specifier: 2.2.2
+        version: 2.2.2
+      buffer:
+        specifier: 6.0.3
+        version: 6.0.3
+      events:
+        specifier: 3.3.0
+        version: 3.3.0
+      expand-home-dir:
+        specifier: 0.0.3
+        version: 0.0.3
+      fmtr:
+        specifier: 1.1.4
+        version: 1.1.4
+      lodash:
+        specifier: 4.18.1
+        version: 4.18.1
+      minimatch:
+        specifier: 5.1.9
+        version: 5.1.9
+      path-browserify:
+        specifier: 1.0.1
+        version: 1.0.1
+      readable-stream:
+        specifier: 4.8.0
+        version: 4.8.0
+      semver:
+        specifier: 7.8.6
+        version: 7.8.6
+      string_decoder:
+        specifier: 1.4.0
+        version: 1.4.0
+      vscode-languageclient:
+        specifier: 8.2.0-next.3
+        version: 8.2.0-next.3
+      vscode-variables:
+        specifier: 1.0.1
+        version: 1.0.1
+    devDependencies:
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
       rolldown:
         specifier: 1.4.0
         version: 1.4.0
@@ -1179,6 +1231,12 @@ packages:
     resolution: {integrity: sha512-wvUjBtSGN7+7SjNpq/9M2Tg350UZD3q62IFZLbRAR1bSMlCo1ZaeW+BJ+D090e4hIIZLBcTDWe4Mh4jvUDajzQ==}
     engines: {node: '>= 0.4'}
 
+  await-lock@2.2.2:
+    resolution: {integrity: sha512-aDczADvlvTGajTDjcjpJMqRkOF6Qdz3YbPZm/PyW6tKPkx2hlYBzxMhEywM/tU72HrVZjgl5VCdRuMlA7pZ8Gw==}
+
+  balanced-match@1.0.2:
+    resolution: {integrity: sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw==}
+
   base64-js@1.5.1:
     resolution: {integrity: sha512-AKpaYlHn8t4SVbOHCy+b5+KKgvR4vrsD8vbvrbiQJps7fKDTkjkDry6ji0rUJjC0kzbNePLwzxq8iypo41qeWA==}
 
@@ -1188,6 +1246,9 @@ packages:
 
   bl@4.1.0:
     resolution: {integrity: sha512-1W07cM9gS6DcLperZfFSj+bWLtaPGSOHWhPiGzXmvVJbRLdG82sH/Kn8EtW1VqWVA54AKf2h5k5BbnIbwF3h6w==}
+
+  brace-expansion@2.1.8:
+    resolution: {integrity: sha512-BnlDzDYQoplTsZSvPi86CNzmbcb07X8ufR8fk1zivaiEJlXJkiq1MQyDCVmlWcsWbj6aWXqHnrwwevbrm/Saig==}
 
   buffer@5.7.1:
     resolution: {integrity: sha512-EHcyIPBQ4BSGlvjB16k5KgAJ27CIsHY/2JBmCRReo48y9rQ3MaUzWX3KVlBa4U7MyX02HdVj0K7C3WaB3ju7FQ==}
@@ -1292,6 +1353,9 @@ packages:
     resolution: {integrity: sha512-mQw+2fkQbALzQ7V0MY0IqdnXNOeTtP4r0lN9z7AAawCXgqea7bDii20AYrIBrFd/Hx0M2Ocz6S111CaFkUcb0Q==}
     engines: {node: '>=0.8.x'}
 
+  expand-home-dir@0.0.3:
+    resolution: {integrity: sha512-f4P4+coDbYiQPui6LHV4DQFEvzINm9de9w7f+4kz5aGM5kcoe8zc7hnrOLAO7+NAlCLJtNhepUqkLDMKRPQoLA==}
+
   expand-template@2.0.3:
     resolution: {integrity: sha512-XYfuKMvj4O35f/pOXLObndIRvyQ+/+6AhODh+OKWj9S9498pHHn/IMszH+gt0fBCRWMNfk1ZSp5x3AifmnI2vg==}
     engines: {node: '>=6'}
@@ -1322,6 +1386,9 @@ packages:
   file-type@21.3.4:
     resolution: {integrity: sha512-Ievi/yy8DS3ygGvT47PjSfdFoX+2isQueoYP1cntFW1JLYAuS4GD7NUPGg4zv2iZfV52uDyk5w5Z0TdpRS6Q1g==}
     engines: {node: '>=20'}
+
+  fmtr@1.1.4:
+    resolution: {integrity: sha512-5qCv7eLlkR7LUDrcQdx0vGFo8tLgwFtO0JHkX9xfQm+DNnXpk9zQNSIldKlZ2VPZBwxTM9GB1esyeQuxhCVvmQ==}
 
   for-each@0.3.5:
     resolution: {integrity: sha512-dKx12eRCVIzqCxFGplyFKJMPvLEWgmNtUrpTiJIR5u97zEhRG8ySrtboPHZXx7daLxQVrl643cTzbab2tkQjxg==}
@@ -1511,6 +1578,9 @@ packages:
   lit@3.3.3:
     resolution: {integrity: sha512-fycuvZg/hkpozL00lm1pEJH5nN/lr9ZXd6mJI2HSN4+Bzc+LDNdEApJ6HFbPkdFNHLvOplIIuJvxkS4XUxqirw==}
 
+  lodash@4.18.1:
+    resolution: {integrity: sha512-dMInicTPVE8d1e5otfwmmjlxkZoUpiVLwyeTdUsi/Caj/gfzzblBcCE5sRHV/AsjuCmxWrte2TNGSYuCeCq+0Q==}
+
   long@5.3.2:
     resolution: {integrity: sha512-mNAgZ1GmyNhD7AuqnTG3/VQ26o760+ZYBPKjPvugO8+nLbYfX6TVpJPseBvopbdY+qpZ/lKUnmEc1LeZYS3QAA==}
 
@@ -1529,6 +1599,10 @@ packages:
 
   mimic-response@3.1.0:
     resolution: {integrity: sha512-z0yWI+4FDrrweS8Zmt4Ej5HdJmky15+L2e6Wgn3+iK5fWzb6T3fhNFq2+MeTRb064c6Wr4N/wv0DzQTjNzHNGQ==}
+    engines: {node: '>=10'}
+
+  minimatch@5.1.9:
+    resolution: {integrity: sha512-7o1wEA2RyMP7Iu7GNba9vc0RWWGACJOCZBJX2GJWip0ikV+wcOsgVuY9uE8CPiyQhkGFSlhuSkZPavN7u1c2Fw==}
     engines: {node: '>=10'}
 
   minimist@1.2.8:
@@ -1700,8 +1774,8 @@ packages:
     resolution: {integrity: sha512-SMguiTnYrhpLdk3PwfzHeotrcwi8bNV4iemL9tx9poR/yeaMYwB9VzR1w7b57DuWpuqR8n6oZboi0hj3AxZxQg==}
     hasBin: true
 
-  semver@7.8.5:
-    resolution: {integrity: sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA==}
+  semver@7.8.6:
+    resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
     engines: {node: '>=10'}
     hasBin: true
 
@@ -1845,8 +1919,25 @@ packages:
       yaml:
         optional: true
 
+  vscode-jsonrpc@8.2.0-next.2:
+    resolution: {integrity: sha512-1FQrqLselaLLe5ApFSU/8qGUbJ8tByWbqczMkT2PEDpDYthCQTe5wONPuVphe7BB+FvZwvBFI2kFkY7FtyHc1A==}
+    engines: {node: '>=14.0.0'}
+
+  vscode-languageclient@8.2.0-next.3:
+    resolution: {integrity: sha512-Ojo6L2cb7GSiyD864k8vGb9fHxBdZeciHQQOF595C3IDHWg0w4KQ7iN7qGWVdl4wDNwlGTX3wWZawGfPTxnrPQ==}
+    engines: {vscode: ^1.79.0}
+
+  vscode-languageserver-protocol@3.17.4-next.3:
+    resolution: {integrity: sha512-GnW3ldfzlsDK9B1/L1edBW1ddSakC59r+DRipTYCcXIT/zCCbLID998Dxn+exgrL33e3/XLQ+7hQQiSz6TnhKQ==}
+
+  vscode-languageserver-types@3.17.4-next.2:
+    resolution: {integrity: sha512-r6tXyCXyXQH7b6VHkvRT0Nd9v+DWQiosgTR6HQajCb4iJ1myr3KgueWEGBF1Ph5/YAiDy8kXUhf8dHl7wE1H2A==}
+
   vscode-uri@2.0.0:
     resolution: {integrity: sha512-lWXWofDSYD8r/TIyu64MdwB4FaSirQ608PP/TzUyslyOeHGwQ0eTHUZeJrK1ILOmwUHaJtV693m2JoUYroUDpw==}
+
+  vscode-variables@1.0.1:
+    resolution: {integrity: sha512-iZ1d08I30ktqv4mMszGz2Y2o53r+PBpF5tEnwf8NNzKoxeuo0thoaFRG98uJkNVhOtiDmH4HJ3KlqfjM6XIxbA==}
 
   vscode-wpilibapi@2021.1.1:
     resolution: {integrity: sha512-kh8S9rDtZpUXoWjRYaJjNPP9oLPq8+czJ/uI1WINpk4otz6mNjpE2h5hRzBvFgUnJRZa8PMNdWD8Sl+NsoBLkw==}
@@ -2469,6 +2560,10 @@ snapshots:
     dependencies:
       possible-typed-array-names: 1.1.0
 
+  await-lock@2.2.2: {}
+
+  balanced-match@1.0.2: {}
+
   base64-js@1.5.1: {}
 
   binaryen@132.0.0: {}
@@ -2479,6 +2574,10 @@ snapshots:
       inherits: 2.0.4
       readable-stream: 3.6.2
     optional: true
+
+  brace-expansion@2.1.8:
+    dependencies:
+      balanced-match: 1.0.2
 
   buffer@5.7.1:
     dependencies:
@@ -2571,6 +2670,8 @@ snapshots:
 
   events@3.3.0: {}
 
+  expand-home-dir@0.0.3: {}
+
   expand-template@2.0.3:
     optional: true
 
@@ -2611,6 +2712,10 @@ snapshots:
       uint8array-extras: 1.6.0
     transitivePeerDependencies:
       - supports-color
+
+  fmtr@1.1.4:
+    dependencies:
+      lodash: 4.18.1
 
   for-each@0.3.5:
     dependencies:
@@ -2799,6 +2904,8 @@ snapshots:
       lit-element: 4.2.2
       lit-html: 3.3.3
 
+  lodash@4.18.1: {}
+
   long@5.3.2: {}
 
   lru-cache@11.5.3: {}
@@ -2808,6 +2915,10 @@ snapshots:
   math-intrinsics@1.1.0: {}
 
   mimic-response@3.1.0: {}
+
+  minimatch@5.1.9:
+    dependencies:
+      brace-expansion: 2.1.8
 
   minimist@1.2.8: {}
 
@@ -2834,7 +2945,7 @@ snapshots:
 
   node-abi@3.97.0:
     dependencies:
-      semver: 7.8.5
+      semver: 7.8.6
     optional: true
 
   node-addon-api@8.9.2:
@@ -2992,8 +3103,7 @@ snapshots:
     dependencies:
       commander: 6.2.1
 
-  semver@7.8.5:
-    optional: true
+  semver@7.8.6: {}
 
   set-function-length@1.2.2:
     dependencies:
@@ -3137,7 +3247,24 @@ snapshots:
       napi-windows-process-start-time: 0.1.0
       yaml: 2.9.1
 
+  vscode-jsonrpc@8.2.0-next.2: {}
+
+  vscode-languageclient@8.2.0-next.3:
+    dependencies:
+      minimatch: 5.1.9
+      semver: 7.8.6
+      vscode-languageserver-protocol: 3.17.4-next.3
+
+  vscode-languageserver-protocol@3.17.4-next.3:
+    dependencies:
+      vscode-jsonrpc: 8.2.0-next.2
+      vscode-languageserver-types: 3.17.4-next.2
+
+  vscode-languageserver-types@3.17.4-next.2: {}
+
   vscode-uri@2.0.0: {}
+
+  vscode-variables@1.0.1: {}
 
   vscode-wpilibapi@2021.1.1: {}
 

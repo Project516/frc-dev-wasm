@@ -1,0 +1,98 @@
+diff --git a/src/extension.ts b/src/extension.ts
+index 7cbed65..87d5801 100644
+--- a/src/extension.ts
++++ b/src/extension.ts
+@@ -425,6 +425,7 @@ export async function activate(context: ExtensionContext): Promise<ExtensionAPI>
+ 			};
+ 
+ 			apiManager.initialize(requirements, serverMode);
++			(globalThis as any).frcDevWasmJava.onProjectChanged(async () => standardClient.getClient()?.sendNotification(DidChangeConfigurationNotification.type, { settings: { java: await getJavaConfig(requirements.java_home) } }));
+ 			registerCodeCompletionTelemetryListener();
+ 			resolve(apiManager.getApiInstance());
+ 			// the promise is resolved
+diff --git a/src/fileEventHandler.ts b/src/fileEventHandler.ts
+index 03e950b..5f6c041 100644
+--- a/src/fileEventHandler.ts
++++ b/src/fileEventHandler.ts
+@@ -9,7 +9,7 @@ import { Commands } from './commands';
+ import { WillRenameFiles } from './protocol';
+ import { getJavaConfiguration } from './utils';
+ import { userInfo } from 'os';
+-import * as stringInterpolate from 'fmtr';
++import stringInterpolate from 'fmtr';
+ import { apiManager } from './apiManager';
+ 
+ let serverReady: boolean = false;
+diff --git a/src/javaServerStarter.ts b/src/javaServerStarter.ts
+index 5e5cbed..f7ea762 100644
+--- a/src/javaServerStarter.ts
++++ b/src/javaServerStarter.ts
+@@ -53,7 +53,7 @@ export function prepareExecutable(requirements: RequirementsData, workspacePath,
+ 	executable.options = options;
+ 	executable.command = path.resolve(`${requirements.tooling_jre}/bin/java`);
+ 	executable.args = prepareParams(requirements, workspacePath, context, isSyntaxServer);
+-	const transportKind = getJavaConfiguration().get('transport');
++	const transportKind = getJavaConfiguration().get('transport', 'stdio');
+ 
+ 	switch (transportKind) {
+ 		case 'stdio':
+diff --git a/src/jdkUtils.ts b/src/jdkUtils.ts
+index 5cf801b..e0bb0a4 100644
+--- a/src/jdkUtils.ts
++++ b/src/jdkUtils.ts
+@@ -14,8 +14,7 @@ export async function loadSupportedJreNames(context: ExtensionContext): Promise<
+ }
+ 
+ async function getContributesConfiguration(context: ExtensionContext, configId: string): Promise<any> {
+-	const buffer = await workspace.fs.readFile(Uri.file(context.asAbsolutePath("package.json")));
+-	const packageJson = JSON.parse(buffer.toString());
++	const packageJson = context.extension.packageJSON;
+ 	/**
+ 	 * contributes.configuration can either be a single object,
+ 	 * representing a single category of settings, or an array
+diff --git a/src/log.ts b/src/log.ts
+index ce340c3..7bbe716 100644
+--- a/src/log.ts
++++ b/src/log.ts
+@@ -1,13 +1,8 @@
+ import { createLogger, format, transports } from 'winston';
+-import * as DailyRotateFile from 'winston-daily-rotate-file';
+ 
+-export function initializeLogFile(filename: string) {
+-	logger.add(new DailyRotateFile({
+-		filename: filename,
+-		datePattern: 'YYYY-MM-DD',
+-		maxSize: '1m', // 1MB max size per file
+-		maxFiles: '2d' // retain logs of the last two days
+-	}));
++// There is no file to log to in the browser
++export function initializeLogFile(_filename: string) {
++	return;
+ }
+ 
+ export const logger = createLogger({
+diff --git a/src/requirements.ts b/src/requirements.ts
+index cedb881..11c6015 100644
+--- a/src/requirements.ts
++++ b/src/requirements.ts
+@@ -1,6 +1,6 @@
+ 'use strict';
+ 
+-import * as expandHomeDir from 'expand-home-dir';
++import expandHomeDir from 'expand-home-dir';
+ import * as fse from 'fs-extra';
+ import { getRuntime, getSources, JAVAC_FILENAME, JAVA_FILENAME } from 'jdk-utils';
+ import * as path from 'path';
+diff --git a/src/utils.ts b/src/utils.ts
+index 02a0bec..9171d65 100644
+--- a/src/utils.ts
++++ b/src/utils.ts
+@@ -228,6 +228,8 @@ export async function getJavaConfig(javaHome: string) {
+ 	// we avoid reading the value from the global scope.
+ 	javaConfig.project.outputPath = origConfig.inspect<string>("project.outputPath").workspaceValue;
+ 	javaConfig.project.sourcePaths = origConfig.inspect<string[]>("project.sourcePaths").workspaceValue;
++	// The IDE gives the classpath, since there is no Gradle to read it from
++	Object.assign(javaConfig.project, await (globalThis as any).frcDevWasmJava.projectSettings());
+ 
+ 	const editorConfig = workspace.getConfiguration('editor');
+ 	javaConfig.format.insertSpaces = editorConfig.get('insertSpaces');

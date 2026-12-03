@@ -6,6 +6,10 @@
   "semanticCommits": "enabled",
   "minimumReleaseAge": "1 day",
   "rangeStrategy": "pin",
+  "lockFileMaintenance": {
+    "description": "Renovate updates no transitive dependency on its own, security fixes included, so the lockfile is refreshed weekly",
+    "enabled": true
+  },
   "packageRules": [
     {
       "description": "Updates merge themselves once the ci check passes, which master requires; majors wait for review",

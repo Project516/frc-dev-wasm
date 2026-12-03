@@ -226,7 +226,9 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   back afterwards. The files stay open for the next command in the same repository.
   A file open in the worker cannot be written from the page, so writes from the page
   wait while a command runs (`OpfsFileSystemProvider.exclusive`) and first have the
-  worker close its files (`releaseFiles`). Remotes are reached with synchronous HTTP
+  worker close the files they write (`releaseFiles` with the paths). The next command looks those
+  paths up again and opens only what changed. A write above the repository or to more than 50
+  paths closes every file. Remotes are reached with synchronous HTTP
   through a CORS proxy (`git.corsProxy`, or the git route of `wpilib.vendorProxy`),
   by a stand-in for git-remote-https in `src/pre.js`: fetches use protocol v2, and a
   push runs send-pack in stateless RPC mode as git-remote-https does, its request
@@ -386,7 +388,9 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
 - **Snapshot**: how a WASI command sees files. Before a coreutils command runs,
   the files it can touch are copied into an in-memory tree. After it runs, the
   changes are written back. A stub is a file loaded as name and size only, for
-  commands that never read contents (ls, rm, mkdir, touch).
+  commands that never read contents (ls, rm, mkdir, touch). The snapshot
+  (`snapshot.ts`) stats a listed folder's children only when the command's flags can show their
+  size or time (`needsStats`); an unknown flag counts as yes.
 - **Open project**: the workbench folder (`workspaceFolders[0]`). Projects are
   stored as folders under `/workspace` in the origin private file system
   (`apps/ide/src/opfs.ts`, folder `frc-dev-wasm-files`), or in IndexedDB where the

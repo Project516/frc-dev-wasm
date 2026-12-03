@@ -76,8 +76,9 @@ export class OpfsFileSystemProvider implements IFileSystemProviderWithFileReadWr
     this.changes.fire(changes)
   }
 
-  // Reports files changed by a worker, such as git
-  notifyChanged(paths: string[]): void {
+  // Reports files changed by a worker, such as git, and forgets the folders it removed
+  notifyChanged(paths: string[], removed: string[] = []): void {
+    for (const path of removed) this.forget(path)
     if (paths.length) this.fireChanges(paths.map((path) => ({ resource: Uri.file(path), type: FileChangeType.UPDATED })))
   }
 
@@ -96,14 +97,15 @@ export class OpfsFileSystemProvider implements IFileSystemProviderWithFileReadWr
     }
   }
 
-  // Set by the git worker, which can keep files open between commands
-  releaseFiles?: () => Promise<void>
+  // Set by the git worker, which can keep files open between commands. It closes the ones at or
+  // under `paths`.
+  releaseFiles?: (paths: string[]) => Promise<void>
 
-  private async mutate<T>(path: string, operation: () => Promise<T>): Promise<T> {
+  private async mutate<T>(paths: string[], operation: () => Promise<T>): Promise<T> {
     while (this.gate) await this.gate
     const pending = (async () => {
-      await this.releaseFiles?.()
-      return this.run(path, operation)
+      await this.releaseFiles?.(paths.map((path) => `/${split(path).join('/')}`))
+      return this.run(paths[0], operation)
     })()
     this.writes.add(pending)
     try {
@@ -135,10 +137,12 @@ export class OpfsFileSystemProvider implements IFileSystemProviderWithFileReadWr
     const name = parts.pop()
     if (name === undefined) throw error('The root has no parent', FileSystemProviderErrorCode.Unavailable)
     const parent = await this.directory(parts)
-    const handle = await parent.getFileHandle(name).catch((e: unknown) => {
-      if (e instanceof DOMException && e.name === 'TypeMismatchError') return this.directory([...parts, name])
-      throw e
-    })
+    const cached = this.directories.get([...parts, name].join('/'))
+    const handle = await (cached ??
+      parent.getFileHandle(name).catch((e: unknown) => {
+        if (e instanceof DOMException && e.name === 'TypeMismatchError') return this.directory([...parts, name])
+        throw e
+      }))
     return { parent, name, handle }
   }
 
@@ -185,7 +189,7 @@ export class OpfsFileSystemProvider implements IFileSystemProviderWithFileReadWr
   }
 
   writeFile(resource: Uri, content: Uint8Array, opts: IFileWriteOptions): Promise<void> {
-    return this.mutate(resource.path, async () => {
+    return this.mutate([resource.path], async () => {
       const parts = split(resource.path)
       const name = parts.pop()!
       const parent = await this.directory(parts)
@@ -209,7 +213,7 @@ export class OpfsFileSystemProvider implements IFileSystemProviderWithFileReadWr
   }
 
   mkdir(resource: Uri): Promise<void> {
-    return this.mutate(resource.path, async () => {
+    return this.mutate([resource.path], async () => {
       const parts = split(resource.path)
       const name = parts.pop()
       if (name === undefined) return
@@ -219,7 +223,7 @@ export class OpfsFileSystemProvider implements IFileSystemProviderWithFileReadWr
   }
 
   delete(resource: Uri, opts: IFileDeleteOptions): Promise<void> {
-    return this.mutate(resource.path, () => this.remove(resource, opts.recursive))
+    return this.mutate([resource.path], () => this.remove(resource, opts.recursive))
   }
 
   private async remove(resource: Uri, recursive: boolean): Promise<void> {
@@ -237,7 +241,7 @@ export class OpfsFileSystemProvider implements IFileSystemProviderWithFileReadWr
   }
 
   rename(from: Uri, to: Uri, opts: IFileOverwriteOptions): Promise<void> {
-    return this.mutate(from.path, async () => {
+    return this.mutate([from.path, to.path], async () => {
       if (from.path === to.path) return
       const source = await this.entry(from.path)
       const exists = await this.stat(to).then(

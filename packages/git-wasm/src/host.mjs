@@ -22,6 +22,23 @@ function submodule(args) {
   return ['submodule--helper', command, ...args.slice(0, i), ...args.slice(command === args[i] ? i + 1 : i)]
 }
 
+// Bytes as a child command writes them one at a time
+function growable() {
+  let bytes = new Uint8Array(4096)
+  let length = 0
+  return {
+    push(byte) {
+      if (length === bytes.length) {
+        const bigger = new Uint8Array(length * 2)
+        bigger.set(bytes)
+        bytes = bigger
+      }
+      bytes[length++] = byte
+    },
+    view: () => bytes.subarray(0, length)
+  }
+}
+
 export class GitHost {
   constructor(createGit, wasmModule) {
     this.createGit = createGit
@@ -73,8 +90,8 @@ export class GitHost {
       const eq = entry.indexOf('=')
       if (eq > 0) env[entry.slice(0, eq)] = entry.slice(eq + 1)
     }
-    const out = []
-    const err = []
+    const out = growable()
+    const err = growable()
     let rest = args[0] === 'git' ? args.slice(1) : [args[0].replace(/^git-/, ''), ...args.slice(1)]
     if (rest[0] === 'submodule') {
       rest = submodule(rest.slice(1))
@@ -82,13 +99,13 @@ export class GitHost {
     }
     // `input` is bytes, or a file of the shared file system and where reading starts
     const file = input instanceof Uint8Array ? undefined : input
-    const opts = this.instance({ env, cwd: !dir ? parent.FS.cwd() : dir.startsWith('/') ? dir : `${parent.FS.cwd()}/${dir}`, input: file ? undefined : input, fs: parent.FS, stdout: (b) => out.push(b), stderr: (b) => err.push(b) })
+    const opts = this.instance({ env, cwd: !dir ? parent.FS.cwd() : dir.startsWith('/') ? dir : `${parent.FS.cwd()}/${dir}`, input: file ? undefined : input, fs: parent.FS, stdout: out.push, stderr: err.push })
     if (file) {
       opts.FS.close(opts.FS.getStream(0))
       opts.FS.open(file.node, 0).position = file.position
     }
     const status = this.main(opts, rest, parent.FS)
-    return { status, stdout: new Uint8Array(out), stderr: new Uint8Array(err) }
+    return { status, stdout: out.view().slice(), stderr: err.view().slice() }
   }
 
   // Mounts each of `mounts` ({ root, dirs, files }: paths relative to root, files with size, mtime

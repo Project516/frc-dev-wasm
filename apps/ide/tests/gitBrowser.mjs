@@ -77,6 +77,27 @@ export async function browserTests({ root, check }) {
     await page.keyboard.type(text)
     await page.keyboard.press('Enter')
   }
+  // Opens a terminal in the FRC Shell and focuses it
+  const openTerminal = async (page) => {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await runCommand(page, 'Terminal: Create New Terminal')
+        break
+      } catch (error) {
+        if (attempt >= 10) throw error
+        await page.keyboard.press('Escape')
+        await page.waitForTimeout(1500)
+      }
+    }
+    await page.waitForFunction(() => /frc:\S*\$/.test(document.querySelector('.terminal-wrapper:not([style*="display: none"]) .xterm-rows')?.textContent ?? ''), undefined, { timeout: 60_000 })
+    await page.locator('.terminal-wrapper:visible .xterm-rows').first().click({ force: true })
+  }
+  // Types a line in the terminal and waits for output that matches `pattern`
+  const shell = async (page, line, pattern) => {
+    await page.keyboard.type(line, { delay: 4 })
+    await page.keyboard.press('Enter')
+    await page.waitForFunction((source) => new RegExp(source).test(document.querySelector('.terminal-wrapper:not([style*="display: none"]) .xterm-rows')?.textContent ?? ''), pattern, { timeout: 60_000 })
+  }
   const explorerRow = (page, text) => page.locator('.explorer-viewlet .monaco-list-row', { hasText: text }).first()
   const toast = (page, text) => page.locator('.notification-toast', { hasText: text }).first()
 
@@ -226,6 +247,20 @@ export async function browserTests({ root, check }) {
       const branches = await page.locator('.quick-input-list .monaco-list-row').evaluateAll((els) => els.map((e) => e.textContent ?? ''))
       check('Checkout lists the branches', branches.some((b) => b.includes('master')) && branches.some((b) => b.includes('feature/test')), branches.join(' | '))
       await page.keyboard.press('Escape')
+
+      // git keeps its files open between commands. Edits from the page must reach the next one: a
+      // changed file, a new file, a new folder and a deleted file.
+      await openTerminal(page)
+      const status = (tag, extra = '') => `printf '${tag}[%s]\\n' "$(git status --short${extra} | tr '\\n' ' ')"`
+      await shell(page, `cd /workspace/Hello-World; ${status('S0')}`, 'S0\\[\\s*\\]')
+      await shell(page, `echo edited-by-page >> README; echo new > added.txt; ${status('S1')}`, 'S1\\[\\s*M\\sREADME\\s\\?\\?\\sadded\\.txt\\s*\\]')
+      check('git sees a file changed and a file created from the page', true)
+      await shell(page, `printf 'D1[%s]\\n' "$(git diff | grep -c '^+.*edited-by-page')"`, 'D1\\[1\\]')
+      check('git diff shows the edit made from the page', true)
+      await shell(page, `rm added.txt; mkdir newdir; echo x > newdir/n.txt; ${status('S2', ' -uall')}`, 'S2\\[\\s*M\\sREADME\\s\\?\\?\\snewdir/n\\.txt\\s*\\]')
+      check('git sees a file deleted and a folder created from the page', true)
+      await shell(page, `rm -r newdir; git checkout -- README; ${status('S3', ' -uall')}`, 'S3\\[\\s*\\]')
+      check('git sees the folder removed and the file restored', true)
 
       // Zip export of the open project, then import
       const [download] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), runCommand(page, 'WPILib: Export Project as Zip')])
@@ -410,19 +445,7 @@ export async function browserTests({ root, check }) {
       const name = BIG_REPO.split('/')[1]
       // GitHub refuses a token it does not accept even for a public repository, and desktop git sends
       // none until asked, so the clone works while a rejected token is saved
-      for (let attempt = 0; ; attempt++) {
-        try {
-          await runCommand(page, 'Terminal: Create New Terminal')
-          break
-        } catch (error) {
-          if (attempt >= 10) throw error
-          await page.keyboard.press('Escape')
-          await page.waitForTimeout(1500)
-        }
-      }
-      const terminal = page.locator('.terminal-wrapper:visible .xterm-rows').first()
-      await page.waitForFunction(() => /frc:\S*\$/.test(document.querySelector('.terminal-wrapper:not([style*="display: none"]) .xterm-rows')?.textContent ?? ''), undefined, { timeout: 60_000 })
-      await terminal.click({ force: true })
+      await openTerminal(page)
       await page.keyboard.type('echo gho_rejected | gh auth login --with-token', { delay: 4 })
       await page.keyboard.press('Enter')
       await page.waitForFunction(() => document.querySelector('.terminal-wrapper:not([style*="display: none"]) .xterm-rows')?.textContent?.includes('Token saved'), undefined, { timeout: 30_000 })

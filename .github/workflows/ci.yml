@@ -115,6 +115,10 @@ jobs:
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm --filter @frc-dev-wasm/runtime test:simhost
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm --filter @frc-dev-wasm/runtime test:nt4
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm --filter @frc-dev-wasm/runtime test:msgpack
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm --filter @frc-dev-wasm/sim-gui test:protocol
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm --filter @frc-dev-wasm/wpigui-tools test:source

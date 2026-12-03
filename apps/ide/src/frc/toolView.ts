@@ -13,6 +13,8 @@ import { forwardKeys } from './toolKeys'
 // input owns an iframe in the workbench container that follows the pane's placeholder while the
 // tab is visible. In the container, the command palette, menus and dialogs stay above it.
 const HIDDEN = 'position:fixed;z-index:1;border:0;visibility:hidden'
+// A tool page in the frame reads this to draw less while its tab is not shown (wpiguiHidden).
+const HIDDEN_ATTRIBUTE = 'data-hidden'
 
 const inputs = new Map<string, FrameInput>()
 
@@ -28,6 +30,7 @@ export class FrameInput extends SimpleEditorInput {
     this.setName(name)
     this.frame.title = name
     this.frame.style.cssText = HIDDEN
+    this.frame.toggleAttribute(HIDDEN_ATTRIBUTE, true)
     StandaloneServices.get(ILayoutService).mainContainer.append(this.frame)
     forwardKeys(this.frame, swingKeys)
   }
@@ -44,6 +47,7 @@ export class FrameInput extends SimpleEditorInput {
     const style = this.frame.style
     let frameId = 0
     let last = ''
+    this.frame.toggleAttribute(HIDDEN_ATTRIBUTE, false)
     const follow = () => {
       const { left, top, width, height } = placeholder.getBoundingClientRect()
       const box = `${left} ${top} ${width} ${height}`
@@ -58,6 +62,7 @@ export class FrameInput extends SimpleEditorInput {
       dispose: () => {
         cancelAnimationFrame(frameId)
         style.visibility = 'hidden'
+        this.frame.toggleAttribute(HIDDEN_ATTRIBUTE, true)
       }
     }
   }

@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * SimDevice store, port of mockdata/SimDeviceData.cpp. Devices are named, hold typed values, and
@@ -41,7 +42,7 @@ public final class SimDevices {
     public Val value;
     public String[] enumOptions = new String[0];
     public double[] enumOptionValues = new double[0];
-    final List<Reg<SimValueCallback>> changed = new ArrayList<>();
+    final List<Reg<SimValueCallback>> changed = new CopyOnWriteArrayList<>();
     final List<Reg<SimValueCallback>> reset = new ArrayList<>();
 
     Value(String name, int direction, int handle, Val value) {
@@ -215,16 +216,14 @@ public final class SimDevices {
   /** HAL_SetSimValue: stores the value and always notifies, even if unchanged. */
   public void setValue(int handle, Val value) {
     Value v;
-    List<Reg<SimValueCallback>> cbs;
     synchronized (this) {
       v = lookupValue(handle);
       if (v == null) {
         return;
       }
       v.value = value;
-      cbs = new ArrayList<>(v.changed);
     }
-    for (Reg<SimValueCallback> r : cbs) {
+    for (Reg<SimValueCallback> r : v.changed) {
       call(r.callback, v, value);
     }
   }

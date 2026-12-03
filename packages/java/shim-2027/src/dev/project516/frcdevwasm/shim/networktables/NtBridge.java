@@ -9,16 +9,15 @@ import java.util.function.Consumer;
  * Mirrors a NetworkTables instance to the page (docs/bridge-protocol.md).
  *
  * <p>The bridge loop calls {@link #setSink} once, then {@link #handleMessage} for every message
- * from the page whose type starts with "nt." or is "hello". Output is queued and sent from a
- * daemon thread every 10 ms; {@link #flush()} sends it immediately. Nothing is queued until the
- * page's "hello" arrives.
+ * from the page whose type starts with "nt." or is "hello". Output is queued until
+ * {@link #flush()} sends it, which the bridge loop calls before each of its own flushes. Nothing
+ * is queued until the page's "hello" arrives.
  */
 public final class NtBridge {
   private static final Object LOCK = new Object();
   private static final Object FLUSH = new Object();
   private static Consumer<String> sink;
   private static NtInstance instance;
-  private static Thread flusher;
 
   private NtBridge() {}
 
@@ -41,11 +40,6 @@ public final class NtBridge {
       }
       if (instance == null) {
         instance = NtInstance.getDefault();
-      }
-      if (flusher == null) {
-        flusher = new Thread(NtBridge::flushLoop, "NtBridge");
-        flusher.setDaemon(true);
-        flusher.start();
       }
     }
   }
@@ -97,17 +91,6 @@ public final class NtBridge {
       for (String m : ii.bridgeDrain()) {
         out.accept(m);
       }
-    }
-  }
-
-  private static void flushLoop() {
-    while (true) {
-      try {
-        Thread.sleep(10);
-      } catch (InterruptedException e) {
-        return;
-      }
-      flush();
     }
   }
 

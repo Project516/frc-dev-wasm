@@ -188,7 +188,9 @@ try {
   await page.click('#start');
   await gui.getByText('Robot program: Running').waitFor();
 
-  // Gamepad with "Map gamepad"
+  // Gamepad with "Map gamepad". The page polls gamepads only after the browser reports one.
+  const padEvent = (type) =>
+    gui.locator('html').evaluate((el, type) => el.ownerDocument.defaultView.dispatchEvent(Object.assign(new Event(type), { gamepad: { index: 0 } })), type);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.evaluate(() => {
     window.__pad = {
@@ -199,6 +201,7 @@ try {
       buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === 0 || i === 7 || i === 12, value: i === 7 ? 0.8 : i === 0 || i === 12 ? 1 : 0 })),
     };
   });
+  await padEvent('gamepadconnected');
   await gui.getByText('0: Xbox 360 Controller').first().waitFor();
   await gui.getByLabel('Joystick 1', { exact: true }).selectOption({ index: 1 });
   const padMessage = async () => (await sent()).filter((m) => m.type === 'Joystick' && m.device === '1').at(-1);
@@ -211,6 +214,7 @@ try {
   await until(async () => (await padMessage())?.data['>axes']?.length === 4, 'unmapped gamepad sends raw layout');
   check('unmapped gamepad has raw buttons and no POV', (await padMessage()).data['>buttons'].length === 17 && (await padMessage()).data['>povs'].length === 0);
   await page.evaluate(() => (window.__pad = null));
+  await padEvent('gamepaddisconnected');
   await until(async () => (await padMessage())?.data['>axes']?.length === 0, 'unplugged gamepad sends empty data');
 
   // Drag and drop assignment, keyboard rebinding

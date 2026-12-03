@@ -5,6 +5,7 @@ import dev.project516.frcdevwasm.bridge.Json;
 import edu.wpi.first.hal.simulation.NotifyCallback;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -105,6 +106,13 @@ public final class DriverStationData {
 
   private final Object lock = new Object();
   private final Stick[] sticks = new Stick[JOYSTICKS];
+  // Bumped by every change of a stick; a snapshot copies only sticks that moved.
+  private final int[] changes = new int[JOYSTICKS];
+  private final int[] snapshotChanges = new int[JOYSTICKS];
+  private final Stick[] snapshotSticks = new Stick[JOYSTICKS];
+  // Bumped by descriptor and match info changes; refresh copies them only when it moved.
+  private int descriptorVersion;
+  private int copiedDescriptorVersion = -1;
   private MatchInfo matchInfo = new MatchInfo();
   private final List<NotifyCallback> newDataCallbacks = new CopyOnWriteArrayList<>();
   private final List<Integer> newDataEvents = new ArrayList<>();
@@ -121,6 +129,7 @@ public final class DriverStationData {
       current.sticks[i] = new Stick();
       currentDescriptors[i] = new Stick();
     }
+    Arrays.fill(snapshotChanges, -1);
   }
 
   /** ResetData: values, joysticks, match info and callbacks. */
@@ -136,8 +145,10 @@ public final class DriverStationData {
     synchronized (lock) {
       for (int i = 0; i < JOYSTICKS; i++) {
         sticks[i] = new Stick();
+        changes[i]++;
       }
       matchInfo = new MatchInfo();
+      descriptorVersion++;
     }
     newDataCallbacks.clear();
     wsDevice.rebind();
@@ -160,6 +171,7 @@ public final class DriverStationData {
       if (s.axesCount > 0) {
         System.arraycopy(axes, 0, s.axes, 0, s.axesCount);
       }
+      changes[stick]++;
     }
   }
 
@@ -174,6 +186,7 @@ public final class DriverStationData {
       if (s.povCount > 0) {
         System.arraycopy(povs, 0, s.povs, 0, s.povCount);
       }
+      changes[stick]++;
     }
   }
 
@@ -184,6 +197,7 @@ public final class DriverStationData {
     synchronized (lock) {
       sticks[stick].buttons = buttons;
       sticks[stick].buttonCount = Math.min(count, 32);
+      changes[stick]++;
     }
   }
 
@@ -197,6 +211,7 @@ public final class DriverStationData {
       } else {
         sticks[stick].buttons &= ~(1 << (button - 1));
       }
+      changes[stick]++;
     }
   }
 
@@ -204,14 +219,16 @@ public final class DriverStationData {
     if (valid(stick)) {
       synchronized (lock) {
         sticks[stick].buttons = buttons;
+        changes[stick]++;
       }
-      }
+    }
   }
 
   public void setJoystickAxis(int stick, int axis, double value) {
     if (valid(stick) && axis >= 0 && axis < MAX_AXES) {
       synchronized (lock) {
         sticks[stick].axes[axis] = (float) value;
+        changes[stick]++;
       }
     }
   }
@@ -220,6 +237,7 @@ public final class DriverStationData {
     if (valid(stick) && pov >= 0 && pov < MAX_POVS) {
       synchronized (lock) {
         sticks[stick].povs[pov] = (short) value;
+        changes[stick]++;
       }
     }
   }
@@ -229,6 +247,8 @@ public final class DriverStationData {
       synchronized (lock) {
         sticks[stick].axesCount = count;
         sticks[stick].axisCount = count;
+        changes[stick]++;
+        descriptorVersion++;
       }
     }
   }
@@ -238,6 +258,8 @@ public final class DriverStationData {
       synchronized (lock) {
         sticks[stick].povCount = count;
         sticks[stick].descriptorPovCount = count;
+        changes[stick]++;
+        descriptorVersion++;
       }
     }
   }
@@ -247,6 +269,8 @@ public final class DriverStationData {
       synchronized (lock) {
         sticks[stick].buttonCount = count;
         sticks[stick].descriptorButtonCount = count;
+        changes[stick]++;
+        descriptorVersion++;
       }
     }
   }
@@ -255,6 +279,8 @@ public final class DriverStationData {
     if (valid(stick)) {
       synchronized (lock) {
         sticks[stick].isXbox = isXbox;
+        changes[stick]++;
+        descriptorVersion++;
       }
     }
   }
@@ -263,6 +289,8 @@ public final class DriverStationData {
     if (valid(stick)) {
       synchronized (lock) {
         sticks[stick].type = type;
+        changes[stick]++;
+        descriptorVersion++;
       }
     }
   }
@@ -271,6 +299,8 @@ public final class DriverStationData {
     if (valid(stick)) {
       synchronized (lock) {
         sticks[stick].name = name.length() > 255 ? name.substring(0, 255) : name;
+        changes[stick]++;
+        descriptorVersion++;
       }
     }
   }
@@ -279,6 +309,8 @@ public final class DriverStationData {
     if (valid(stick) && axis >= 0 && axis < MAX_AXES) {
       synchronized (lock) {
         sticks[stick].axisTypes[axis] = (byte) type;
+        changes[stick]++;
+        descriptorVersion++;
       }
     }
   }
@@ -292,6 +324,7 @@ public final class DriverStationData {
       sticks[stick].outputs = outputs;
       sticks[stick].leftRumble = leftRumble;
       sticks[stick].rightRumble = rightRumble;
+      changes[stick]++;
     }
     Map<String, Object> data = new LinkedHashMap<>();
     data.put("<outputs", outputs);
@@ -310,30 +343,35 @@ public final class DriverStationData {
     synchronized (lock) {
       matchInfo.gameSpecificMessage =
           b.length > MAX_MATCH_MESSAGE ? java.util.Arrays.copyOf(b, MAX_MATCH_MESSAGE) : b;
+      descriptorVersion++;
     }
   }
 
   public void setEventName(String name) {
     synchronized (lock) {
       matchInfo.eventName = name.length() > 63 ? name.substring(0, 63) : name;
+      descriptorVersion++;
     }
   }
 
   public void setMatchType(int type) {
     synchronized (lock) {
       matchInfo.matchType = type;
+      descriptorVersion++;
     }
   }
 
   public void setMatchNumber(int n) {
     synchronized (lock) {
       matchInfo.matchNumber = n;
+      descriptorVersion++;
     }
   }
 
   public void setReplayNumber(int n) {
     synchronized (lock) {
       matchInfo.replayNumber = n;
+      descriptorVersion++;
     }
   }
 
@@ -345,6 +383,7 @@ public final class DriverStationData {
       matchInfo.matchNumber = matchNumber;
       matchInfo.replayNumber = replayNumber;
       matchInfo.matchType = type;
+      descriptorVersion++;
     }
   }
 
@@ -364,7 +403,11 @@ public final class DriverStationData {
     Snapshot s = new Snapshot();
     synchronized (lock) {
       for (int i = 0; i < JOYSTICKS; i++) {
-        s.sticks[i] = sticks[i].copy();
+        if (snapshotChanges[i] != changes[i]) {
+          snapshotSticks[i] = sticks[i].copy();
+          snapshotChanges[i] = changes[i];
+        }
+        s.sticks[i] = snapshotSticks[i];
       }
     }
     s.allianceStation = allianceStationId.get();
@@ -404,9 +447,12 @@ public final class DriverStationData {
       newestControlWord = dsAttachedNow ? current.controlWord : 0;
     }
     synchronized (lock) {
-      currentMatchInfo = matchInfo.copy();
-      for (int i = 0; i < JOYSTICKS; i++) {
-        currentDescriptors[i] = sticks[i].copy();
+      if (copiedDescriptorVersion != descriptorVersion) {
+        copiedDescriptorVersion = descriptorVersion;
+        currentMatchInfo = matchInfo.copy();
+        for (int i = 0; i < JOYSTICKS; i++) {
+          currentDescriptors[i] = sticks[i].copy();
+        }
       }
     }
     return p != null;

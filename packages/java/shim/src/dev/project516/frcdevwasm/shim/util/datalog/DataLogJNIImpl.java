@@ -59,19 +59,27 @@ public final class DataLogJNIImpl {
     }
 
     void raw(byte[] b, int off, int len) {
-      if (size + len > buf.length) {
-        buf = Arrays.copyOf(buf, Math.max(buf.length * 2, size + len));
-      }
+      ensure(len);
       System.arraycopy(b, off, buf, size, len);
       size += len;
     }
 
-    void le(long v, int bytes) {
-      byte[] b = new byte[bytes];
-      for (int i = 0; i < bytes; i++) {
-        b[i] = (byte) (v >>> (8 * i));
+    void ensure(int extra) {
+      if (size + extra > buf.length) {
+        buf = Arrays.copyOf(buf, Math.max(buf.length * 2, size + extra));
       }
-      raw(b);
+    }
+
+    void le(long v, int bytes) {
+      ensure(bytes);
+      size = putLe(buf, size, v, bytes);
+    }
+
+    static int putLe(byte[] b, int at, long v, int bytes) {
+      for (int i = 0; i < bytes; i++) {
+        b[at++] = (byte) (v >>> (8 * i));
+      }
+      return at;
     }
 
     static int bytesFor(long v) {
@@ -82,26 +90,81 @@ public final class DataLogJNIImpl {
       return n;
     }
 
-    /** Writes one record: header bitfield, entry id, payload size, timestamp, payload. */
-    synchronized void record(int entry, long timestamp, byte[] payload, int off, int len) {
+    /** Writes a record header and reserves len payload bytes. Returns their offset, or -1 when dropped. */
+    private int begin(int entry, long timestamp, int len) {
       if (stopped || paused || (!memory && out == null)) {
-        return;
+        return -1;
       }
       if (timestamp == 0) {
         timestamp = SimTime.fpgaTime();
       }
       int idLen = bytesFor(entry & 0xffffffffL);
       int sizeLen = bytesFor(len);
-      int tsLen = Math.max(bytesFor(timestamp), 1);
-      raw(new byte[] {(byte) ((idLen - 1) | ((sizeLen - 1) << 2) | ((tsLen - 1) << 4))});
-      le(entry, idLen);
-      le(len, sizeLen);
-      le(timestamp, tsLen);
-      raw(payload, off, len);
+      int tsLen = bytesFor(timestamp);
+      ensure(1 + idLen + sizeLen + tsLen + len);
+      int at = size;
+      buf[at++] = (byte) ((idLen - 1) | ((sizeLen - 1) << 2) | ((tsLen - 1) << 4));
+      at = putLe(buf, at, entry, idLen);
+      at = putLe(buf, at, len, sizeLen);
+      at = putLe(buf, at, timestamp, tsLen);
+      size = at + len;
+      return at;
+    }
+
+    /** Writes one record: header bitfield, entry id, payload size, timestamp, payload. */
+    synchronized void record(int entry, long timestamp, byte[] payload, int off, int len) {
+      int at = begin(entry, timestamp, len);
+      if (at >= 0) {
+        System.arraycopy(payload, off, buf, at, len);
+      }
     }
 
     void record(int entry, long timestamp, byte[] payload) {
       record(entry, timestamp, payload, 0, payload.length);
+    }
+
+    /** Records the low len bytes of bits, little endian. */
+    synchronized void recordLe(int entry, long timestamp, long bits, int len) {
+      int at = begin(entry, timestamp, len);
+      if (at >= 0) {
+        putLe(buf, at, bits, len);
+      }
+    }
+
+    synchronized void recordBooleans(int entry, long timestamp, boolean[] v) {
+      int at = begin(entry, timestamp, v.length);
+      if (at >= 0) {
+        for (boolean x : v) {
+          buf[at++] = (byte) (x ? 1 : 0);
+        }
+      }
+    }
+
+    synchronized void recordLongs(int entry, long timestamp, long[] v) {
+      int at = begin(entry, timestamp, v.length * 8);
+      if (at >= 0) {
+        for (long x : v) {
+          at = putLe(buf, at, x, 8);
+        }
+      }
+    }
+
+    synchronized void recordFloats(int entry, long timestamp, float[] v) {
+      int at = begin(entry, timestamp, v.length * 4);
+      if (at >= 0) {
+        for (float x : v) {
+          at = putLe(buf, at, Float.floatToRawIntBits(x), 4);
+        }
+      }
+    }
+
+    synchronized void recordDoubles(int entry, long timestamp, double[] v) {
+      int at = begin(entry, timestamp, v.length * 8);
+      if (at >= 0) {
+        for (double x : v) {
+          at = putLe(buf, at, Double.doubleToRawLongBits(x), 8);
+        }
+      }
     }
 
     // Without a file (it could not be opened or a write failed) records are dropped, so memory stays bounded.
@@ -131,11 +194,25 @@ public final class DataLogJNIImpl {
     return nextHandle++;
   }
 
-  private static synchronized Log log(long impl) {
+  private record LastLog(long impl, Log log) {}
+
+  // The last log used, so a record does not take the class lock and a map lookup.
+  private static volatile LastLog last;
+
+  private static Log log(long impl) {
+    LastLog c = last;
+    if (c != null && c.impl == impl) {
+      return c.log;
+    }
+    return lookup(impl);
+  }
+
+  private static synchronized Log lookup(long impl) {
     Log l = LOGS.get(impl);
     if (l == null) {
       throw new NullPointerException("impl is null");
     }
+    last = new LastLog(impl, l);
     return l;
   }
 
@@ -226,6 +303,7 @@ public final class DataLogJNIImpl {
     Log l;
     synchronized (DataLogJNIImpl.class) {
       l = LOGS.remove(impl);
+      last = null;
     }
     if (l != null) {
       l.closed = true;
@@ -332,19 +410,19 @@ public final class DataLogJNIImpl {
   }
 
   public static void appendBoolean(long impl, int entry, boolean value, long timestamp) {
-    log(impl).record(entry, timestamp, new byte[] {(byte) (value ? 1 : 0)});
+    log(impl).recordLe(entry, timestamp, value ? 1 : 0, 1);
   }
 
   public static void appendInteger(long impl, int entry, long value, long timestamp) {
-    log(impl).record(entry, timestamp, ByteBuffer.allocate(8).order(java.nio.ByteOrder.LITTLE_ENDIAN).putLong(value).array());
+    log(impl).recordLe(entry, timestamp, value, 8);
   }
 
   public static void appendFloat(long impl, int entry, float value, long timestamp) {
-    log(impl).record(entry, timestamp, ByteBuffer.allocate(4).order(java.nio.ByteOrder.LITTLE_ENDIAN).putFloat(value).array());
+    log(impl).recordLe(entry, timestamp, Float.floatToRawIntBits(value), 4);
   }
 
   public static void appendDouble(long impl, int entry, double value, long timestamp) {
-    log(impl).record(entry, timestamp, ByteBuffer.allocate(8).order(java.nio.ByteOrder.LITTLE_ENDIAN).putDouble(value).array());
+    log(impl).recordLe(entry, timestamp, Double.doubleToRawLongBits(value), 8);
   }
 
   public static void appendString(long impl, int entry, String value, long timestamp) {
@@ -352,35 +430,19 @@ public final class DataLogJNIImpl {
   }
 
   public static void appendBooleanArray(long impl, int entry, boolean[] value, long timestamp) {
-    byte[] b = new byte[value.length];
-    for (int i = 0; i < b.length; i++) {
-      b[i] = (byte) (value[i] ? 1 : 0);
-    }
-    log(impl).record(entry, timestamp, b);
+    log(impl).recordBooleans(entry, timestamp, value);
   }
 
   public static void appendIntegerArray(long impl, int entry, long[] value, long timestamp) {
-    ByteBuffer b = ByteBuffer.allocate(value.length * 8).order(java.nio.ByteOrder.LITTLE_ENDIAN);
-    for (long v : value) {
-      b.putLong(v);
-    }
-    log(impl).record(entry, timestamp, b.array());
+    log(impl).recordLongs(entry, timestamp, value);
   }
 
   public static void appendFloatArray(long impl, int entry, float[] value, long timestamp) {
-    ByteBuffer b = ByteBuffer.allocate(value.length * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN);
-    for (float v : value) {
-      b.putFloat(v);
-    }
-    log(impl).record(entry, timestamp, b.array());
+    log(impl).recordFloats(entry, timestamp, value);
   }
 
   public static void appendDoubleArray(long impl, int entry, double[] value, long timestamp) {
-    ByteBuffer b = ByteBuffer.allocate(value.length * 8).order(java.nio.ByteOrder.LITTLE_ENDIAN);
-    for (double v : value) {
-      b.putDouble(v);
-    }
-    log(impl).record(entry, timestamp, b.array());
+    log(impl).recordDoubles(entry, timestamp, value);
   }
 
   public static void appendStringArray(long impl, int entry, String[] value, long timestamp) {

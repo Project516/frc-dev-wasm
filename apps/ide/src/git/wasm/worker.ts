@@ -5,6 +5,7 @@
 import { GitHost, type Changes, type LazyFile } from '@frc-dev-wasm/git-wasm/host'
 import { authFor } from './authFor'
 import { OPFS_STORE, exactBytes } from '../../opfsStore'
+import { inBatches } from '../../pool'
 
 export const HOME = '/home/frc'
 
@@ -34,9 +35,9 @@ export interface RunRequest {
 export type WorkerMessage =
   | { type: 'out'; data: Uint8Array }
   | { type: 'err'; data: Uint8Array }
-  | { type: 'done'; status: number; changed: string[] }
+  | { type: 'done'; status: number; changed: string[]; removed: string[] }
   | { type: 'error'; message: string; stack?: string }
-  | { type: 'released' }
+  | { type: 'released'; held: boolean }
 
 let host: Promise<GitHost> | undefined
 const loadHost = (runtime: string) =>
@@ -52,6 +53,17 @@ const loadHost = (runtime: string) =>
   }))
 
 const split = (path: string) => path.split('/').filter(Boolean)
+
+const WALK_CONCURRENCY = 16
+const OPEN_CONCURRENCY = 16
+const WRITE_CONCURRENCY = 8
+const WRITE_CHUNK = 8 * 1024 * 1024
+// More paths in one release than this close everything
+const MAX_RELEASE_PATHS = 50
+const MAX_STALE_PATHS = 200
+
+const isNamed = (e: unknown, name: string) => e instanceof DOMException && e.name === name
+const inside = (path: string, base: string) => base === '/' || path === base || path.startsWith(`${base}/`)
 
 // Where files come from: the folder at workspace path `base`
 interface Source {
@@ -90,16 +102,29 @@ interface Mount {
   path: string
   dirs: Set<string>
   files: Map<string, { file: LazyFile; sync?: FileSystemSyncAccessHandle }>
+  // Paths the page wrote while the mount stayed open: their files are closed, and the next command
+  // looks them up again
+  stale: Set<string>
+  // The one file the mount holds, for the home folder
+  only?: string
 }
 
-async function walk(dir: FileSystemDirectoryHandle, prefix: string, dirs: Set<string>, found: Array<[string, FileSystemFileHandle]>, depth = Infinity): Promise<void> {
-  for await (const [name, handle] of dir.entries()) {
-    const path = prefix ? `${prefix}/${name}` : name
-    if (handle instanceof FileSystemFileHandle) found.push([path, handle])
-    else {
-      dirs.add(path)
-      if (depth > 1) await walk(handle as FileSystemDirectoryHandle, path, dirs, found, depth - 1)
-    }
+// Lists the tree below `root`, a level at a time with a bounded number of folders open at once
+async function walk(root: FileSystemDirectoryHandle, prefix: string, dirs: Set<string>, found: Array<[string, FileSystemFileHandle]>, depth = Infinity): Promise<void> {
+  let level: Array<[FileSystemDirectoryHandle, string]> = [[root, prefix]]
+  for (let remaining = depth; level.length && remaining > 0; remaining--) {
+    const next: Array<[FileSystemDirectoryHandle, string]> = []
+    await inBatches(level, WALK_CONCURRENCY, async ([dir, base]) => {
+      for await (const [name, handle] of dir.entries()) {
+        const path = base ? `${base}/${name}` : name
+        if (handle instanceof FileSystemFileHandle) found.push([path, handle])
+        else {
+          dirs.add(path)
+          next.push([handle as FileSystemDirectoryHandle, path])
+        }
+      }
+    })
+    level = next
   }
 }
 
@@ -128,10 +153,16 @@ function close(mount: Mount, under?: string): void {
   }
 }
 
-async function open(mount: Omit<Mount, 'files'>, found: Array<[string, FileSystemFileHandle]>): Promise<Mount> {
-  const opened: Mount = { ...mount, files: new Map() }
+async function openInto(mount: Mount, found: Array<[string, FileSystemFileHandle]>): Promise<void> {
+  await inBatches(found, OPEN_CONCURRENCY, async ([path, handle]) => {
+    mount.files.set(path, await openFile(path, handle, mount.source.disk))
+  })
+}
+
+async function open(mount: Omit<Mount, 'files' | 'stale'>, found: Array<[string, FileSystemFileHandle]>): Promise<Mount> {
+  const opened: Mount = { ...mount, files: new Map(), stale: new Set() }
   try {
-    for (const entry of await Promise.all(found.map(([path, handle]) => openFile(path, handle, mount.source.disk)))) opened.files.set(entry.file.path, entry)
+    await openInto(opened, found)
     return opened
   } catch (e) {
     close(opened)
@@ -148,31 +179,119 @@ async function repositoryMount(source: Source, root: string, inRepository: boole
   }
   // Outside a repository git only needs to see what exists, as clone and init check their target
   await walk(await directory(source, root), '', mount.dirs, found, 2)
-  return { ...mount, files: new Map(found.map(([path]) => [path, { file: { path, size: 0, mtime: 0, read: () => 0 } }])) }
+  return { ...mount, stale: new Set(), files: new Map(found.map(([path]) => [path, { file: { path, size: 0, mtime: 0, read: () => 0 } }])) }
 }
 
 // The home folder holds only the global configuration, kept at the top of the store (~ in the workbench)
 async function homeMount(): Promise<Mount> {
   const source: Source = { root: await opfsStore(), base: '', disk: false }
   const config = await source.root.getFileHandle('.gitconfig').catch(() => undefined)
-  return open({ memfs: HOME, source, path: '', dirs: new Set() }, config ? [['.gitconfig', config]] : [])
+  return open({ memfs: HOME, source, path: '', dirs: new Set(), only: '.gitconfig' }, config ? [['.gitconfig', config]] : [])
 }
 
 // The mounts of the last repository in the origin private file system stay open for its next
-// command, until the page writes a file. Folders from disk can change outside the browser.
-let session: { key: string; mounts: Mount[] } | undefined
+// command. Files the page writes are closed and looked up again, or everything is closed when a
+// write is too wide to follow. Folders from disk can change outside the browser.
+let session: { root: string; mounts: Mount[] } | undefined
 
 function closeSession(): void {
   for (const mount of session?.mounts ?? []) close(mount)
   session = undefined
 }
 
+// The path of a mount's file or folder in the store
+const fullPath = (mount: Mount, path: string) => (path ? `${mount.path}/${path}` : mount.path)
+
+const relative = (mount: Mount, path: string): string | undefined =>
+  mount.only ? (path === `/${mount.only}` ? mount.only : undefined) : inside(path, mount.path) ? path.slice(mount.path.length + 1) : undefined
+
+// The page is about to write `paths`, store paths. Closes their files and marks them to be looked up
+// again. Returns whether files stay open.
+function release(paths: string[] | undefined): boolean {
+  if (!session) return false
+  if (!paths || paths.length > MAX_RELEASE_PATHS) {
+    closeSession()
+    return false
+  }
+  for (const mount of session.mounts) {
+    for (const path of paths) {
+      // A write to the mount's folder or one above it can change anything in it
+      if (!mount.only && inside(mount.path, path)) {
+        closeSession()
+        return false
+      }
+      const rel = relative(mount, path)
+      if (rel === undefined) continue
+      close(mount, rel)
+      mount.stale.add(rel)
+    }
+    if (mount.stale.size > MAX_STALE_PATHS) {
+      closeSession()
+      return false
+    }
+  }
+  return true
+}
+
+function forget(mount: Mount, path: string): void {
+  close(mount, path)
+  for (const dir of mount.dirs) if (dir === path || dir.startsWith(`${path}/`)) mount.dirs.delete(dir)
+}
+
+function addParents(mount: Mount, path: string): void {
+  for (let slash = path.lastIndexOf('/'); slash > 0; slash = path.lastIndexOf('/', slash - 1)) mount.dirs.add(path.slice(0, slash))
+}
+
+// The file or folder `name` of `parent`, or undefined when there is none
+async function lookup(parent: FileSystemDirectoryHandle, name: string): Promise<FileSystemHandle | undefined> {
+  try {
+    return await parent.getFileHandle(name)
+  } catch (e) {
+    if (isNamed(e, 'NotFoundError')) return undefined
+    if (!isNamed(e, 'TypeMismatchError')) throw e
+  }
+  return parent.getDirectoryHandle(name).catch((e) => (isNamed(e, 'NotFoundError') ? undefined : Promise.reject(e)))
+}
+
+// Reads what is at `path` now, after the page wrote there: a file is opened, a folder is listed again
+async function resync(mount: Mount, path: string): Promise<void> {
+  forget(mount, path)
+  const slash = path.lastIndexOf('/')
+  const parent = await directory(mount.source, fullPath(mount, path.slice(0, Math.max(slash, 0)))).catch((e) => (isNamed(e, 'NotFoundError') || isNamed(e, 'TypeMismatchError') ? undefined : Promise.reject(e)))
+  const found = await (parent && lookup(parent, path.slice(slash + 1)))
+  if (!found) return
+  if (found instanceof FileSystemFileHandle) {
+    addParents(mount, path)
+    await openInto(mount, [[path, found]])
+    return
+  }
+  if (mount.only) return
+  addParents(mount, path)
+  mount.dirs.add(path)
+  const files: Array<[string, FileSystemFileHandle]> = []
+  await walk(found as FileSystemDirectoryHandle, path, mount.dirs, files)
+  await openInto(mount, files)
+}
+
+async function refresh(mount: Mount): Promise<void> {
+  // Folders first
+  const paths = [...mount.stale].sort()
+  mount.stale.clear()
+  for (const path of paths) await resync(mount, path)
+}
+
 async function mountsFor(request: RunRequest): Promise<Mount[]> {
   const source = await sourceOf(request)
-  const { root, inRepository } = await findRoot(source, request.dir, request.limit)
-  const key = `${root}\n${inRepository}`
-  if (!source.disk && session?.key === key) return session.mounts
+  if (!source.disk && session && inside(request.dir, session.root)) {
+    try {
+      for (const mount of session.mounts) await refresh(mount)
+      return session.mounts
+    } catch {
+      closeSession()
+    }
+  }
   closeSession()
+  const { root, inRepository } = await findRoot(source, request.dir, request.limit)
   const mounts: Mount[] = []
   try {
     mounts.push(await repositoryMount(source, root, inRepository), await homeMount())
@@ -180,12 +299,21 @@ async function mountsFor(request: RunRequest): Promise<Mount[]> {
     for (const mount of mounts) close(mount)
     throw e
   }
-  if (inRepository && !source.disk) session = { key, mounts }
+  if (inRepository && !source.disk) session = { root, mounts }
   return mounts
 }
 
-// Writes what git changed, and updates the mount to match when it stays open
-async function writeBack(mount: Mount, changes: Changes, keep: boolean): Promise<string[]> {
+async function writeFile(handle: FileSystemFileHandle, data: Uint8Array): Promise<void> {
+  // Not a sync access handle: writing through one leaves the modification time as it was
+  const writable = await handle.createWritable()
+  // Chunks keep a large pack from being in memory twice
+  for (let at = 0; at < data.length; at += WRITE_CHUNK) await writable.write(exactBytes(data.subarray(at, at + WRITE_CHUNK)))
+  await writable.close()
+}
+
+// Writes what git changed, and updates the mount to match when it stays open. The order of the
+// writes does not matter: git is done, and the page sees them together.
+async function writeBack(mount: Mount, changes: Changes, keep: boolean): Promise<{ changed: string[]; removed: string[] }> {
   const copies = new Map<string, Uint8Array>()
   for (const { from } of changes.writes) {
     const entry = from === undefined ? undefined : mount.files.get(from)
@@ -195,41 +323,49 @@ async function writeBack(mount: Mount, changes: Changes, keep: boolean): Promise
     copies.set(from!, data)
   }
   if (!keep) close(mount)
-  const full = (path: string) => `${mount.path}/${path}`
-  const parentOf = (path: string) => directory(mount.source, full(path).slice(0, full(path).lastIndexOf('/')), true)
-  const nameOf = (path: string) => split(path).pop()!
+  const folders = new Map<string, Promise<FileSystemDirectoryHandle>>()
+  const folder = (path: string): Promise<FileSystemDirectoryHandle> => {
+    let found = folders.get(path)
+    if (!found) {
+      const slash = path.lastIndexOf('/')
+      found = path ? folder(path.slice(0, Math.max(slash, 0))).then((parent) => parent.getDirectoryHandle(path.slice(slash + 1), { create: true })) : directory(mount.source, mount.path, true)
+      found.catch(() => folders.delete(path))
+      folders.set(path, found)
+    }
+    return found
+  }
+  const parentOf = (path: string) => folder(path.slice(0, Math.max(path.lastIndexOf('/'), 0)))
   for (const path of changes.removed) {
-    close(mount, path)
-    for (const dir of mount.dirs) if (dir === path || dir.startsWith(`${path}/`)) mount.dirs.delete(dir)
-    await (await parentOf(path)).removeEntry(nameOf(path), { recursive: true }).catch(() => {})
+    forget(mount, path)
+    await (await parentOf(path)).removeEntry(split(path).pop()!, { recursive: true }).catch(() => {})
+    for (const cached of folders.keys()) if (cached === path || cached.startsWith(`${path}/`)) folders.delete(cached)
   }
-  for (const path of changes.dirs) {
-    await directory(mount.source, full(path), true)
+  await inBatches(changes.dirs, WRITE_CONCURRENCY, async (path) => {
+    await folder(path)
     mount.dirs.add(path)
-  }
-  for (const write of changes.writes) {
+  })
+  await inBatches(changes.writes, WRITE_CONCURRENCY, async (write) => {
     const data = write.data ?? copies.get(write.from!)!
     close(mount, write.path)
-    // Not a sync access handle: writing through one leaves the modification time as it was
-    const handle = await (await parentOf(write.path)).getFileHandle(nameOf(write.path), { create: true })
-    const writable = await handle.createWritable()
-    await writable.write(exactBytes(data))
-    await writable.close()
+    const handle = await (await parentOf(write.path)).getFileHandle(split(write.path).pop()!, { create: true })
+    await writeFile(handle, data)
     if (keep) mount.files.set(write.path, await openFile(write.path, handle, mount.source.disk))
-  }
-  return [...changes.removed, ...changes.dirs, ...changes.writes.map((w) => w.path)].map(full)
+  })
+  const removed = changes.removed.map((p) => fullPath(mount, p))
+  return { changed: [...removed, ...[...changes.dirs, ...changes.writes.map((w) => w.path)].map((p) => fullPath(mount, p))], removed }
 }
 
 // Output is passed on as it comes, so progress shows while git runs
 function stream(type: 'out' | 'err') {
-  let bytes: number[] = []
+  const bytes = new Uint8Array(4096)
+  let length = 0
   const flush = () => {
-    if (bytes.length) postMessage({ type, data: new Uint8Array(bytes) } satisfies WorkerMessage)
-    bytes = []
+    if (length) postMessage({ type, data: bytes.slice(0, length) } satisfies WorkerMessage)
+    length = 0
   }
   const push = (byte: number) => {
-    bytes.push(byte)
-    if (byte === 10 || byte === 13 || bytes.length >= 4096) flush()
+    bytes[length++] = byte
+    if (byte === 10 || byte === 13 || length === bytes.length) flush()
   }
   return { push, flush }
 }
@@ -263,20 +399,24 @@ async function run(request: RunRequest): Promise<void> {
     err.flush()
   }
   const changed: string[] = []
+  const removed: string[] = []
   try {
-    for (const [i, mount] of mounts.entries()) changed.push(...(await writeBack(mount, result.changes[i], kept)))
+    for (const [i, mount] of mounts.entries()) {
+      const written = await writeBack(mount, result.changes[i], kept)
+      changed.push(...written.changed)
+      removed.push(...written.removed)
+    }
   } catch (e) {
     closeSession()
     throw e
   }
-  postMessage({ type: 'done', status: result.status, changed } satisfies WorkerMessage)
+  postMessage({ type: 'done', status: result.status, changed, removed } satisfies WorkerMessage)
 }
 
-self.onmessage = (event: MessageEvent<RunRequest | { type: 'release' }>) => {
+self.onmessage = (event: MessageEvent<RunRequest | { type: 'release'; paths?: string[] }>) => {
   const m = event.data
   if (m.type === 'release') {
-    closeSession()
-    postMessage({ type: 'released' } satisfies WorkerMessage)
+    postMessage({ type: 'released', held: release(m.paths) } satisfies WorkerMessage)
     return
   }
   run(m).catch((e: unknown) => postMessage({ type: 'error', message: e instanceof Error ? e.message : String(e), stack: e instanceof Error ? e.stack : undefined } satisfies WorkerMessage))

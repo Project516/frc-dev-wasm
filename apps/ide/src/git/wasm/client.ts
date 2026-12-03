@@ -70,21 +70,27 @@ let worker: Worker | undefined
 // Whether the worker holds files of the workspace open after its last command
 let holding = false
 
-// Closes the files the worker keeps open, so the page can write them. The store calls this before
-// each write, while no git command runs. Writes at the same time share one release.
-let releasing: Promise<void> | undefined
-function release(): Promise<void> {
+// Closes the files the worker keeps open at or under `paths`, so the page can write them. The store
+// calls this before each write, while no git command runs.
+const releasing: Array<() => void> = []
+function release(paths: string[]): Promise<void> {
   if (!holding || !worker) return Promise.resolve()
   const current = worker
-  return (releasing ??= new Promise<void>((resolve) => {
-    current.onmessage = (event: MessageEvent<WorkerMessage>) => {
-      if (event.data.type !== 'released') return
-      holding = false
-      releasing = undefined
-      resolve()
-    }
-    current.postMessage({ type: 'release' })
-  }))
+  return new Promise<void>((resolve) => {
+    releasing.push(resolve)
+    current.postMessage({ type: 'release', paths })
+  })
+}
+
+// A listener of its own, since a git command from a folder on disk can run while the page writes
+function startWorker(): Worker {
+  const started = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+  started.addEventListener('message', (event: MessageEvent<WorkerMessage>) => {
+    if (event.data.type !== 'released') return
+    holding = event.data.held
+    releasing.shift()?.()
+  })
+  return started
 }
 
 // A git command, as a process: its arguments, directory, extra environment and standard streams
@@ -132,13 +138,14 @@ export function runRealGit(remotes: Remotes, process: GitProcess): Promise<{ sta
         worker?.terminate()
         worker = undefined
         holding = false
+        for (const resolve of releasing.splice(0)) resolve()
         process.signal?.removeEventListener('abort', aborted)
         reject(error)
       }
       const aborted = () => stop(new DOMException('git was stopped', 'AbortError'))
       if (process.signal?.aborted) return aborted()
       process.signal?.addEventListener('abort', aborted)
-      worker ??= new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+      worker ??= startWorker()
       worker.onerror = (event) => stop(new Error(event.message || 'git could not start'))
       worker.onmessage = (event: MessageEvent<WorkerMessage>) => {
         const m = event.data
@@ -149,7 +156,7 @@ export function runRealGit(remotes: Remotes, process: GitProcess): Promise<{ sta
           if (disk) notifyDiskChanges(m.changed)
           else {
             holding = true
-            workspaceStore!.notifyChanged(m.changed)
+            workspaceStore!.notifyChanged(m.changed, m.removed)
           }
           resolve({ status: m.status, changed: m.changed })
         } else if (m.type === 'error') stop(Object.assign(new Error(m.message), m.stack ? { stack: m.stack } : {}))

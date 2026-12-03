@@ -49,13 +49,14 @@ public final class BridgeLoop {
 
   private static final Object QUEUE_LOCK = new Object();
   private static List<Msg> pending = new ArrayList<>();
-  private static Map<String, Msg> deltas = new HashMap<>();
+  private static Map<String, Map<String, Msg>> deltas = new HashMap<>();
   private static final Object FLUSH_LOCK = new Object();
 
   private static final Map<String, Handler> HANDLERS = new HashMap<>();
   private static final List<Handler> PREFIX_HANDLERS = new CopyOnWriteArrayList<>();
   private static final List<String> PREFIXES = new CopyOnWriteArrayList<>();
   private static final List<Runnable> HELLO_HOOKS = new CopyOnWriteArrayList<>();
+  private static final List<Runnable> BEFORE_FLUSH = new CopyOnWriteArrayList<>();
   private static final List<Handler> UNKNOWN_HANDLERS = new CopyOnWriteArrayList<>();
 
   private static Transport transport;
@@ -149,6 +150,11 @@ public final class BridgeLoop {
     HELLO_HOOKS.add(r);
   }
 
+  /** Runs at the start of every flush, so a producer can queue what it has gathered. */
+  public static void beforeFlush(Runnable r) {
+    BEFORE_FLUSH.add(r);
+  }
+
   /** Queues a message. Order is kept relative to other send calls. */
   public static void send(String type, String device, Map<String, Object> data) {
     synchronized (QUEUE_LOCK) {
@@ -168,30 +174,27 @@ public final class BridgeLoop {
    * flush are merged into a single message.
    */
   public static void sendDelta(String type, String device, String key, Object value) {
-    String id = type + '\u0000' + device;
     synchronized (QUEUE_LOCK) {
-      Msg m = deltas.get(id);
-      if (m == null) {
-        m = new Msg(type, device, new LinkedHashMap<>());
-        deltas.put(id, m);
-        pending.add(m);
-      }
-      m.data.put(key, value);
+      deltaMessage(type, device).data.put(key, value);
     }
   }
 
   /** Queues several keys of one device as one message, merging like sendDelta. */
   public static void sendDeltas(String type, String device, Map<String, Object> data) {
-    String id = type + '\u0000' + device;
     synchronized (QUEUE_LOCK) {
-      Msg m = deltas.get(id);
-      if (m == null) {
-        m = new Msg(type, device, new LinkedHashMap<>());
-        deltas.put(id, m);
-        pending.add(m);
-      }
-      m.data.putAll(data);
+      deltaMessage(type, device).data.putAll(data);
     }
+  }
+
+  private static Msg deltaMessage(String type, String device) {
+    Map<String, Msg> byDevice = deltas.computeIfAbsent(type, t -> new HashMap<>());
+    Msg m = byDevice.get(device);
+    if (m == null) {
+      m = new Msg(type, device, new LinkedHashMap<>());
+      byDevice.put(device, m);
+      pending.add(m);
+    }
+    return m;
   }
 
   static void sendConsole(String stream, String text) {
@@ -199,13 +202,13 @@ public final class BridgeLoop {
       if (!pending.isEmpty()) {
         Msg last = pending.get(pending.size() - 1);
         if (last.raw == null && last.type.equals("console") && stream.equals(last.data.get("stream"))) {
-          last.data.put("text", last.data.get("text") + text);
+          ((StringBuilder) last.data.get("text")).append(text);
           return;
         }
       }
       Map<String, Object> data = new LinkedHashMap<>();
       data.put("stream", stream);
-      data.put("text", text);
+      data.put("text", new StringBuilder(text));
       pending.add(new Msg("console", "", data));
     }
   }
@@ -213,6 +216,13 @@ public final class BridgeLoop {
   /** Sends everything queued now. Usable from any thread. */
   public static void flush() {
     synchronized (FLUSH_LOCK) {
+      for (Runnable r : BEFORE_FLUSH) {
+        try {
+          r.run();
+        } catch (RuntimeException e) {
+          e.printStackTrace();
+        }
+      }
       List<Msg> batch;
       synchronized (QUEUE_LOCK) {
         if (pending.isEmpty()) {

@@ -84,17 +84,23 @@ public final class Compiler {
       }
       readZip(sourcesZipPath, sources, outputs);
       JavaCompiler compiler = findCompiler();
-      StandardJavaFileManager standard = compiler.getStandardFileManager(null, Locale.ENGLISH, StandardCharsets.UTF_8);
-      try (OutputFileManager manager = new OutputFileManager(standard, outputs, scratch)) {
-        DiagnosticListener<JavaFileObject> listener = diagnostic -> appendDiagnostic(diagnostics, diagnostic);
-        List<String> options = new ArrayList<>(List.of("-classpath", classpath, "-encoding", "UTF-8", "-g", "-XDstringConcat=inline"));
-        if (processorPath.isEmpty()) {
-          options.add("-proc:none");
-        } else {
-          options.add("-processorpath");
-          options.add(processorPath);
+      synchronized (Compiler.class) {
+        try {
+          OutputFileManager manager = new OutputFileManager(standardFileManager(compiler), outputs, scratch);
+          DiagnosticListener<JavaFileObject> listener = diagnostic -> appendDiagnostic(diagnostics, diagnostic);
+          List<String> options = new ArrayList<>(List.of("-classpath", classpath, "-encoding", "UTF-8", "-g", "-XDstringConcat=inline"));
+          if (processorPath.isEmpty()) {
+            options.add("-proc:none");
+          } else {
+            options.add("-processorpath");
+            options.add(processorPath);
+          }
+          success = compiler.getTask(new StringWriter(), manager, listener, options, null, sources).call();
+          manager.flush();
+        } catch (Throwable t) {
+          closeFileManager();
+          throw t;
         }
-        success = compiler.getTask(new StringWriter(), manager, listener, options, null, sources).call();
       }
       if (success) {
         writeJar(outJarPath, outputs);
@@ -118,6 +124,27 @@ public final class Compiler {
     String json = compile(args[0], args[1], args.length == 4 ? args[3] : "", args[2]);
     System.out.println(json);
     System.exit(json.startsWith("{\"success\":true") ? 0 : 1);
+  }
+
+  // Kept between compiles so javac does not reopen and index every classpath jar. It caches each
+  // jar by path and never rechecks it, so a jar whose bytes change needs a new path.
+  private static StandardJavaFileManager standardManager;
+
+  private static StandardJavaFileManager standardFileManager(JavaCompiler compiler) {
+    if (standardManager == null) {
+      standardManager = compiler.getStandardFileManager(null, Locale.ENGLISH, StandardCharsets.UTF_8);
+    }
+    return standardManager;
+  }
+
+  private static void closeFileManager() {
+    StandardJavaFileManager manager = standardManager;
+    standardManager = null;
+    try {
+      if (manager != null) manager.close();
+    } catch (IOException | RuntimeException e) {
+      // dropped anyway
+    }
   }
 
   private static JavaCompiler findCompiler() {

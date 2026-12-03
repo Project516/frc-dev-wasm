@@ -79,7 +79,9 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   changed (`apps/ide/src/frc/buildCache.ts`): they are kept with a hash of the sources, classpath, processors and
   compiler in the project's `build/frc-dev-wasm/`, so `./gradlew clean` removes them. gversion's build time does not count.
   A build of the same sources waits for one that is compiling them and reuses its classes, as a second Gradle build
-  waits for the first one's lock.
+  waits for the first one's lock. The compile JVM keeps javac's file manager between builds, so classpath jars stay
+  indexed. javac never rereads a jar it has opened, so a jar whose bytes change needs a new path (the robot classes
+  of a test compile get a counter in theirs), and `JavaCompiler.warmUp` compiles a small class against WPILib to load javac.
   `gradle.ts` also reads the `dependencies` and `repositories` blocks of
   `build.gradle` (Gradle does not run): string and map notations of
   implementation, api, compileOnly, runtimeOnly, annotationProcessor and the

@@ -2,6 +2,7 @@ import { zipSync } from 'fflate';
 import type { RuntimeAssets } from './assets.ts';
 import { Jvm } from './jvm.ts';
 import { vendorJarPath, type VendorJar } from './vendor.ts';
+import { WPILIB_GROUP } from './years.ts';
 
 export interface Diagnostic {
   kind: 'ERROR' | 'WARNING' | 'MANDATORY_WARNING' | 'NOTE' | 'OTHER';
@@ -41,12 +42,19 @@ export class JavaCompiler {
   private jvm?: Promise<{ jvm: Jvm; compiler: any; vendor: any }>;
   private readonly vendorWritten = new Set<string>();
   private queue: Promise<unknown> = Promise.resolve();
+  private classesCount = 0;
 
-  constructor(private readonly assets: RuntimeAssets) {}
+  private readonly assets: RuntimeAssets;
 
-  /** Starts the compiler JVM ahead of the first build. */
-  warmUp(): Promise<unknown> {
-    return this.start();
+  constructor(assets: RuntimeAssets) {
+    this.assets = assets;
+  }
+
+  /** Starts the compiler JVM and compiles a small class against WPILib, so the first build finds javac and the WPILib jars loaded. */
+  async warmUp(): Promise<void> {
+    await this.start();
+    const rotation = `${WPILIB_GROUP[this.assets.year]}.math.geometry.Rotation2d`;
+    await this.compile({ 'FrcDevWasmWarmUp.java': `class FrcDevWasmWarmUp { Object rotation = new ${rotation}(); }` });
   }
 
   /**
@@ -129,13 +137,20 @@ export class JavaCompiler {
     jvm.writeFile(zipPath, zipSync(entries, { level: 0 }));
     const outJar = '/files/frcdevwasm/build.jar';
     const vendorPaths = await this.writeJars(jvm, options.vendorJars);
-    const classesPath = '/str/frcdevwasm-classes.jar';
-    if (options.classes) jvm.writeFile(classesPath, options.classes);
-    const classpath = [...(options.classes ? [classesPath] : []), ...vendorPaths, ...(options.classpath ?? []), ...this.assets.wpilibClasspath];
+    // javac keeps a jar it has opened and never rereads it, so each set of classes gets its own path
+    const classesPath = options.classes ? `/str/frcdevwasm-classes-${++this.classesCount}.jar` : undefined;
+    if (classesPath && options.classes) jvm.writeFile(classesPath, options.classes);
+    const classpath = [...(classesPath ? [classesPath] : []), ...vendorPaths, ...(options.classpath ?? []), ...this.assets.wpilibClasspath];
     const processors = options.processors ?? [];
     const processorPaths = [...processors, ...(await this.writeJars(jvm, options.processorJars))];
     const processorPath = processorPaths.length ? [...processorPaths, ...classpath].join(':') : '';
-    const json: string = await compiler.compile(zipPath, [...classpath, ...processors].join(':'), processorPath, outJar);
+    let json: string;
+    try {
+      json = await compiler.compile(zipPath, [...classpath, ...processors].join(':'), processorPath, outJar);
+    } finally {
+      // CheerpJ keeps a /str/ file in memory until it is replaced
+      if (classesPath) jvm.writeFile(classesPath, new Uint8Array(0));
+    }
     const result = JSON.parse(json) as Omit<CompileResult, 'jar' | 'millis'>;
     const jar = result.success ? await jvm.readFile(outJar) : undefined;
     return { ...result, jar, millis: Math.round(performance.now() - started) };

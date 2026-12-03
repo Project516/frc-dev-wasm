@@ -78,13 +78,19 @@ function release(paths: string[]): Promise<void> {
   const current = worker
   return new Promise<void>((resolve) => {
     releasing.push(resolve)
-    current.onmessage = (event: MessageEvent<WorkerMessage>) => {
-      if (event.data.type !== 'released') return
-      holding = event.data.held
-      releasing.shift()?.()
-    }
     current.postMessage({ type: 'release', paths })
   })
+}
+
+// A listener of its own, since a git command from a folder on disk can run while the page writes
+function startWorker(): Worker {
+  const started = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+  started.addEventListener('message', (event: MessageEvent<WorkerMessage>) => {
+    if (event.data.type !== 'released') return
+    holding = event.data.held
+    releasing.shift()?.()
+  })
+  return started
 }
 
 // A git command, as a process: its arguments, directory, extra environment and standard streams
@@ -139,7 +145,7 @@ export function runRealGit(remotes: Remotes, process: GitProcess): Promise<{ sta
       const aborted = () => stop(new DOMException('git was stopped', 'AbortError'))
       if (process.signal?.aborted) return aborted()
       process.signal?.addEventListener('abort', aborted)
-      worker ??= new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+      worker ??= startWorker()
       worker.onerror = (event) => stop(new Error(event.message || 'git could not start'))
       worker.onmessage = (event: MessageEvent<WorkerMessage>) => {
         const m = event.data

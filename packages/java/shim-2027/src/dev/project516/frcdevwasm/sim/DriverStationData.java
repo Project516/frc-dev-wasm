@@ -269,7 +269,6 @@ public final class DriverStationData {
         sticks[stick].buttons = buttons;
         version[stick]++;
         changes[stick]++;
-      changes[stick]++;
       }
     }
   }
@@ -280,7 +279,6 @@ public final class DriverStationData {
         sticks[stick].axes[axis] = (float) value;
         version[stick]++;
         changes[stick]++;
-      changes[stick]++;
       }
     }
   }
@@ -291,7 +289,6 @@ public final class DriverStationData {
         sticks[stick].povs[pov] = value;
         version[stick]++;
         changes[stick]++;
-      changes[stick]++;
       }
     }
   }
@@ -302,7 +299,6 @@ public final class DriverStationData {
         sticks[stick].axesAvailable = available & 0xffff;
         version[stick]++;
         changes[stick]++;
-      changes[stick]++;
       }
     }
   }
@@ -313,7 +309,6 @@ public final class DriverStationData {
         sticks[stick].povsAvailable = available & 0xff;
         version[stick]++;
         changes[stick]++;
-      changes[stick]++;
       }
     }
   }
@@ -324,7 +319,6 @@ public final class DriverStationData {
         sticks[stick].buttonsAvailable = available;
         version[stick]++;
         changes[stick]++;
-      changes[stick]++;
       }
     }
   }

@@ -24,7 +24,7 @@ if (!process.argv.includes('--force') && !WPILIB_YEARS.some((year) => JAVA_WEB_Y
 }
 
 const stamp = path.join(OUT, '.version')
-if (fs.existsSync(stamp) && fs.readFileSync(stamp, 'utf8') === COMMIT && fs.existsSync(path.join(DIST, 'node.js'))) {
+if (fs.existsSync(stamp) && fs.readFileSync(stamp, 'utf8') === COMMIT && fs.existsSync(path.join(OUT, 'java-web.js')) && fs.existsSync(path.join(DIST, 'node.js'))) {
   console.log(`java-web ${COMMIT} is in ${OUT}`)
   process.exit(0)
 }

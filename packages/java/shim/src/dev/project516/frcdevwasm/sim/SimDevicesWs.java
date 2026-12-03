@@ -22,6 +22,8 @@ public final class SimDevicesWs {
     double[] optionValues = new double[0];
     double doubleOffset;
     long intOffset;
+    // What the page last got, so an unchanged value is not sent again.
+    volatile Object lastSent;
   }
 
   private static final class Dev {
@@ -127,10 +129,15 @@ public final class SimDevicesWs {
             handle,
             (n, h, d, v) -> {
               Object json = toJson(data, v);
+              if (json == null) {
+                return;
+              }
               Integer applying = APPLYING.get();
-              if (json != null && (applying == null || applying != h)) {
+              boolean fromPage = applying != null && applying == h;
+              if (!fromPage && !json.equals(data.lastSent)) {
                 BridgeLoop.sendDelta(dev.type, dev.id, key, json);
               }
+              data.lastSent = json;
             },
             true);
   }
@@ -226,6 +233,7 @@ public final class SimDevicesWs {
         entries = new ArrayList<>(dev.values.entrySet());
       }
       for (Map.Entry<String, ValueData> e : entries) {
+        e.getValue().lastSent = null;
         SimDevices.Val v = SimDevices.get().getValue(e.getValue().handle);
         Object json =
             toJson(e.getValue(), edu.wpi.first.hal.HALValue.fromNative(v.type(), v.l(), v.d()));

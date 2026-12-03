@@ -48,13 +48,29 @@ static const unsigned char* ToRGBA(PixelFormat format, int width, int height,
 // When the user last used the page, in emscripten_get_now() time. A connected
 // gamepad counts as in use: GLFW reads it once per frame.
 EM_JS(double, wpiguiLastInputMs, (), {
-  if (navigator.getGamepads && Array.from(navigator.getGamepads()).some(Boolean)) {
-    return performance.now();
-  }
-  return Module.frcLastInput ?? -Infinity;
+  return Module.frcGamepads?.size ? performance.now() : Module.frcLastInput ?? -Infinity;
+});
+
+// The IDE marks the frame of a tab that is not shown, see toolView.ts.
+EM_JS(int, wpiguiHidden, (), {
+  const frame = window.frameElement;
+  return frame && frame.hasAttribute('data-hidden') ? 1 : 0;
 });
 
 namespace wpi {
+
+constexpr double kHiddenDrawMs = 250;
+
+// A hidden page keeps running its frames, which carry the driver station, but is not seen.
+static bool SkipDraw() {
+  static double lastDraw = -kHiddenDrawMs;
+  double now = emscripten_get_now();
+  if (wpiguiHidden() && now - lastDraw < kHiddenDrawMs) {
+    return true;
+  }
+  lastDraw = now;
+  return false;
+}
 
 // Minimum time between frames, see the main loop in wpigui.cpp.
 double wpiguiMinFrameMs = 0;
@@ -86,6 +102,9 @@ bool gui::PlatformInitRenderer() {
     for (const type of ['pointerdown', 'pointermove', 'wheel', 'keydown']) {
       window.addEventListener(type, mark, { capture: true, passive: true });
     }
+    Module.frcGamepads = new Set((navigator.getGamepads ? Array.from(navigator.getGamepads()) : []).filter(Boolean).map((g) => g.index));
+    window.addEventListener('gamepadconnected', (e) => Module.frcGamepads.add(e.gamepad.index));
+    window.addEventListener('gamepaddisconnected', (e) => Module.frcGamepads.delete(e.gamepad.index));
   });
 
   // The canvas fills the page and follows its size and devicePixelRatio.
@@ -108,6 +127,10 @@ void gui::PlatformRenderFrame() {
   ImGui_ImplOpenGL3_NewFrame();
 
   CommonRenderFrame();
+
+  if (SkipDraw()) {
+    return;
+  }
 
   int display_w, display_h;
   glfwGetFramebufferSize(gContext->window, &display_w, &display_h);

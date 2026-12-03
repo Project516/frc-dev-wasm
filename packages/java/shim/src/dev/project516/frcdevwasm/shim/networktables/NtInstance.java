@@ -657,8 +657,10 @@ final class NtInstance {
   // bridge mirror
   private boolean bridgeActive;
   private boolean bridgeSetting;
-  private final ArrayList<String> bridgeMessages = new ArrayList<>();
-  private ArrayList<Topic> bridgeDirty = new ArrayList<>();
+  private static final String VALUE_MESSAGE_HEAD = "{\"type\":\"nt.value\",\"device\":\"\",\"data\":{\"id\":";
+  private ArrayList<String> bridgeMessages = new ArrayList<>();
+  private final ArrayList<Topic> bridgeDirty = new ArrayList<>();
+  private final StringBuilder bridgeBuilder = new StringBuilder();
 
   private NtInstance(int index) {
     this.index = index;
@@ -1916,25 +1918,24 @@ final class NtInstance {
 
   /** Takes the messages queued for the page since the last call. */
   synchronized List<String> bridgeDrain() {
-    if (!bridgeActive) {
+    if (!bridgeActive || (bridgeMessages.isEmpty() && bridgeDirty.isEmpty())) {
       return List.of();
     }
-    ArrayList<String> out = new ArrayList<>(bridgeMessages);
-    bridgeMessages.clear();
-    ArrayList<Topic> dirty = bridgeDirty;
-    bridgeDirty = new ArrayList<>();
-    StringBuilder sb = new StringBuilder();
-    for (Topic t : dirty) {
+    ArrayList<String> out = bridgeMessages;
+    bridgeMessages = new ArrayList<>();
+    StringBuilder sb = bridgeBuilder;
+    for (Topic t : bridgeDirty) {
       t.bridgeDirty = false;
       NtValue v = t.bridgeValue;
       if (t.exists() && v.isValid()) {
         sb.setLength(0);
-        sb.append("{\"id\":").append(handleIndex(t.handle)).append(",\"ts\":").append(v.time).append(",\"value\":");
+        sb.append(VALUE_MESSAGE_HEAD).append(handleIndex(t.handle)).append(",\"ts\":").append(v.time).append(",\"value\":");
         valueJson(v, sb);
-        sb.append('}');
-        out.add(message("nt.value", sb.toString()));
+        sb.append("}}");
+        out.add(sb.toString());
       }
     }
+    bridgeDirty.clear();
     return out;
   }
 
@@ -2048,7 +2049,7 @@ final class NtInstance {
     switch (v.type) {
       case NtValue.BOOLEAN -> sb.append(v.l != 0);
       case NtValue.INTEGER -> sb.append(v.l);
-      case NtValue.FLOAT, NtValue.DOUBLE -> sb.append(NtJson.number(v.d));
+      case NtValue.FLOAT, NtValue.DOUBLE -> NtJson.number(v.d, sb);
       case NtValue.STRING -> NtJson.quote(v.getString(), sb);
       case NtValue.RAW -> sb.append('"').append(Base64.getEncoder().encodeToString(v.getRaw())).append('"');
       case NtValue.BOOLEAN_ARRAY -> {
@@ -2071,7 +2072,10 @@ final class NtInstance {
         float[] a = v.getFloatArray();
         sb.append('[');
         for (int i = 0; i < a.length; i++) {
-          sb.append(i > 0 ? "," : "").append(NtJson.number(a[i]));
+          if (i > 0) {
+            sb.append(',');
+          }
+          NtJson.number(a[i], sb);
         }
         sb.append(']');
       }
@@ -2079,7 +2083,10 @@ final class NtInstance {
         double[] a = v.getDoubleArray();
         sb.append('[');
         for (int i = 0; i < a.length; i++) {
-          sb.append(i > 0 ? "," : "").append(NtJson.number(a[i]));
+          if (i > 0) {
+            sb.append(',');
+          }
+          NtJson.number(a[i], sb);
         }
         sb.append(']');
       }

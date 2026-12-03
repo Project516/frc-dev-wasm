@@ -31,6 +31,16 @@ public class Device {
     return Double.NaN;
   }
 
+  /** A handle for a signal name that {@link #signal(int, double)} reads without a name lookup, or -1 when the device reads by name only. */
+  public int signalId(String spn) {
+    return -1;
+  }
+
+  /** The value of the signal with this handle at time now, or NaN when it is not emulated. */
+  public double signal(int id, double now) {
+    return Double.NaN;
+  }
+
   /** Called after a config apply, so the device can cache what it needs. */
   protected void configChanged() {}
 

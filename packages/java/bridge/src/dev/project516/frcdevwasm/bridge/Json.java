@@ -204,7 +204,7 @@ public final class Json {
   public static void write(StringBuilder sb, Object v) {
     if (v == null) {
       sb.append("null");
-    } else if (v instanceof String str) {
+    } else if (v instanceof CharSequence str) {
       quote(sb, str);
     } else if (v instanceof Boolean || v instanceof Integer || v instanceof Long
         || v instanceof Short || v instanceof Byte) {
@@ -299,7 +299,7 @@ public final class Json {
     }
   }
 
-  private static void quote(StringBuilder sb, String str) {
+  private static void quote(StringBuilder sb, CharSequence str) {
     sb.append('"');
     for (int i = 0; i < str.length(); i++) {
       char c = str.charAt(i);

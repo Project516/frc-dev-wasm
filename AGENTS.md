@@ -55,7 +55,9 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   natives, and exposes NetworkTables to dashboards. Like a robot's own server, the
   IDE's NT4 server serves only while a robot program runs: it refuses connections
   before, and drops them when the program stops, so dashboards show disconnected
-  and reconnect on the next run. `Nt4JvmClient` connects a
+  and reconnect on the next run. It sends a client's values at the smallest `periodic` of its subscriptions
+  (default 100 ms, at least 20 ms), keeping every value for an `all` subscription. The Sim GUI's client
+  (`simgui`) gets every flush, since desktop halsim_gui reads the robot's own instance. `Nt4JvmClient` connects a
   Swing tool's NetworkTables client (SmartDashboard) to the same NT4 server. DataLogs a robot program
   writes are copied into the project's `logs/` folder when it exits.
   `vendor.ts` (`VendorLibraries`) gets vendor jars: the site does not serve
@@ -201,7 +203,9 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
     and writes them through `/ws`), and in the browser without a project. The
     GUI draws at most 30 frames per second, and 10 after a second without input
     (a connected gamepad counts as input), because the robot JVM shares its thread
-    and presenting the canvas is the expensive part. In 2027 the Teleoperated entry only
+    and presenting the canvas is the expensive part. While the IDE hides the tab (`data-hidden` on the
+    frame, set in `apps/ide/src/frc/toolView.ts`) the frames and the driver station run as before, but the
+    canvas is drawn only 4 times a second. In 2027 the Teleoperated entry only
     selects the mode and the Enable button enables the robot, once the program has started
     (the Mirror sets it). Op modes are mirrored through three DriverStation keys of ours
     (`>opmode`, `<opmode_options`, `<program_state`, see `docs/bridge-protocol.md`), so the OpMode
@@ -228,7 +232,9 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   back afterwards. The files stay open for the next command in the same repository.
   A file open in the worker cannot be written from the page, so writes from the page
   wait while a command runs (`OpfsFileSystemProvider.exclusive`) and first have the
-  worker close its files (`releaseFiles`). Remotes are reached with synchronous HTTP
+  worker close the files they write (`releaseFiles` with the paths). The next command looks those
+  paths up again and opens only what changed. A write above the repository or to more than 50
+  paths closes every file. Remotes are reached with synchronous HTTP
   through a CORS proxy (`git.corsProxy`, or the git route of `wpilib.vendorProxy`),
   by a stand-in for git-remote-https in `src/pre.js`: fetches use protocol v2, and a
   push runs send-pack in stateless RPC mode as git-remote-https does, its request
@@ -390,7 +396,9 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
 - **Snapshot**: how a WASI command sees files. Before a coreutils command runs,
   the files it can touch are copied into an in-memory tree. After it runs, the
   changes are written back. A stub is a file loaded as name and size only, for
-  commands that never read contents (ls, rm, mkdir, touch).
+  commands that never read contents (ls, rm, mkdir, touch). The snapshot
+  (`snapshot.ts`) stats a listed folder's children only when the command's flags can show their
+  size or time (`needsStats`); an unknown flag counts as yes.
 - **Open project**: the workbench folder (`workspaceFolders[0]`). Projects are
   stored as folders under `/workspace` in the origin private file system
   (`apps/ide/src/opfs.ts`, folder `frc-dev-wasm-files`), or in IndexedDB where the

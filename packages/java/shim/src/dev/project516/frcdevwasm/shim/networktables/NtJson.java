@@ -239,9 +239,9 @@ final class NtJson {
     } else if (v instanceof String str) {
       quote(str, sb);
     } else if (v instanceof Double dv) {
-      sb.append(number(dv));
+      number(dv, sb);
     } else if (v instanceof Float fv) {
-      sb.append(number(fv.doubleValue()));
+      number(fv.doubleValue(), sb);
     } else if (v instanceof Number || v instanceof Boolean) {
       sb.append(v);
     } else if (v instanceof Map<?, ?> m) {
@@ -273,31 +273,58 @@ final class NtJson {
 
   /** Double text like wpi::json: "1.0", "1.5", "1e-05". Non-finite becomes null. */
   static String number(double d) {
+    StringBuilder sb = new StringBuilder();
+    number(d, sb);
+    return sb.toString();
+  }
+
+  static void number(double d, StringBuilder sb) {
     if (Double.isNaN(d) || Double.isInfinite(d)) {
-      return "null";
+      sb.append("null");
+      return;
+    }
+    long whole = (long) d;
+    if (d == whole && Math.abs(whole) < 1_000_000_000_000_000L && (whole != 0 || 1 / d > 0)) {
+      sb.append(whole).append(".0");
+      return;
     }
     String t = Double.toString(d);
     int e = t.indexOf('E');
     if (e < 0) {
-      return t;
+      sb.append(t);
+      return;
     }
     int exp = Integer.parseInt(t.substring(e + 1));
     if (exp >= 0 && exp < 15) {
       String plain = new BigDecimal(t).toPlainString();
-      return plain.contains(".") ? plain : plain + ".0";
+      sb.append(plain);
+      if (!plain.contains(".")) {
+        sb.append(".0");
+      }
+      return;
     }
     String mant = t.substring(0, e);
     if (mant.endsWith(".0")) {
       mant = mant.substring(0, mant.length() - 2);
     }
     int abs = Math.abs(exp);
-    return mant + "e" + (exp < 0 ? "-" : "+") + (abs < 10 ? "0" : "") + abs;
+    sb.append(mant).append('e').append(exp < 0 ? '-' : '+');
+    if (abs < 10) {
+      sb.append('0');
+    }
+    sb.append(abs);
   }
 
   static void quote(String str, StringBuilder sb) {
     sb.append('"');
+    int start = 0;
     for (int i = 0; i < str.length(); i++) {
       char c = str.charAt(i);
+      if (c >= 0x20 && c != '"' && c != '\\') {
+        continue;
+      }
+      sb.append(str, start, i);
+      start = i + 1;
       switch (c) {
         case '"' -> sb.append("\\\"");
         case '\\' -> sb.append("\\\\");
@@ -306,15 +333,10 @@ final class NtJson {
         case '\n' -> sb.append("\\n");
         case '\r' -> sb.append("\\r");
         case '\t' -> sb.append("\\t");
-        default -> {
-          if (c < 0x20) {
-            sb.append(String.format("\\u%04x", (int) c));
-          } else {
-            sb.append(c);
-          }
-        }
+        default -> sb.append(String.format("\\u%04x", (int) c));
       }
     }
+    sb.append(str, start, str.length());
     sb.append('"');
   }
 }

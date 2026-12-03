@@ -94,7 +94,11 @@ export class Joysticks {
   private lastDisplay = 0;
   private lastFrame = 0;
   private accumulated = 0;
+  private displayPending = false;
   private onKey?: (code: string) => void;
+  private readonly pads = new Set<number>();
+  /** Runs a frame soon, and keeps frames going while `polling` holds. A no-op until `attach`. */
+  private wake = () => {};
 
   constructor(
     private readonly ds: DriverStation,
@@ -109,11 +113,22 @@ export class Joysticks {
     effect(() => {
       if (this.ds.attached.value) this.reset();
     });
+    // What a frame sends depends on these.
+    effect(() => {
+      void [this.slots.value, this.keyboards.value, this.ds.attached.value, this.ds.autonomous.value];
+      this.wake();
+    });
   }
 
   /** Forgets what was sent, so the next frame sends every slot again. */
   reset(): void {
     this.lastSent.length = 0;
+    this.wake();
+  }
+
+  /** Gamepads have no change events, so they are polled while one is connected. Keys, decaying axes and a delayed display update need frames too. */
+  private polling(): boolean {
+    return this.pads.size > 0 || this.pressed.size > 0 || this.displayPending || this.axisValues.some((v) => v.some((x) => x !== 0));
   }
 
   assign(slot: number, id: string | null): void {
@@ -165,7 +180,7 @@ export class Joysticks {
     );
   }
 
-  /** Starts keyboard tracking and polling on `win`. Polling only runs while the page is visible. */
+  /** Starts keyboard tracking and polling on `win`. Frames only run while the page is visible and something can change. */
   attach(win: Window): () => void {
     const doc = win.document;
     const down = (e: KeyboardEvent) => {
@@ -182,33 +197,60 @@ export class Joysticks {
       if (isEditable(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (this.isBound(e.code)) e.preventDefault();
       this.pressed.add(e.code);
+      this.wake();
     };
-    const up = (e: KeyboardEvent) => this.pressed.delete(e.code);
+    const up = (e: KeyboardEvent) => {
+      this.pressed.delete(e.code);
+      this.wake();
+    };
     let raf = 0;
     const loop = (now: number) => {
       this.frame(now);
+      raf = this.polling() ? win.requestAnimationFrame(loop) : 0;
+    };
+    this.wake = () => {
+      if (raf || doc.visibilityState !== 'visible') return;
+      this.lastFrame = 0;
       raf = win.requestAnimationFrame(loop);
+    };
+    const readPads = () => {
+      this.pads.clear();
+      for (const pad of win.navigator.getGamepads?.() ?? []) if (pad) this.pads.add(pad.index);
     };
     const visibility = () => {
       win.cancelAnimationFrame(raf);
+      raf = 0;
       if (doc.visibilityState === 'visible') {
-        this.lastFrame = 0;
-        raf = win.requestAnimationFrame(loop);
+        readPads();
+        this.wake();
       } else {
         this.pressed.clear();
       }
+    };
+    const padConnected = (e: GamepadEvent) => {
+      this.pads.add(e.gamepad.index);
+      this.wake();
+    };
+    const padDisconnected = (e: GamepadEvent) => {
+      this.pads.delete(e.gamepad.index);
+      this.wake();
     };
     win.addEventListener('keydown', down);
     win.addEventListener('keyup', up);
     const blur = () => this.pressed.clear();
     win.addEventListener('blur', blur);
+    win.addEventListener('gamepadconnected', padConnected);
+    win.addEventListener('gamepaddisconnected', padDisconnected);
     doc.addEventListener('visibilitychange', visibility);
     visibility();
     return () => {
       win.cancelAnimationFrame(raf);
+      this.wake = () => {};
       win.removeEventListener('keydown', down);
       win.removeEventListener('keyup', up);
       win.removeEventListener('blur', blur);
+      win.removeEventListener('gamepadconnected', padConnected);
+      win.removeEventListener('gamepaddisconnected', padDisconnected);
       doc.removeEventListener('visibilitychange', visibility);
     };
   }
@@ -304,6 +346,7 @@ export class Joysticks {
       this.lastDisplay = now;
       this.data.value = data;
     }
+    this.displayPending = keys.some((key, i) => key !== this.shown[i]);
 
     // halsim_gui leaves joystick data alone while the robot is in autonomous.
     if (!this.ds.attached.peek() || this.ds.autonomous.peek()) return;

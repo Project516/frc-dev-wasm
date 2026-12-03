@@ -132,7 +132,7 @@
    if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
        event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
      // The ImGui SDL backend ignores button-event coordinates. Queue them as a
-@@ -1338,56 +1394,101 @@
+@@ -1338,56 +1394,106 @@
    ImGui_ImplSDL3_ProcessEvent(&event);
  }
  
@@ -150,6 +150,7 @@
 +extern double wpiguiMinFrameMs;
 +extern double wpiguiIdleFrameMs;
 +extern "C" double wpiguiLastInputMs();
++extern "C" bool wpiguiSkipDraw();
 +#endif
  
 -    // Poll and handle events (inputs, window resize, etc.)
@@ -205,7 +206,11 @@
 -    gContext->isRendering = false;
 +  gContext->isRendering = true;
 +  UpdateFontScale();
++#ifdef __EMSCRIPTEN__
++  RenderFrame(windowMinimized || wpiguiSkipDraw());
++#else
 +  RenderFrame(windowMinimized);
++#endif
 +  gContext->isRendering = false;
  
 -    auto& io = ImGui::GetIO();
@@ -274,7 +279,7 @@
  
      if (windowMinimized) {
        SDL_Delay(10);
-@@ -1400,6 +1501,7 @@
+@@ -1400,6 +1506,7 @@
        }
      }
    }

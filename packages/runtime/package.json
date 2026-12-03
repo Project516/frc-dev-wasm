@@ -17,6 +17,8 @@
     "test:logs": "node test/logs.mjs",
     "test:project": "node test/project.mjs",
     "test:simhost": "node test/simhost.mjs",
+    "test:nt4": "node test/nt4-server.mjs",
+    "test:msgpack": "node test/msgpack.mjs",
     "test:advantagescope": "node test/advantagescope.mjs"
   },
   "dependencies": {

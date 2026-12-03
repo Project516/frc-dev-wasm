@@ -35,7 +35,9 @@ export interface Nt4Connection {
 }
 
 const PROTOCOLS = ['v4.1.networktables.first.wpi.edu', 'networktables.first.wpi.edu', 'rtt.networktables.first.wpi.edu'];
+// Text frames go out within this time. It is also the shortest period a subscription gets.
 const FLUSH_MS = 20;
+const DEFAULT_PERIOD_MS = 100;
 
 const TYPE_IDS: Record<string, number> = {
   boolean: 0, double: 1, int: 2, float: 3, string: 4, json: 4,
@@ -62,30 +64,73 @@ interface Subscription {
   prefix: boolean;
   topicsOnly: boolean;
   all: boolean;
+  periodMs: number;
 }
 
 class Client {
-  readonly subs = new Map<number, Subscription>();
   readonly pubs = new Map<number, Topic>();
   readonly announced = new Set<number>();
   readonly text: object[] = [];
   /** Pending values per topic id: all of them for `all` subscriptions, otherwise only the latest. */
   readonly values = new Map<number, Array<[number, NtValue]>>();
+  /** The smallest period of the subscriptions that want values. */
+  periodMs = DEFAULT_PERIOD_MS;
+  /** `performance.now()` time from which pending values may be sent. */
+  nextSend = 0;
+  private readonly subs = new Map<number, Subscription>();
+  /** The subscription that decides how a topic's values are sent, by topic id. */
+  private readonly valueMatches = new Map<number, Subscription | undefined>();
+  readonly name: string;
+  readonly peer: Nt4Peer;
+  readonly rttOnly: boolean;
 
-  constructor(
-    readonly name: string,
-    readonly peer: Nt4Peer,
-    readonly rttOnly: boolean,
-  ) {}
+  // No parameter properties: the tests load this file under Node's type stripping.
+  constructor(name: string, peer: Nt4Peer, rttOnly: boolean) {
+    this.name = name;
+    this.peer = peer;
+    this.rttOnly = rttOnly;
+  }
+
+  subscribe(uid: number, sub: Subscription): void {
+    this.subs.set(uid, sub);
+    this.subscriptionsChanged();
+  }
+
+  unsubscribe(uid: number): void {
+    this.subs.delete(uid);
+    this.subscriptionsChanged();
+  }
+
+  forget(topicId: number): void {
+    this.valueMatches.delete(topicId);
+    this.values.delete(topicId);
+  }
 
   matches(topic: Topic, wantValues: boolean): Subscription | undefined {
+    if (!wantValues) return this.find(topic, false);
+    if (!this.valueMatches.has(topic.id)) this.valueMatches.set(topic.id, this.find(topic, true));
+    return this.valueMatches.get(topic.id);
+  }
+
+  // An `all` subscription wins, since it keeps every value.
+  private find(topic: Topic, wantValues: boolean): Subscription | undefined {
+    let found: Subscription | undefined;
     for (const sub of this.subs.values()) {
       if (wantValues && sub.topicsOnly) continue;
-      for (const t of sub.topics) {
-        if (sub.prefix ? topic.name.startsWith(t) : topic.name === t) return sub;
-      }
+      if (!sub.topics.some((t) => (sub.prefix ? topic.name.startsWith(t) : topic.name === t))) continue;
+      if (sub.all) return sub;
+      found ??= sub;
     }
-    return undefined;
+    return found;
+  }
+
+  private subscriptionsChanged(): void {
+    this.valueMatches.clear();
+    let period = Infinity;
+    for (const sub of this.subs.values()) if (!sub.topicsOnly) period = Math.min(period, sub.periodMs);
+    this.periodMs = period === Infinity ? DEFAULT_PERIOD_MS : period;
+    // A shorter period applies now, not after the old one
+    this.nextSend = Math.min(this.nextSend, performance.now() + this.periodMs);
   }
 }
 
@@ -100,7 +145,8 @@ export class Nt4Server {
   private nextId = 1;
   private clockOffset = 0;
   private clockSynced = false;
-  private flushTimer?: ReturnType<typeof setInterval>;
+  private flushTimer?: ReturnType<typeof setTimeout>;
+  private flushAt = 0;
   private toRobot?: (message: BridgeMessage) => void;
 
   constructor({ robotOnly = false }: { robotOnly?: boolean } = {}) {
@@ -185,7 +231,6 @@ export class Nt4Server {
     const name = decodeURIComponent(path.replace(/^.*\/nt\//, '')) || 'client';
     const client = new Client(name, peer, protocol.startsWith('rtt.'));
     this.clients.add(client);
-    this.flushTimer ??= setInterval(() => this.flush(), FLUSH_MS);
     return {
       protocol,
       send: (data) => {
@@ -238,10 +283,8 @@ export class Nt4Server {
     this.topics.delete(topic.name);
     this.byId.delete(topic.id);
     for (const client of this.clients) {
-      client.values.delete(topic.id);
-      if (client.announced.delete(topic.id)) {
-        client.text.push({ method: 'unannounce', params: { name: topic.name, id: topic.id } });
-      }
+      client.forget(topic.id);
+      if (client.announced.delete(topic.id)) this.queueText(client, { method: 'unannounce', params: { name: topic.name, id: topic.id } });
     }
     this.emit({ kind: 'unannounce', topic });
   }
@@ -250,7 +293,12 @@ export class Nt4Server {
     client.announced.add(topic.id);
     const params: Record<string, unknown> = { name: topic.name, id: topic.id, type: topic.type, properties: topic.properties };
     if (pubuid !== undefined) params.pubuid = pubuid;
-    client.text.push({ method: 'announce', params });
+    this.queueText(client, { method: 'announce', params });
+  }
+
+  private queueText(client: Client, message: object): void {
+    client.text.push(message);
+    this.arm(performance.now() + FLUSH_MS);
   }
 
   private updateProperties(topic: Topic, update: Record<string, unknown>, from: Client | undefined): void {
@@ -262,7 +310,7 @@ export class Nt4Server {
       if (!client.announced.has(topic.id)) continue;
       const params: Record<string, unknown> = { name: topic.name, update };
       if (client === from) params.ack = true;
-      client.text.push({ method: 'properties', params });
+      this.queueText(client, { method: 'properties', params });
     }
     this.emit({ kind: 'properties', topic });
   }
@@ -281,6 +329,7 @@ export class Nt4Server {
       const pending = client.values.get(topic.id);
       if (pending && sub.all) pending.push([ts, value]);
       else client.values.set(topic.id, [[ts, value]]);
+      this.arm(client.nextSend);
     }
     this.emit({ kind: 'value', topic });
   }
@@ -321,21 +370,23 @@ export class Nt4Server {
         }
         case 'subscribe': {
           const options = params.options ?? {};
-          client.subs.set(params.subuid, {
+          client.subscribe(params.subuid, {
             topics: Array.isArray(params.topics) ? params.topics : [],
             prefix: options.prefix === true,
             topicsOnly: options.topicsonly === true,
             all: options.all === true,
+            periodMs: typeof options.periodic === 'number' && options.periodic >= 0 ? Math.max(options.periodic * 1000, FLUSH_MS) : DEFAULT_PERIOD_MS,
           });
           for (const topic of this.topics.values()) {
             if (!client.matches(topic, false)) continue;
             if (!client.announced.has(topic.id)) this.announce(client, topic);
             if (topic.value !== undefined && client.matches(topic, true)) client.values.set(topic.id, [[topic.timestamp, topic.value]]);
           }
+          if (client.values.size) this.arm(client.nextSend);
           break;
         }
         case 'unsubscribe':
-          client.subs.delete(params.subuid);
+          client.unsubscribe(params.subuid);
           break;
       }
     }
@@ -372,32 +423,53 @@ export class Nt4Server {
   private disconnect(client: Client): void {
     if (!this.clients.delete(client)) return;
     for (const topic of client.pubs.values()) this.releasePublisher(topic);
-    if (this.clients.size === 0 && this.flushTimer) {
-      clearInterval(this.flushTimer);
+    if (this.clients.size === 0) {
+      clearTimeout(this.flushTimer);
       this.flushTimer = undefined;
     }
   }
 
+  // Runs a flush at `at` (`performance.now()` time), or sooner when one is already due earlier.
+  private arm(at: number): void {
+    if (this.flushTimer) {
+      if (at >= this.flushAt) return;
+      clearTimeout(this.flushTimer);
+    }
+    this.flushAt = at;
+    this.flushTimer = setTimeout(() => {
+      this.flushTimer = undefined;
+      this.flush();
+    }, Math.max(at - performance.now(), 0));
+  }
+
+  // Text goes out at every flush. A client's values wait until its period has passed.
   private flush(): void {
+    const now = performance.now();
+    let next = Infinity;
     for (const client of this.clients) {
       this.flushText(client);
-      if (client.values.size) {
-        const w = new Writer();
-        for (const [id, pending] of client.values) {
-          const topic = this.byId.get(id);
-          if (!topic) continue;
-          for (const [ts, value] of pending) {
-            w.array(4);
-            w.int(id);
-            w.int(ts);
-            w.int(typeId(topic.type));
-            writeValue(w, typeId(topic.type), value);
-          }
-        }
-        client.values.clear();
-        if (w.size) client.peer.binary(w.finish());
+      if (!client.values.size) continue;
+      if (now + 1 < client.nextSend) {
+        next = Math.min(next, client.nextSend);
+        continue;
       }
+      const w = new Writer();
+      for (const [id, pending] of client.values) {
+        const topic = this.byId.get(id);
+        if (!topic) continue;
+        for (const [ts, value] of pending) {
+          w.array(4);
+          w.int(id);
+          w.int(ts);
+          w.int(typeId(topic.type));
+          writeValue(w, typeId(topic.type), value);
+        }
+      }
+      client.values.clear();
+      client.nextSend = now + client.periodMs;
+      if (w.size) client.peer.binary(w.finish());
     }
+    if (next !== Infinity) this.arm(next);
   }
 
   private flushText(client: Client): void {
@@ -448,6 +520,8 @@ export function toBridge(type: string, value: NtValue): unknown {
 }
 
 function base64Decode(s: string): Uint8Array {
+  const native = (Uint8Array as { fromBase64?: (text: string) => Uint8Array }).fromBase64;
+  if (native) return native.call(Uint8Array, s);
   const bin = atob(s);
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);

@@ -179,6 +179,8 @@ Page to Java:
 - The page's server serves only while a robot program runs. Until then the page
   keeps trying, and when the program stops it sends `nt.disconnected`. The JVM
   announces its topics again after the next `nt.connected`.
+- The server sends values at the period of the JVM's subscription, which has no `periodic`
+  option, so 100 ms as NT4 specifies, with every change in between (`all`).
 - `id` is the server's id of the topic, which differs from the id the JVM
   chose. The values of the JVM's own topics are not sent back.
 - Types and values are as in the robot's mirror.

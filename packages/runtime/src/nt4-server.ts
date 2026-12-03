@@ -38,6 +38,9 @@ const PROTOCOLS = ['v4.1.networktables.first.wpi.edu', 'networktables.first.wpi.
 // Text frames go out within this time. It is also the shortest period a subscription gets.
 const FLUSH_MS = 20;
 const DEFAULT_PERIOD_MS = 100;
+// The Sim GUI's client name (packages/wpigui-tools simgui/main.cpp). On the desktop halsim_gui reads
+// the robot's own NetworkTables instance, so it sees every change: its subscriptions get every flush.
+const SIM_GUI_CLIENT = 'simgui';
 
 const TYPE_IDS: Record<string, number> = {
   boolean: 0, double: 1, int: 2, float: 3, string: 4, json: 4,
@@ -375,7 +378,12 @@ export class Nt4Server {
             prefix: options.prefix === true,
             topicsOnly: options.topicsonly === true,
             all: options.all === true,
-            periodMs: typeof options.periodic === 'number' && options.periodic >= 0 ? Math.max(options.periodic * 1000, FLUSH_MS) : DEFAULT_PERIOD_MS,
+            periodMs:
+              client.name === SIM_GUI_CLIENT
+                ? FLUSH_MS
+                : typeof options.periodic === 'number' && options.periodic >= 0
+                  ? Math.max(options.periodic * 1000, FLUSH_MS)
+                  : DEFAULT_PERIOD_MS,
           });
           for (const topic of this.topics.values()) {
             if (!client.matches(topic, false)) continue;

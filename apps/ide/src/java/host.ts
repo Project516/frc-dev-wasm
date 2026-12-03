@@ -31,7 +31,9 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
   const exists = (path: string) => api.workspace.fs.stat(api.Uri.joinPath(root, path)).then(() => true, () => false)
 
   async function settings(): Promise<JavaProjectSettings> {
-    const libraries = await services.javaLibraries(root.path)
+    // Without the season's runtime there is no classpath; start() then reports that the server cannot start
+    const libraries = await services.javaLibraries(root.path).catch((error: unknown) => (log(`Java language support: ${String(error)}\n`), undefined))
+    if (!libraries) return { sourcePaths: [], referencedLibraries: { include: [], sources: {} } }
     assets = libraries.assets
     for (const jar of libraries.vendor) vendorJars.set(vendorJarPath(jar), jar)
     const vendor = libraries.vendor.map(vendorJarPath)

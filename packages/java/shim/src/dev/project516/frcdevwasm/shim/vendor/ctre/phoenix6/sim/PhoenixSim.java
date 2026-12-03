@@ -17,6 +17,7 @@ public final class PhoenixSim {
   public static final int PIGEON2 = 6;
 
   private static final Map<Integer, Device> devices = new HashMap<>();
+  private static volatile int generation;
 
   private PhoenixSim() {}
 
@@ -77,14 +78,21 @@ public final class PhoenixSim {
     return (Pigeon2Sim) device(PIGEON2, id);
   }
 
+  /** Changes whenever a device is destroyed, so a cached device reference can tell it is stale. */
+  public static int generation() {
+    return generation;
+  }
+
   public static void destroy(int type, int id) {
     synchronized (LOCK) {
+      generation++;
       devices.remove(type * 1000 + id);
     }
   }
 
   public static void destroyAll() {
     synchronized (LOCK) {
+      generation++;
       devices.clear();
     }
   }

@@ -1,5 +1,6 @@
 package dev.project516.frcdevwasm.shim.vendor.littletonrobotics.conduit;
 
+import dev.project516.frcdevwasm.sim.DriverStationData;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -37,6 +38,21 @@ public final class ConduitJniImpl {
   private static CoreInputs inputs;
   private static int pdHandle;
 
+  // capture is synchronized, so its scratch state is shared.
+  private static final float[] AXES_TMP = new float[AXES];
+  private static final short[] RAW_AXES_TMP = new short[AXES];
+  private static final byte[] POVS_TMP = new byte[POVS];
+  private static final float[] FINGER_XY_TMP = new float[TOUCHPADS * FINGERS * 2];
+  private static final long[] METADATA_TMP = new long[5 + TOUCHPADS];
+  private static final Joystick STICK = new Joystick();
+  private static final JoystickTouchpad TOUCHPAD = new JoystickTouchpad();
+  private static final JoystickTouchpadFinger FINGER = new JoystickTouchpadFinger();
+  private static final MatchInfoData MATCH = new MatchInfoData();
+  private static final String[] lastNames = new String[JOYSTICKS];
+  private static int lastDsVersion = -1;
+  private static String lastGameData = "";
+  private static String lastEventName = "";
+
   private ConduitJniImpl() {}
 
   public static synchronized ByteBuffer getBuffer() {
@@ -73,57 +89,66 @@ public final class ConduitJniImpl {
   }
 
   private static void readDs(DSData ds) {
-    float[] axes = new float[AXES];
-    short[] rawAxes = new short[AXES];
-    byte[] povs = new byte[POVS];
-    float[] fingerXy = new float[TOUCHPADS * FINGERS * 2];
-    long[] metadata = new long[5 + TOUCHPADS];
-    Joystick stick = new Joystick();
-    JoystickTouchpad touchpad = new JoystickTouchpad();
-    JoystickTouchpadFinger finger = new JoystickTouchpadFinger();
+    int version = DriverStationData.get().dataVersion();
+    if (version != lastDsVersion) {
+      lastDsVersion = version;
+      readJoysticks(ds);
+    }
+    DriverStationJNI.getMatchInfo(MATCH);
+    ds.mutateControlWord(DriverStationJNI.nativeGetControlWord());
+    ds.mutateAllianceStation(DriverStationJNI.getAllianceStation().ordinal());
+    ds.mutateMatchNumber(MATCH.matchNumber);
+    ds.mutateReplayNumber(MATCH.replayNumber);
+    ds.mutateMatchType(MATCH.matchType);
+    ds.mutateMatchTime(DriverStationJNI.getMatchTime());
+    String gameData = DriverStationJNI.getGameData(lastGameData);
+    if (!gameData.equals(lastGameData)) {
+      lastGameData = gameData;
+      putBytes(gameData, TEXT_BYTES - 1, ds::mutateGameData);
+    }
+    if (!MATCH.eventName.equals(lastEventName)) {
+      lastEventName = MATCH.eventName;
+      putBytes(lastEventName, TEXT_BYTES - 1, ds::mutateEventName);
+    }
+  }
+
+  private static void readJoysticks(DSData ds) {
     for (int i = 0; i < JOYSTICKS; i++) {
       byte port = (byte) i;
-      ds.joysticks(stick, i);
-      putBytes(DriverStationJNI.getJoystickName(port), JOYSTICK_NAME_BYTES, stick::mutateName);
-      stick.mutateType(DriverStationJNI.getJoystickGamepadType(port));
-      stick.mutateSupportedOutputs(DriverStationJNI.getJoystickSupportedOutputs(port));
-      stick.mutateIsGamepad(DriverStationJNI.getJoystickIsGamepad(port) != 0);
-      DriverStationJNI.getAllJoystickData(i, axes, rawAxes, povs, fingerXy, metadata);
+      ds.joysticks(STICK, i);
+      String name = DriverStationJNI.getJoystickName(port);
+      if (!name.equals(lastNames[i])) {
+        lastNames[i] = name;
+        putBytes(name, JOYSTICK_NAME_BYTES, STICK::mutateName);
+      }
+      STICK.mutateType(DriverStationJNI.getJoystickGamepadType(port));
+      STICK.mutateSupportedOutputs(DriverStationJNI.getJoystickSupportedOutputs(port));
+      STICK.mutateIsGamepad(DriverStationJNI.getJoystickIsGamepad(port) != 0);
+      DriverStationJNI.getAllJoystickData(i, AXES_TMP, RAW_AXES_TMP, POVS_TMP, FINGER_XY_TMP, METADATA_TMP);
       for (int a = 0; a < AXES; a++) {
-        stick.mutateAxisValues(a, axes[a]);
-        stick.mutateAxisRaw(a, rawAxes[a]);
+        STICK.mutateAxisValues(a, AXES_TMP[a]);
+        STICK.mutateAxisRaw(a, RAW_AXES_TMP[a]);
       }
       for (int p = 0; p < POVS; p++) {
-        stick.mutatePovValues(p, povs[p]);
+        STICK.mutatePovValues(p, POVS_TMP[p]);
       }
-      stick.mutateAxesAvailable((int) metadata[0]);
-      stick.mutatePovsAvailable((int) metadata[1]);
-      stick.mutateButtonsAvailable(metadata[2]);
-      stick.mutateButtons(metadata[3]);
-      stick.mutateTouchpadCount((int) metadata[4]);
+      STICK.mutateAxesAvailable((int) METADATA_TMP[0]);
+      STICK.mutatePovsAvailable((int) METADATA_TMP[1]);
+      STICK.mutateButtonsAvailable(METADATA_TMP[2]);
+      STICK.mutateButtons(METADATA_TMP[3]);
+      STICK.mutateTouchpadCount((int) METADATA_TMP[4]);
       for (int t = 0; t < TOUCHPADS; t++) {
-        stick.touchpads(touchpad, t);
-        long state = metadata[5 + t];
-        touchpad.mutateFingerCount((int) (state >> 2) & 0xFF);
+        STICK.touchpads(TOUCHPAD, t);
+        long state = METADATA_TMP[5 + t];
+        TOUCHPAD.mutateFingerCount((int) (state >> 2) & 0xFF);
         for (int f = 0; f < FINGERS; f++) {
-          touchpad.fingers(finger, f);
-          finger.mutateDown((int) (state >> f) & 1);
-          finger.mutateX(fingerXy[(t * FINGERS + f) * 2]);
-          finger.mutateY(fingerXy[(t * FINGERS + f) * 2 + 1]);
+          TOUCHPAD.fingers(FINGER, f);
+          FINGER.mutateDown((int) (state >> f) & 1);
+          FINGER.mutateX(FINGER_XY_TMP[(t * FINGERS + f) * 2]);
+          FINGER.mutateY(FINGER_XY_TMP[(t * FINGERS + f) * 2 + 1]);
         }
       }
     }
-
-    MatchInfoData match = new MatchInfoData();
-    DriverStationJNI.getMatchInfo(match);
-    ds.mutateControlWord(DriverStationJNI.nativeGetControlWord());
-    ds.mutateAllianceStation(DriverStationJNI.getAllianceStation().ordinal());
-    ds.mutateMatchNumber(match.matchNumber);
-    ds.mutateReplayNumber(match.replayNumber);
-    ds.mutateMatchType(match.matchType);
-    ds.mutateMatchTime(DriverStationJNI.getMatchTime());
-    putBytes(DriverStationJNI.getGameData(""), TEXT_BYTES - 1, ds::mutateGameData);
-    putBytes(match.eventName, TEXT_BYTES - 1, ds::mutateEventName);
   }
 
   private static void readPdp(PDPData pdp) {

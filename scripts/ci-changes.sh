@@ -20,6 +20,8 @@ while IFS= read -r file; do
     apps/ide/tests/spectrum.mjs | apps/ide/tests/junitTeam.mjs | apps/ide/tests/robotbuilder.mjs | apps/ide/tests/smartdashboard.mjs | packages/runtime/test/*) ;;
     # The IDE alone: the workbench, its git, terminal and Copilot, the tools
     apps/ide/src/copilot/* | apps/ide/src/frc/terminal/*) ide=1 ;;
+    # The Java language server runs on java-web; its test is in the ide group
+    apps/ide/src/java/* | packages/vscode-java/*) ide=1 ;;
     # test:git runs in the java group, git in the terminal in ide
     apps/ide/src/git/* | packages/vscode-git/*) ide=1 java=1 ;;
     apps/ide/tests/teams.mjs) teams=1 ;;

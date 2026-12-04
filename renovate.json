@@ -57,7 +57,8 @@
         "minimatch",
         "semver",
         "vscode-languageclient",
-        "vscode-variables"
+        "vscode-variables",
+        "dotenv"
       ],
       "enabled": false
     }

@@ -25,7 +25,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
   const listeners = new Set<() => void | Promise<void>>()
   // One project change is sent at a time, so the last settings the server gets are the newest
   let notified: Promise<unknown> = Promise.resolve()
-  const notify = () => (notified = notified.then(() => Promise.allSettled([...listeners].map((listener) => listener()))))
+  const notify = () => (notified = notified.then(() => Promise.allSettled([...listeners].map(async (listener) => listener()))))
   // Vendor jars of the project by their path in the VM. They are written to the VM when it starts and when they change.
   const vendorJars = new Map<string, VendorJar>()
   const written = new Set<string>()

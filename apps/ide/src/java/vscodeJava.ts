@@ -81,7 +81,7 @@ export async function registerVscodeJava(api: typeof vscode, services: FrcServic
           // A workspace value would override the global one
           const config = api.workspace.getConfiguration('wpilib')
           const target = config.inspect<boolean>(SETTING)?.workspaceValue === undefined ? api.ConfigurationTarget.Global : api.ConfigurationTarget.Workspace
-          void config.update(SETTING, true, target)
+          void Promise.resolve(config.update(SETTING, true, target)).catch((error: unknown) => log(`Java language support could not be turned on: ${String(error)}\n`))
         }
         else if (choice) localStorage.setItem(DECLINED, 'true')
       })

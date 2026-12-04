@@ -62,13 +62,13 @@ function buildSeason(year) {
     if (files.length === 0) return;
     const argFile = `${out}.args`;
     fs.writeFileSync(argFile, files.map((f) => `"${f}"`).join('\n'));
-    // Inline concatenation: CheerpJ runs an invokedynamic string concat 15 times slower than a StringBuilder.
+    // Inline concatenation: an invokedynamic concat site links on first use, about 0.2 ms a site on java-web.
     const args = ['-J-Xmx512m', '--release', season.release, '-XDstringConcat=inline', '-encoding', 'UTF-8', '-g', '-nowarn', '-proc:none', '-d', out];
     if (classpath.length) args.push('-classpath', classpath.join(path.delimiter));
     run(tool('javac'), [...args, `@${argFile}`]);
     for (const f of fs.readdirSync(out, { recursive: true })) {
       if (f.endsWith('.class') && fs.readFileSync(path.join(out, f)).includes('makeConcatWithConstants')) {
-        throw new Error(`${f} concatenates strings through invokedynamic, which is slow on CheerpJ`);
+        throw new Error(`${f} concatenates strings through invokedynamic, which is slow to start on java-web`);
       }
     }
   }

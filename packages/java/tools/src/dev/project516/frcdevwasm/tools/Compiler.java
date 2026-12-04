@@ -360,9 +360,7 @@ public final class Compiler {
       try {
         URI uri = scratch == null
             ? new URI("mem", "", "/" + entryName, null)
-            // Not File.toURI(): it checks the disk for every output, which is slow on CheerpJ's /files/.
-            : new URI("file", null, scratch.getPath() + (location == StandardLocation.SOURCE_OUTPUT ? "/generated/" : "/classes/")
-                + entryName, null);
+            : new File(scratch, (location == StandardLocation.SOURCE_OUTPUT ? "generated/" : "classes/") + entryName).toURI();
         return new Output(uri, entryName, kind, outputs);
       } catch (URISyntaxException e) {
         throw new IOException(e);

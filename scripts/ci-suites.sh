@@ -65,8 +65,9 @@ lanes() {
 ide() { run pnpm --filter @frc-dev-wasm/ide "test:$1"; }
 # Lanes of about the same length, from their times in CI. The Java language server suites slow each other down
 # almost twice over, so each is a group of its own.
-ide_workbench() { ide smoke; ide cache; ide github-link; }
-ide_terminal() { ide terminal; ide gh; ide copilot; }
+ide_workbench() { ide smoke; ide github-link; }
+ide_terminal() { ide terminal; }
+ide_accounts() { ide cache; ide gh; ide copilot; }
 # Both build the 2027 shim, so they run in one lane
 java_shim() {
   run pnpm --filter @frc-dev-wasm/java test --year 2027
@@ -78,16 +79,17 @@ java_git() {
   # Here .cache has each season's vendordeps, so the proxy test also checks that it lists every marketplace repository
   run pnpm --filter @frc-dev-wasm/proxy test
 }
-java_projects() { ide 2027; run env YEARS=2027 pnpm --filter @frc-dev-wasm/ide test:junit; }
+java_projects() { ide 2027; }
+java_junit() { run env YEARS=2027 pnpm --filter @frc-dev-wasm/ide test:junit; }
 java_maven() { ide maven; }
 tools_wpigui() { run pnpm --filter @frc-dev-wasm/wpigui-tools test --year 2027; }
 tools_ide() { run pnpm --filter @frc-dev-wasm/sim-gui test; ide tools; }
 case "${1:?group: ide, ide-java, ide-debug, java, java-browser, tools or teams}" in
-  ide) lanes ide_workbench ide_terminal ;;
+  ide) lanes ide_workbench ide_terminal ide_accounts ;;
   ide-java) ide java-language ;;
   ide-debug) ide java-debug ;;
   java) lanes java_shim java_git ;;
-  java-browser) lanes java_projects java_maven ;;
+  java-browser) lanes java_projects java_junit java_maven ;;
   tools) lanes tools_wpigui tools_ide ;;
   teams)
     # With HAR_DIR the team projects' downloads are recorded once and replayed after that

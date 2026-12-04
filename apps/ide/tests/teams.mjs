@@ -501,7 +501,7 @@ async function runRepo(repo) {
     console.log(`${repo.name}: network ${[...external].map(([host, n]) => `${host} ${n}`).join(', ')}`)
   } catch (error) {
     if (error instanceof Stop) return
-    console.error(error)
+    console.error(`${repo.name}:`, error)
     outcomes.push({ repo: repo.name, stage: 'test', status: 'fail', detail: String(error.message).slice(0, 300) })
     await page.screenshot({ path: join(results, `teams-${YEAR}-${repo.name}-failure.png`) }).catch(() => {})
   } finally {

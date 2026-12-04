@@ -286,7 +286,10 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   `simulateExternalJava` (2027) writes `build/sim/java.json` with `taskPath` and `debugPort`,
   as GradleRIO does.
   `Test Robot Code` and `./gradlew test` run JUnit tests (below).
-  There is no C++, deploy, debugging or RioLog. It contributes the WPILib
+  There is no C++, deploy or RioLog. Debug Robot Code (2027) is the Java debugger on the simulation, not a
+  deploy: it asks for Java language support first (below), then `host.simulate` with `debug` starts the robot
+  JVM with the JDWP agent held until a debugger attaches, and attaches the debugger to it
+  (`apps/ide/src/java/debugSession.ts`, a `debug.patch`). Simulate Robot Code stays a plain run. It contributes the WPILib
   commands, project creator and vendor dependency view; the IDE's own extension keeps
   the browser-only commands, and has its earlier versions of the others for when the
   extension is not built. Its commands need the `isWorkspaceTrusted` context key, which
@@ -318,6 +321,19 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   `frcDevWasmJava.cleanWorkspace` (a patch): the host sets a flag in `localStorage`, and the next start deletes the
   project's `-data` folder in the first batch of files, before the server starts.
   `pnpm --filter @frc-dev-wasm/ide test:java-language` tests it.
+  The Debugger for Java (vscode-java-debug 0.59.0, a third extension of the package) runs with them. Its adapter is the
+  `com.microsoft.java.debug.plugin` bundle in the language server (`contributes.javaExtensions`, as Project Manager's
+  plugin), whose JDI is Eclipse's on the JDK's `jdk.jdi` module. The extension's `DebugAdapterServer` (a TCP port) is
+  a patch to an inline adapter: `frcDevWasmJava.debugAdapter(port)` (`apps/ide/src/java/dap.ts`) frames the protocol
+  over `javaWebConnect` into the language server's VM. That VM and the robot VM have `sharedLoopback`, so the adapter
+  reaches the robot's JDWP port (`ROBOT_DEBUG_PORT`, 5005, which `java.json` names too) on 127.0.0.1. The robot's VM
+  gets the JDWP agent only for a debugged run (`RobotSessionOptions.debugPort`, `suspend=y`), so a plain simulation is
+  unchanged. The workbench's debug services (`@codingame/monaco-vscode-debug-service-override`, about 76 kB gzipped) load
+  only in a window that started after Java language support was on (`java/debugEnabled.ts`, localStorage), like
+  Copilot's, and Debug Robot Code asks to reload once when the window lacks them. Breakpoints in Java files are allowed by
+  the IDE's own extension, so they can be set before Java language support runs. Not supported, because java-web's
+  agent lacks them: hot code replace (set to never), function and data breakpoints, and restart frame.
+  `pnpm --filter @frc-dev-wasm/ide test:java-debug` tests it.
 - `apps/ide/src/copilot/`: GitHub Copilot in VS Code's own Chat view. Chat is opt-in
   (`enabled.ts`, localStorage `frc-dev-wasm.copilot`): its services (`services.ts`: chat, MCP,
   notebook) are imported before the workbench starts only when it is on, since they add about a

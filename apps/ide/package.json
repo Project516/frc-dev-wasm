@@ -24,6 +24,7 @@
     "test:copilot": "node tests/copilotApi.mjs && node tests/wpilibDocs.mjs && node tests/copilot.mjs",
     "test:2027": "node tests/wpilib2027.mjs",
     "test:java-language": "node tests/javaLanguage.mjs",
+    "test:java-debug": "node tests/dap.mjs && node tests/javaDebug.mjs",
     "test:junit": "node tests/junit.mjs",
     "test:junit-team": "node tests/junitTeam.mjs",
     "test:teams2026": "node tests/teams.mjs 2026",

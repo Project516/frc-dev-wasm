@@ -16,6 +16,12 @@ const JAVA_FILE = /\.java$/
 const PLATFORM_PROPERTIES = ['osgi.arch=x86_64', 'osgi.os=linux', 'org.osgi.framework.processor=x86-64', 'org.osgi.framework.os.name=Linux']
 const REFRESH_DELAY_MS = 2000
 
+// `--add-opens module/package=target` is a JVM option. In java-web it is a system property, as in ROBOT_JVM_PROPERTIES.
+const addOpens = (args: string[]) =>
+  args
+    .flatMap((arg, i) => (arg === '--add-opens' ? [args[i + 1]] : arg.startsWith('--add-opens=') ? [arg.slice('--add-opens='.length)] : []))
+    .map((opens, i) => `jdk.module.addopens.${i}=${opens}`)
+
 // One folder name per project path: every character other than letters, digits, `.` and `-` is `_` and its code
 const dataFolder = (path: string) => path.replace(/[^A-Za-z0-9.-]/g, (c) => `_${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
 
@@ -187,7 +193,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         jar: appPath(new URL(`${year}/frcdevwasm-jdtls.jar`, RUNTIME)),
         server: launcher.replace(/\/plugins\/[^/]+$/, ''),
         launcher,
-        properties: [...request.args.filter((arg) => arg.startsWith('-D')).map((arg) => arg.slice(2)), ...PLATFORM_PROPERTIES],
+        properties: [...request.args.filter((arg) => arg.startsWith('-D')).map((arg) => arg.slice(2)), ...addOpens(request.args), ...PLATFORM_PROPERTIES],
         // The configuration folder is rewritten at every start. The data folder keeps the language server's index of the
         // project and the JDK between visits.
         args: ['-configuration', '/tmp/jdtls-configuration', '-data', data],

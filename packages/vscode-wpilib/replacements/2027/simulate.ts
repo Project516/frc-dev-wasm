@@ -12,6 +12,9 @@ export interface ISimulateCommands {
   workspace: vscode.WorkspaceFolder
 }
 
+// Resolves to true when the Java debugger can attach, after asking for what it needs
+export const prepareDebugging = (): Promise<boolean> => host().prepareDebugging()
+
 export async function startSimulation(commands: ISimulateCommands): Promise<void> {
   await host().simulate({
     cwd: commands.workspace.uri.fsPath,

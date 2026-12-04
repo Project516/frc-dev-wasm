@@ -18,6 +18,8 @@ export interface WpilibHost {
   // Runs the robot program of the project in `cwd`. `extensions` are the HAL sim extensions picked, by name.
   // `debug` attaches the Java debugger, and the program waits for it.
   simulate(options: { cwd: string; extensions: string[]; environment?: Record<string, unknown>; debug?: boolean }): Promise<void>
+  // Debug Robot Code needs Java language support and the debugger. Asks for them, and resolves to true when they run.
+  prepareDebugging(): Promise<boolean>
   tools: readonly string[]
   startTool(name: string): Promise<boolean>
 }

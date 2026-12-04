@@ -1,7 +1,30 @@
+diff --git a/vscode-wpilib/src/deploydebugapi.ts b/vscode-wpilib/src/deploydebugapi.ts
+index 12de20a..9600b39 100644
+--- a/vscode-wpilib/src/deploydebugapi.ts
++++ b/vscode-wpilib/src/deploydebugapi.ts
+@@ -142,7 +142,8 @@ export class DeployDebugAPI implements IDeployDebugAPI {
+     source: vscode.Uri | undefined,
+     ...args: string[]
+   ): Promise<boolean> {
+-    return this.deployCommon(workspace, this.debuggers, true, false, source, args);
++    // The program runs in the browser's simulation, so there is no robot for RioLog to connect to
++    return this.deployCommon(workspace, this.debuggers, true, true, source, args);
+   }
+ 
+   public deployCode(
 diff --git a/vscode-wpilib/src/java/deploydebug.ts b/vscode-wpilib/src/java/deploydebug.ts
-index 5e3ef3d..57103fd 100644
+index 5e3ef3d..1a4cb05 100644
 --- a/vscode-wpilib/src/java/deploydebug.ts
 +++ b/vscode-wpilib/src/java/deploydebug.ts
+@@ -7,7 +7,7 @@ import * as vscode from 'vscode';
+ import { ICodeDeployer, IExecuteAPI, IExternalAPI, IPreferencesAPI } from '../api';
+ import { gradleRun } from '../utilities';
+ import { IDebugCommands, startDebugging } from './debug';
+-import { ISimulateCommands, startSimulation } from './simulate';
++import { ISimulateCommands, prepareDebugging, startSimulation } from './simulate';
+ 
+ interface IJavaDebugInfo {
+   name: string;
 @@ -228,7 +228,10 @@ class SimulateCodeDeployer implements ICodeDeployer {
    private preferences: IPreferencesAPI;
    private executeApi: IExecuteAPI;
@@ -14,7 +37,18 @@ index 5e3ef3d..57103fd 100644
      this.preferences = externalApi.getPreferencesAPI();
      this.executeApi = externalApi.getExecuteAPI();
    }
-@@ -330,6 +333,7 @@ class SimulateCodeDeployer implements ICodeDeployer {
+@@ -244,6 +247,10 @@ class SimulateCodeDeployer implements ICodeDeployer {
+     __: vscode.Uri | undefined,
+     ...args: string[]
+   ): Promise<boolean> {
++    // The Java debugger asks for what it needs before the build
++    if (this.debug && !(await prepareDebugging())) {
++      return false;
++    }
+     // TODO Support debug JNI mode simulation
+     const command = 'simulateExternalJava ' + args.join(' ');
+     const prefs = this.preferences.getPreferences(workspace);
+@@ -330,6 +337,7 @@ class SimulateCodeDeployer implements ICodeDeployer {
        librarydir: targetSimulateInfo.libraryDir,
        mainclass: targetSimulateInfo.mainClassName,
        stopOnEntry: this.preferences.getPreferences(workspace).getStopSimulationOnEntry(),
@@ -22,7 +56,7 @@ index 5e3ef3d..57103fd 100644
        workspace,
      };
  
-@@ -341,19 +345,16 @@ class SimulateCodeDeployer implements ICodeDeployer {
+@@ -341,19 +349,16 @@ class SimulateCodeDeployer implements ICodeDeployer {
      return 'java';
    }
    public getDescription(): string {

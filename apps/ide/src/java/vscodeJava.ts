@@ -75,19 +75,24 @@ export async function registerVscodeJava(api: typeof vscode, services: FrcServic
     return Promise.resolve(config.update(SETTING, true, target))
   }
   provideJavaDebugger(async () => {
-    if (!enabled()) {
+    const on = enabled()
+    if (!on || !javaDebugLoaded) {
+      // The debugger's workbench services load with the workbench, so a window that started without them reloads once
+      const reload = javaDebugLoaded ? '' : ' The window reloads once, and then Debug Robot Code works.'
       const choice = await api.window.showInformationMessage(
-        'Debug Robot Code needs Java language support. The first start takes about a minute and the language server uses over a gigabyte of memory.',
-        'Turn On'
+        on
+          ? 'Reload the window to use the Java debugger.'
+          : `Debug Robot Code needs Java language support. The first start takes about a minute and the language server uses over a gigabyte of memory.${reload}`,
+        on ? 'Reload' : 'Turn On'
       )
-      if (choice !== 'Turn On') return false
-      await turnOn().catch((error: unknown) => log(`Java language support could not be turned on: ${String(error)}\n`))
+      if (!choice) return false
+      if (!on) await turnOn().catch((error: unknown) => log(`Java language support could not be turned on: ${String(error)}\n`))
       if (!enabled()) return false
-    }
-    // The workbench has the debugger's services only when it loaded with them
-    if (!javaDebugLoaded) {
-      void api.window.showInformationMessage('Reload the window to use the Java debugger.', 'Reload').then((choice) => choice && api.commands.executeCommand('workbench.action.reloadWindow'))
-      return false
+      if (!javaDebugLoaded) {
+        rememberJavaDebug()
+        await api.commands.executeCommand('workbench.action.reloadWindow')
+        return false
+      }
     }
     try {
       await startOnce()

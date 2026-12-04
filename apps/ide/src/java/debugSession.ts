@@ -10,9 +10,14 @@ let ensureDebugger: (() => Promise<boolean>) | undefined
 // offers to turn Java language support on when it is off.
 export const provideJavaDebugger = (ensure: () => Promise<boolean>) => void (ensureDebugger = ensure)
 
-export async function startRobotDebug(api: typeof vscode, services: FrcServices, options: { root: string; gui: boolean }): Promise<void> {
+// Resolves to true when the debugger runs. When it does not, the user knows why.
+export async function prepareRobotDebug(): Promise<boolean> {
   if (!ensureDebugger) throw new Error('The Java debugger needs a WPILib 2027 project and the Java extensions of this site')
-  if (!(await ensureDebugger())) throw new Error('The Java debugger is not available. See Java language support.')
+  return ensureDebugger()
+}
+
+export async function startRobotDebug(api: typeof vscode, services: FrcServices, options: { root: string; gui: boolean }): Promise<void> {
+  if (!(await prepareRobotDebug())) return
   const folder = api.workspace.workspaceFolders?.find((f) => f.uri.path === options.root)
   let session: vscode.DebugSession | undefined
   let ended = false

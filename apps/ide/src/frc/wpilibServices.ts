@@ -226,7 +226,9 @@ export function createWpilibServices(host: FrcHost): FrcServices {
   // Generated sources are written one build at a time, and only by the newest build, so older output never lands last
   let generatedWrites: Promise<void> = Promise.resolve()
   const writeGenerated = (id: number, root: vscode.Uri, jar: Uint8Array) =>
-    (generatedWrites = generatedWrites.then(() => (id === builds ? writeGeneratedSources(api, root, jar, host.log) : undefined)))
+    (generatedWrites = generatedWrites
+      .then(() => (id === builds ? writeGeneratedSources(api, root, jar, host.log) : undefined))
+      .catch((error: unknown) => host.log(`Generated sources were not written: ${String(error)}\n`)))
   // Compiles in progress by key. As a second Gradle build waits for the first one's lock and then finds compileJava
   // up to date, a build of the same sources waits for the running one.
   const compiling = new Map<string, Promise<CompileResult>>()

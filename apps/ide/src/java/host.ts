@@ -184,6 +184,8 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         // The configuration folder is rewritten at every start. The data folder keeps the language server's index of the
         // project and the JDK between visits.
         args: ['-configuration', '/tmp/jdtls-configuration', '-data', data],
+        // The site's base folder, which has the java-web.list files
+        listingRoot: appPath(new URL(import.meta.env.BASE_URL, window.location.href)),
         // The JVM's own form, such as -Xmx2G
         maxHeap: request.args.map((arg) => /^-Xmx(\d+[kmgt]?)$/i.exec(arg)?.[1]).find((size) => size !== undefined)?.toLowerCase(),
         // The first batch is applied before the server starts, so a deleted data folder is a fresh index

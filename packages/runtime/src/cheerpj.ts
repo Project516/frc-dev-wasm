@@ -9,6 +9,8 @@ export interface CheerpJInitOptions {
   javaProperties?: string[];
   /** java-web only: limits live Java memory, in the form of `-Xmx`. */
   maxHeap?: string;
+  /** java-web only: the `/app/` folder whose `java-web.list` files, and those below it, give directory listings. */
+  listingRoot?: string;
   preloadResources?: Record<string, number[]>;
 }
 

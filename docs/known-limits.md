@@ -34,7 +34,7 @@ What the browser IDE does not do yet, or does differently from the desktop WPILi
 - `./gradlew test` and Test Robot Code run JUnit 4, 5 and 6 tests. Mockito does not work yet: Mockito 5 needs an instrumentation
   agent that neither JVM has, and Mockito 4 fails on a CheerpJ gap in 2026. `build` and `check` do not run the tests,
   and no HTML report or `build/test-results` is written.
-- No C++, deploy to a robot, debugging or RioLog.
+- No C++, deploy to a robot or RioLog. Java debugging works for WPILib 2027 simulation only: see Java debugger below.
 - A WPILib 2027 project builds with the newest 2027 alpha the site serves, even when `build.gradle` names an older
   one. The build warns when the versions differ.
 
@@ -51,6 +51,16 @@ What the browser IDE does not do yet, or does differently from the desktop WPILi
 - 2026: `Arrays.equals` and `Arrays.mismatch` on `double[]` give wrong results or throw when the first elements match
   (a CheerpJ bug), so robot code that relies on them can see two different arrays as equal.
 - 2027: REVLib devices are not simulated.
+
+## Java debugger
+
+- WPILib 2027 only, and only for the simulation: **WPILib: Debug Robot Code** runs the robot program in simulation and
+  attaches Debugger for Java to it. Line breakpoints, stepping, the call stack, variables, watch and the Debug Console
+  work. Debug Robot Code needs Java language support, which uses over a gigabyte of memory, and asks before it turns
+  it on. A window that started before Java language support was on reloads once first.
+- No hot code replace, function breakpoints, data breakpoints or restart frame: the browser JVM's debug agent lacks them.
+  Stop the program and run it again to try a code change. The toolbar's Restart does not restart the program either: run
+  Debug Robot Code again.
 
 ## Speed
 

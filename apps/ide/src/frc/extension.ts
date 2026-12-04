@@ -43,6 +43,8 @@ function frcManifest(ownGit: boolean, ownWpilib: boolean): IExtensionManifest {
     engines: { vscode: '*' },
     activationEvents: ['*'],
     contributes: {
+      // Breakpoints in Java files, which the Java debugger's own manifest allows only once Java language support runs
+      breakpoints: [{ language: 'java' }],
       commands: [
         ...(ownWpilib
           ? [

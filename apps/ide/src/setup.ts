@@ -43,6 +43,7 @@ import { createIndexedDBProviders } from '@codingame/monaco-vscode-files-service
 import 'vscode/localExtensionHost'
 import { replaceChatSetup } from './copilot/account'
 import { copilotEnabled } from './copilot/enabled'
+import { javaDebugEnabled } from './java/debugEnabled'
 import { Worker } from './fakeWorker'
 import { getSearchServices } from './searchService'
 import { secretStorageProvider } from './secrets'
@@ -178,11 +179,13 @@ export async function openWorkspace(): Promise<Uri> {
 export async function startWorkbench(folder: Uri): Promise<void> {
   // VS Code's chat is a large part of the workbench, so it loads only for those who turned Copilot on
   const copilot = copilotEnabled() ? (await import('./copilot/services')).copilotServices() : {}
+  // The Run and Debug view and its services are only worth their load for people who debug Java
+  const debug = javaDebugEnabled() ? (await import('./java/debugServices')).debugServices() : {}
   const container = document.createElement('div')
   // Fixed to the visible viewport; 100vh overflows behind mobile and toolbar-shrunk viewports.
   container.style.cssText = 'position:fixed;inset:0;overflow:hidden'
   document.body.replaceChildren(container)
-  await initialize({ ...services, ...copilot }, container, { ...options, workspaceProvider: createWorkspaceProvider(folder) }, { userHome: workspaceFolder.with({ path: '/' }) })
+  await initialize({ ...services, ...copilot, ...debug }, container, { ...options, workspaceProvider: createWorkspaceProvider(folder) }, { userHome: workspaceFolder.with({ path: '/' }) })
   await setWorkspaceTrustedContext()
   if (copilotEnabled()) replaceChatSetup()
 }

@@ -286,7 +286,10 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   `simulateExternalJava` (2027) writes `build/sim/java.json` with `taskPath` and `debugPort`,
   as GradleRIO does.
   `Test Robot Code` and `./gradlew test` run JUnit tests (below).
-  There is no C++, deploy, debugging or RioLog. It contributes the WPILib
+  There is no C++, deploy or RioLog. Debug Robot Code (2027) is the Java debugger on the simulation, not a
+  deploy: it asks for Java language support first (below), then `host.simulate` with `debug` starts the robot
+  JVM with the JDWP agent held until a debugger attaches, and attaches the debugger to it
+  (`apps/ide/src/java/debugSession.ts`, a `debug.patch`). Simulate Robot Code stays a plain run. It contributes the WPILib
   commands, project creator and vendor dependency view; the IDE's own extension keeps
   the browser-only commands, and has its earlier versions of the others for when the
   extension is not built. Its commands need the `isWorkspaceTrusted` context key, which
@@ -301,7 +304,7 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   The `child_process` shim runs vscode-java's `java` command through `frcDevWasmJava` (`host.d.ts`, `host.ts`) in
   `JdtlsServer` (`packages/runtime/src/jdtls.ts`): a java-web VM in its own frame that runs `Launcher`
   (`packages/java/jdtls`, `frcdevwasm-jdtls.jar`), which starts Equinox with LSP over `System.in`
-  (`javaWebWriteStdin`) and a native for `System.out`. The `java` arguments become system properties; `-configuration`
+  (`javaWebWriteStdin`) and a native for `System.out`. The `java` arguments become system properties (`-D` options, and `--add-opens` as `jdk.module.addopens.N`); `-configuration`
   is in `/tmp` and `-data`, JDT LS's index, in `/files/frcdevwasm/jdtls/` per project. Every folder of the server has a
   `java-web.list`, since Equinox finds bundles by listing, and so does the site root (a plugin in `vite.config.ts`: java-web
   reads listings only below the `listingRoot` the host passes, the site's base folder, and only where that folder has one). A server must answer 404 for a missing file, which `vite preview`
@@ -318,6 +321,21 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   `frcDevWasmJava.cleanWorkspace` (a patch): the host sets a flag in `localStorage`, and the next start deletes the
   project's `-data` folder in the first batch of files, before the server starts.
   `pnpm --filter @frc-dev-wasm/ide test:java-language` tests it.
+  The Debugger for Java (vscode-java-debug 0.59.0, a third extension of the package) runs with them. Its adapter is the
+  `com.microsoft.java.debug.plugin` bundle in the language server (`contributes.javaExtensions`, as Project Manager's
+  plugin), whose JDI is Eclipse's on the JDK's `jdk.jdi` module. The extension's `DebugAdapterServer` (a TCP port) is
+  a patch to an inline adapter: `frcDevWasmJava.debugAdapter(port)` (`apps/ide/src/java/dap.ts`) frames the protocol
+  over `javaWebConnect` into the language server's VM. That VM and the robot VM have `sharedLoopback`, so the adapter
+  reaches the robot's JDWP port (`ROBOT_DEBUG_PORT`, 5005, which `java.json` names too) on 127.0.0.1. The robot's VM
+  gets the JDWP agent only for a debugged run (`RobotSessionOptions.debugPort`, `suspend=y`), so a plain simulation is
+  unchanged. The workbench's debug services (`@codingame/monaco-vscode-debug-service-override`, about 76 kB gzipped) load
+  only in a window that started after Java language support was on (`java/debugEnabled.ts`, localStorage), like
+  Copilot's, and Debug Robot Code asks to reload once when the window lacks them. Breakpoints in Java files are allowed by
+  the IDE's own extension, so they can be set before Java language support runs. Stop is Disconnect for an attached
+  session, and the end of the session stops the robot. Not supported: hot code replace (set to never), function and
+  data breakpoints and restart frame, because java-web's agent lacks them, and the toolbar's Restart, since the
+  session attaches to a program that Disconnect has stopped (run Debug Robot Code again).
+  `pnpm --filter @frc-dev-wasm/ide test:java-debug` tests it.
 - `apps/ide/src/copilot/`: GitHub Copilot in VS Code's own Chat view. Chat is opt-in
   (`enabled.ts`, localStorage `frc-dev-wasm.copilot`): its services (`services.ts`: chat, MCP,
   notebook) are imported before the workbench starts only when it is on, since they add about a

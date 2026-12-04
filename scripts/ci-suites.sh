@@ -4,7 +4,7 @@ set -uo pipefail
 HAR_DIR=${HAR_DIR:-}
 # Pull requests test 2027 and the IDE; suites of 2026 alone (RobotBuilder, SmartDashboard, the CheerpJ runtime
 # scenarios, 2026 team projects) run by hand until 2026 is removed
-ide=(smoke cache github-link gh terminal copilot java-language)
+ide=(smoke cache github-link gh terminal copilot java-language java-debug)
 failed=()
 # A suite that fails runs once more: browser suites have timing failures on a loaded runner. A pass on the
 # second try is still reported, so a suite that keeps needing it stands out.

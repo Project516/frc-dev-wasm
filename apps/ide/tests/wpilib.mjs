@@ -75,7 +75,7 @@ async function openCreator(page, year) {
 }
 
 // Creates a project in /workspace with the WPILib project creator and opens it, which reloads the page.
-// `base` is a template (Command Robot) or, with `example`, an example. `year` picks the season (the default
+// `base` is a template (Command v2 Robot) or, with `example`, an example. `year` picks the season (the default
 // one when the site serves more than one). `onOpened` is called when the new project is open, before its first build.
 export async function createProject(page, { name, base, team = 1234, example = false, year = WPILIB_YEARS.length > 1 ? DEFAULT_YEAR : undefined, onOpened }) {
   const creator = await openCreator(page, year)

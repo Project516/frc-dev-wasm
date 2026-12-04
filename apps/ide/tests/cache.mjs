@@ -45,7 +45,7 @@ async function load() {
 }
 
 async function createProject() {
-  await createWpilibProject(page, { name: 'MyRobot', base: 'Command Robot' })
+  await createWpilibProject(page, { name: 'MyRobot', base: 'Command v2 Robot' })
   await load()
 }
 

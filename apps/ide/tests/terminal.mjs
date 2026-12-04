@@ -210,7 +210,7 @@ try {
   // A new project becomes the workspace folder, which reloads the page and starts the shell in it.
   // The project creator opens in the editor area.
   await maximizePanel(false)
-  await createProject(page, { name: 'MyRobot', base: 'Command Robot' })
+  await createProject(page, { name: 'MyRobot', base: 'Command v2 Robot' })
   await page.locator('.statusbar-item', { hasText: 'WPILib' }).first().waitFor({ timeout: 30_000 })
   await openShell()
   await expectOutput('the shell starts in the project folder', 'pwd', '/workspace/MyRobot')

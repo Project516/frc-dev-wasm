@@ -460,6 +460,11 @@ export async function browserTests({ root, check }) {
       const changed = await page.locator('.scm-view .monaco-list-row').evaluateAll((rows) => rows.filter((r) => /Modified|Untracked|Deleted|Added/.test(r.getAttribute('aria-label') ?? '')).length)
       check(`${BIG_REPO} working tree is clean after the clone`, changed === 0, `${changed} changed files`)
       await page.screenshot({ path: join(results, 'git-big-clone.png') })
+      // A project of another season gets the WPILib extension's import question, as on the desktop
+      const importQuestion = page.locator('.monaco-dialog-box', { hasText: 'not compatible with this version of the extension' })
+      const asked = await importQuestion.waitFor({ timeout: 60_000 }).then(() => true, () => false)
+      check('a 2026 project is offered the import into WPILib 2027', asked)
+      if (asked) await importQuestion.getByRole('button', { name: 'No', exact: true }).click()
       await runCommand(page, 'WPILib: Open Robot Project')
       await page.waitForSelector('.quick-input-list .monaco-list-row')
       const items = await page.locator('.quick-input-list .monaco-list-row').evaluateAll((els) => els.map((e) => e.textContent ?? ''))

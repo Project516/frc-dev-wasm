@@ -67,7 +67,7 @@ async function waitForWorkbench() {
 
 // Creating a project reloads the page into the new project folder
 async function createProject(name) {
-  await createWpilibProject(page, { name, base: 'Command Robot' })
+  await createWpilibProject(page, { name, base: 'Command v2 Robot' })
   await waitForWorkbench()
 }
 
@@ -101,7 +101,7 @@ try {
   }
 
   await createProject('MyRobot')
-  check('project created from the Command Robot template opens as the workspace folder', true)
+  check('project created from the Command v2 Robot template opens as the workspace folder', true)
 
   await buildCode(page, 240_000)
   let text = await terminalText()

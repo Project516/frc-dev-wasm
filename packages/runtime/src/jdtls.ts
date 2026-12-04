@@ -71,7 +71,12 @@ export class JdtlsServer {
         },
       },
     });
-    for (const { path, data } of options.libraries) server.jvm.writeFile(path, data);
+    try {
+      for (const { path, data } of options.libraries) server.jvm.writeFile(path, data);
+    } catch (error) {
+      server.kill();
+      throw error;
+    }
     server.jvm.runMain(LAUNCHER, [options.jar, options.launcher], ...options.args).then(
       // The VM's frame goes with the program
       (code) => (server.kill(), options.onExit(code)),

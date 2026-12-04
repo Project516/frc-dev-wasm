@@ -150,6 +150,14 @@ jobs:
             apps/ide/public/runtime
           key: ${{ needs.changes.outputs.cache-key }}
           restore-keys: build-
+      # When GitHub evicted the full cache, the smaller one of an earlier commit: build:all keeps its outputs whose
+      # inputs did not change, and installs a toolchain only to rebuild one that did
+      - if: steps.restore.outputs.cache-hit != 'true' && steps.restore.outputs.cache-matched-key == ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.SUITE_CACHE }}
+          key: suites-${{ needs.changes.outputs.cache-key }}
+          restore-keys: suites-build-
       # fetch-deps falls back to the proxy at CI's own address, kept out of the logs
       - run: |
           [ -z "$CI_PROXY_URL" ] || echo "::add-mask::${CI_PROXY_URL#https://}"
@@ -162,8 +170,8 @@ jobs:
           FRC_DEV_CHANNEL: ${{ github.event_name == 'push' && 'nightly' || '' }}
           CI_PROXY_URL: ${{ secrets.CI_PROXY_URL }}
       - run: bash scripts/check-dist.sh
-      # Only master saves, so pull requests cannot push its entry out of the 10 GB of caches
-      - if: github.event_name != 'pull_request' && steps.restore.outputs.cache-hit != 'true'
+      # Only master saves, so pull requests and manual runs on other branches cannot push its entry out of the 10 GB of caches
+      - if: github.ref == 'refs/heads/master' && steps.restore.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -172,13 +180,13 @@ jobs:
           key: ${{ needs.changes.outputs.cache-key }}
       # Saved whenever master lacks it, also when the full cache was there
       - id: suite-cache
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/master'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.SUITE_CACHE }}
           key: suites-${{ needs.changes.outputs.cache-key }}
           lookup-only: true
-      - if: github.event_name != 'pull_request' && steps.suite-cache.outputs.cache-hit != 'true'
+      - if: github.ref == 'refs/heads/master' && steps.suite-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.SUITE_CACHE }}
@@ -231,11 +239,11 @@ jobs:
           RCLONE_CONFIG_R2_ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
           RCLONE_CONFIG_R2_NO_CHECK_BUCKET: 'true'
 
-  # The browser and Java suites, in parallel groups (scripts/ci-suites.sh)
+  # The browser and Java suites, in parallel groups whose lanes run at the same time (scripts/ci-suites.sh)
   suites:
     if: contains(fromJSON('["pull_request", "workflow_dispatch"]'), github.event_name) && needs.changes.outputs.groups != '[]'
-    # A failed check stops the hour of suites
-    needs: [changes, checks]
+    # Not after the checks: the suites take a few minutes, and waiting would add the checks' time to every run
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
@@ -258,7 +266,8 @@ jobs:
         with:
           path: ${{ env.SUITE_CACHE }}
           key: suites-${{ needs.changes.outputs.cache-key }}
-      - if: steps.suite-cache.outputs.cache-hit != 'true'
+      - id: full-cache
+        if: steps.suite-cache.outputs.cache-hit != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -266,6 +275,14 @@ jobs:
             apps/ide/public/runtime
           key: ${{ needs.changes.outputs.cache-key }}
           restore-keys: build-
+      # When GitHub evicted the full cache, the smaller one of an earlier commit: build:all keeps its outputs whose
+      # inputs did not change, and installs a toolchain only to rebuild one that did
+      - if: steps.suite-cache.outputs.cache-hit != 'true' && steps.full-cache.outputs.cache-matched-key == ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.SUITE_CACHE }}
+          key: suites-${{ needs.changes.outputs.cache-key }}
+          restore-keys: suites-build-
       # Brings the restored outputs up to date with this commit; fetch-deps falls back to CI's proxy address
       - run: |
           [ -z "$CI_PROXY_URL" ] || echo "::add-mask::${CI_PROXY_URL#https://}"
@@ -281,8 +298,9 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: playwright-
-      # Downloads the browser only when the cache lacks this Playwright's build
-      - run: pnpm --filter @frc-dev-wasm/ide exec playwright-core install --with-deps chromium-headless-shell
+      # Downloads the browser only when the cache lacks this Playwright's build. The runner image has the libraries
+      # Chrome needs, so the system packages of --with-deps are not installed.
+      - run: pnpm --filter @frc-dev-wasm/ide exec playwright-core install chromium-headless-shell
       # The test browsers reach the proxy at CI's own address (scripts/ci-proxy.mjs), kept out of the logs
       - name: Run the ${{ matrix.group }} suites
         id: suites

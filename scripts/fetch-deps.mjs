@@ -159,7 +159,7 @@ class Missing extends Error {}
 // proxy at its own address, CI_PROXY_URL.
 const PROXY = `${process.env.CI_PROXY_URL?.replace(/\/$/, '') || 'https://frc-proxy.project516.dev'}/maven/`;
 
-async function get(url, read, init) {
+async function get(url, read, init, attempts = 3) {
   for (let attempt = 1; ; attempt++) {
     try {
       const res = await fetch(url, init);
@@ -168,7 +168,7 @@ async function get(url, read, init) {
       throw res.status < 500 && res.status !== 429 ? new Missing(error) : new Error(error);
     } catch (err) {
       if (err instanceof Missing) throw err;
-      if (attempt < 3) {
+      if (attempt < attempts) {
         await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
         continue;
       }
@@ -333,10 +333,12 @@ async function vendordepList(season) {
     const current = newest.get(item.json.uuid);
     if (!current || compareVersions(item.json.version, current.json.version) > 0) newest.set(item.json.uuid, item);
   }
-  for (const item of [...newest.values()]) {
+  // A library's newer release is optional, so a vendor server that does not answer gets one try, and all are asked at once
+  const candidates = [...newest.values()].filter((item) => item.json.jsonUrl);
+  const answers = await Promise.all(candidates.map((item) => get(item.json.jsonUrl, (res) => res.json(), undefined, 1).catch(() => undefined)));
+  for (const [i, item] of candidates.entries()) {
     const { json } = item;
-    if (!json.jsonUrl) continue;
-    const upstream = await fetchJson(json.jsonUrl).catch(() => undefined);
+    const upstream = answers[i];
     const isRelease = !upstream?.version.includes('-');
     if (upstream?.uuid === json.uuid && (upstream.frcYear ?? upstream.wpilibYear) === (json.frcYear ?? json.wpilibYear) && isRelease && compareVersions(upstream.version, json.version) > 0) {
       const added = { ...item, json: upstream, file: item.file.replace(json.version, upstream.version) };

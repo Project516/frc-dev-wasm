@@ -8,6 +8,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.SyncFailedException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -180,6 +181,15 @@ public final class DataLogJNIImpl {
         try {
           out.write(buf, 0, size);
           out.flush();
+          // java-web keeps written bytes in the descriptor until a sync or close, and the page reads the
+          // log after the program has stopped, without closing it
+          if (size > 0 && out instanceof FileOutputStream file) {
+            try {
+              file.getFD().sync();
+            } catch (SyncFailedException e) {
+              // The bytes are written; only the sync failed.
+            }
+          }
         } catch (IOException e) {
           out = null;
         }

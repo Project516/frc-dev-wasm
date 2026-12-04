@@ -18,7 +18,7 @@
     "readable-stream": "4.8.0",
     "semver": "7.8.6",
     "string_decoder": "1.4.0",
-    "vscode-languageclient": "8.2.0-next.3",
+    "vscode-languageclient": "12.0.0",
     "vscode-variables": "1.0.1"
   },
   "devDependencies": {

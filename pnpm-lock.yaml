@@ -507,8 +507,8 @@ importers:
         specifier: 0.0.3
         version: 0.0.3
       fmtr:
-        specifier: 1.1.4
-        version: 1.1.4
+        specifier: 2.0.1
+        version: 2.0.1
       lodash:
         specifier: 4.18.1
         version: 4.18.1
@@ -1387,8 +1387,8 @@ packages:
     resolution: {integrity: sha512-Ievi/yy8DS3ygGvT47PjSfdFoX+2isQueoYP1cntFW1JLYAuS4GD7NUPGg4zv2iZfV52uDyk5w5Z0TdpRS6Q1g==}
     engines: {node: '>=20'}
 
-  fmtr@1.1.4:
-    resolution: {integrity: sha512-5qCv7eLlkR7LUDrcQdx0vGFo8tLgwFtO0JHkX9xfQm+DNnXpk9zQNSIldKlZ2VPZBwxTM9GB1esyeQuxhCVvmQ==}
+  fmtr@2.0.1:
+    resolution: {integrity: sha512-PKTlGP+eQ3Jf8eC369gE4FyqJkimT1JYCJzJ2iFU73RzUcW2JoxWgwhWoxXkb7LBilXB74ZAaIb53uYfhD9R2w==}
 
   for-each@0.3.5:
     resolution: {integrity: sha512-dKx12eRCVIzqCxFGplyFKJMPvLEWgmNtUrpTiJIR5u97zEhRG8ySrtboPHZXx7daLxQVrl643cTzbab2tkQjxg==}
@@ -2713,7 +2713,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  fmtr@1.1.4:
+  fmtr@2.0.1:
     dependencies:
       lodash: 4.18.1
 

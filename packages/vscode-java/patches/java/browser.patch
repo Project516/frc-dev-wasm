@@ -10,6 +10,14 @@ index 7cbed65..87d5801 100644
  			registerCodeCompletionTelemetryListener();
  			resolve(apiManager.getApiInstance());
  			// the promise is resolved
+@@ -875,6 +876,7 @@ async function cleanWorkspace(workspacePath, force?: boolean) {
+ 	ensureExists(workspacePath);
+ 	const file = path.join(workspacePath, cleanWorkspaceFileName);
+ 	fs.closeSync(fs.openSync(file, 'w'));
++	(globalThis as any).frcDevWasmJava.cleanWorkspace();
+ 	commands.executeCommand(Commands.RELOAD_WINDOW);
+ }
+ 
 diff --git a/src/fileEventHandler.ts b/src/fileEventHandler.ts
 index 03e950b..5f6c041 100644
 --- a/src/fileEventHandler.ts

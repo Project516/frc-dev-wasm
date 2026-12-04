@@ -35,4 +35,6 @@ export interface JavaHost {
   projectSettings(): Promise<JavaProjectSettings>
   // Calls the listener when the project's settings change, one call at a time: each waits for the previous one's promise
   onProjectChanged(listener: () => void | Promise<void>): void
+  // Has the next start of the language server delete its index of the project. The extension reloads the window after it.
+  cleanWorkspace(): void
 }

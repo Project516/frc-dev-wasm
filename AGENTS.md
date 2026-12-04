@@ -311,6 +311,12 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   written to the VM's `/str/`. The VM keeps the project's `.java` files at their workbench path: a copy at start, then
   the file watcher's changes through the native `Launcher.files`. `onProjectChanged` sends new settings when
   build.gradle or a vendordep changes. The fs shim answers for `/jdk`, which `java.jdt.ls.java.home` defaults to.
+  The server runs no annotation processors. A build writes what they generate (the `.java` files of the compile's jar) to
+  `build/generated/sources/annotationProcessor/java/main` as Gradle does (`apps/ide/src/frc/generatedSources.ts`), and the
+  host adds that folder to `sourcePaths` and its watchers once it exists, so errors on generated classes (AdvantageKit's
+  `*AutoLogged`, Epilogue's loggers) stay until the first build. Java: Clean Java Language Server Workspace calls
+  `frcDevWasmJava.cleanWorkspace` (a patch): the host sets a flag in `localStorage`, and the next start deletes the
+  project's `-data` folder in the first batch of files, before the server starts.
   `pnpm --filter @frc-dev-wasm/ide test:java-language` tests it.
 - `apps/ide/src/copilot/`: GitHub Copilot in VS Code's own Chat view. Chat is opt-in
   (`enabled.ts`, localStorage `frc-dev-wasm.copilot`): its services (`services.ts`: chat, MCP,

@@ -35,7 +35,13 @@ export async function startRobotDebug(api: typeof vscode, services: FrcServices,
       resolve(s)
     })
   })
-  const attached = await api.debug.startDebugging(folder, { type: 'java', request: 'attach', name: SESSION_NAME, hostName: 'localhost', port: ROBOT_DEBUG_PORT })
+  // The robot waits for a debugger (suspend=y), so it is stopped when the attach fails in any way
+  const attached = await Promise.resolve(
+    api.debug.startDebugging(folder, { type: 'java', request: 'attach', name: SESSION_NAME, hostName: 'localhost', port: ROBOT_DEBUG_PORT })
+  ).catch(async (error: unknown) => {
+    await services.stop().catch(() => undefined)
+    throw error
+  })
   if (!attached) {
     await services.stop()
     throw new Error('The Java debugger could not attach to the robot program.')

@@ -22,7 +22,10 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
   const folder = api.workspace.workspaceFolders?.[0]
   if (!folder) throw new Error('Java language support needs an open folder')
   const root = folder.uri
-  const listeners = new Set<() => void>()
+  const listeners = new Set<() => void | Promise<void>>()
+  // One project change is sent at a time, so the last settings the server gets are the newest
+  let notified: Promise<unknown> = Promise.resolve()
+  const notify = () => (notified = notified.then(() => Promise.allSettled([...listeners].map((listener) => listener()))))
   // Vendor jars of the project by their path in the VM. They are written to the VM when it starts and when they change.
   const vendorJars = new Map<string, VendorJar>()
   const written = new Set<string>()
@@ -83,8 +86,9 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
     }
     // A folder moved or unpacked in arrives as one event
     sources.onDidCreate((uri) => {
-      // The first file of the test folder makes it a source folder
-      if (uri.path.startsWith(`${tests}/`) && !current.includes('"src/test/java"')) refresh()
+      // The test folder becomes a source folder with its first file, or when a folder with it inside is moved in
+      const holdsTests = uri.path === tests || tests.startsWith(`${uri.path}/`) || uri.path.startsWith(`${tests}/`)
+      if (holdsTests && !current.includes('"src/test/java"')) refresh()
       if (JAVA_FILE.test(uri.path)) write(uri)
       else void javaFilesIn(uri).then((changes) => send(changes), (error: unknown) => log(`Java language support: ${String(error)}\n`))
     })
@@ -105,7 +109,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
             // The language server can fetch the new settings before this, so new jars are written either way
             const added = server ? await newLibraries() : []
             for (const { path, data } of added) server?.addLibrary(path, data)
-            if (current !== before || added.length > 0) for (const listener of listeners) listener()
+            if (current !== before || added.length > 0) void notify()
           })
           .catch((error: unknown) => log(`Java language support: ${String(error)}\n`))
       }, REFRESH_DELAY_MS)
@@ -164,6 +168,8 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
       server = jdtls
       jdtls.changeFiles(early ?? [])
       early = undefined
+      // A refresh while the VM started may have found jars that are not in it yet
+      for (const { path, data } of await newLibraries()) jdtls.addLibrary(path, data)
       return {
         write: async (bytes) => jdtls.write(bytes),
         // Removing the VM ends it without an exit code

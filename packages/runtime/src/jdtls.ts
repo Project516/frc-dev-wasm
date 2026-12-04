@@ -34,7 +34,10 @@ export interface JdtlsOptions {
 const LAUNCHER = 'dev.project516.frcdevwasm.jdtls.Launcher';
 const NATIVE = 'Java_dev_project516_frcdevwasm_jdtls_Launcher_';
 
-const encode = (changes: WorkspaceChange[]): string => changes.map(({ path, data }) => (data ? `W\t${path}\t${base64(data)}\n` : `D\t${path}\n`)).join('');
+const utf8 = new TextEncoder();
+// Paths are base64 too, so a tab or newline in a folder name cannot split a record
+const encode = (changes: WorkspaceChange[]): string =>
+  changes.map(({ path, data }) => (data ? `W\t${base64(utf8.encode(path))}\t${base64(data)}\n` : `D\t${base64(utf8.encode(path))}\n`)).join('');
 
 function base64(bytes: Uint8Array): string {
   let text = '';
@@ -70,8 +73,9 @@ export class JdtlsServer {
     });
     for (const { path, data } of options.libraries) server.jvm.writeFile(path, data);
     server.jvm.runMain(LAUNCHER, [options.jar, options.launcher], ...options.args).then(
-      (code) => options.onExit(code),
-      () => options.onExit(1),
+      // The VM's frame goes with the program
+      (code) => (server.kill(), options.onExit(code)),
+      () => (server.kill(), options.onExit(1)),
     );
     return server;
   }

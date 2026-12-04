@@ -5,6 +5,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -21,7 +22,7 @@ import java.util.Base64;
 public final class Launcher {
   static native void out(byte[] bytes);
 
-  /** Waits for the next batch of changes: lines of `W<TAB>path<TAB>base64 content` or `D<TAB>path`, with absolute paths. */
+  /** Waits for the next batch of changes: lines of `W<TAB>path<TAB>content` or `D<TAB>path`, absolute paths and contents in base64. */
   static native String files();
 
   public static void main(String[] args) throws Exception {
@@ -69,7 +70,7 @@ public final class Launcher {
     for (String line : batch.split("\n")) {
       if (line.isEmpty()) continue;
       String[] fields = line.split("\t");
-      Path path = Path.of(fields[1]).normalize();
+      Path path = Path.of(new String(Base64.getDecoder().decode(fields[1]), StandardCharsets.UTF_8)).normalize();
       if (fields[0].equals("W")) {
         Files.createDirectories(path.getParent());
         Files.write(path, Base64.getDecoder().decode(fields.length > 2 ? fields[2] : ""));

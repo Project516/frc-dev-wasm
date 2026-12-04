@@ -142,7 +142,9 @@ try {
   const turnedOn = Date.now()
   await prompt.locator('.monaco-button', { hasText: 'Turn On' }).click()
 
-  // A file added after the language server started reaches it through the file watcher
+  // A file added after the language server started reaches it through the file watcher, not the copy made at start
+  await page.locator('.statusbar-item', { hasText: /Java: Ready/ }).first().waitFor({ timeout: 420_000 })
+  check('the Java language server starts', true, `${seconds(turnedOn)} after turning it on`)
   // `code` opens it directly: Quick Open's file index can take over a minute to list a new file
   await shell(`d=$(echo src/main/java/*/robot) && (grep -m1 '^package' $d/Robot.java; printf '%s\\n' ${CHECK_LINES.map((line) => `'${line}'`).join(' ')}) > $d/JavaLanguageCheck.java && code $d/JavaLanguageCheck.java`)
   await page.locator('.tab.active', { hasText: 'JavaLanguageCheck.java' }).waitFor({ timeout: 30_000 })

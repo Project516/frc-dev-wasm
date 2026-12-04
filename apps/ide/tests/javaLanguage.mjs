@@ -200,8 +200,10 @@ try {
   // The AprilTag vendordep a new project can choose, as the site serves it
   const vendordep = JSON.stringify(JSON.parse(strFromU8(unzipSync(readFileSync(join(root, 'dist', 'runtime', YEAR, 'wpilib', 'project-files.zip')), { filter: (file) => file.name === 'vendordeps/AprilTag.json' })['vendordeps/AprilTag.json'])))
   if (vendordep.includes("'")) throw new Error('AprilTag.json has a quote that printf cannot take')
+  // Typed in parts, since the shell does not give the prompt back after a very long line. It is moved in whole, as one change.
+  for (let at = 0; at < vendordep.length; at += 250) await shell(`printf '%s' '${vendordep.slice(at, at + 250)}' >> AprilTag.json.part`)
   const added = Date.now()
-  await shell(`mkdir -p vendordeps && printf '%s' '${vendordep}' > vendordeps/AprilTag.json`)
+  await shell('mkdir -p vendordeps && mv AprilTag.json.part vendordeps/AprilTag.json')
   // The shell took the panel, so the Problems view is shown again: a hidden one has no rows and would pass at once
   await page.keyboard.press('Control+Shift+M')
   const cleared = await page.waitForFunction(

@@ -22,6 +22,8 @@ export interface JdtlsOptions {
   args: string[];
   /** Heap limit in the form of `-Xmx`, such as `1g`. */
   maxHeap?: string;
+  /** The `/app/` folder of the site's base, which has the `java-web.list` files Equinox finds bundles with. */
+  listingRoot: string;
   /** The project's files, which are in the VM before the language server starts. */
   files: WorkspaceChange[];
   /** Files for `/str/`, such as vendor jars, which are in the VM before the language server starts. */
@@ -61,6 +63,7 @@ export class JdtlsServer {
       loader: options.loader,
       javaProperties: [...options.properties, `frcdevwasm.server=${options.server}`],
       maxHeap: options.maxHeap,
+      listingRoot: options.listingRoot,
       onOutput: options.onOutput,
       natives: {
         async [`${NATIVE}out`](_lib: unknown, bytes: Int8Array) {

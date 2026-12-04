@@ -304,7 +304,7 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   (`javaWebWriteStdin`) and a native for `System.out`. The `java` arguments become system properties; `-configuration`
   is in `/tmp` and `-data`, JDT LS's index, in `/files/frcdevwasm/jdtls/` per project. Every folder of the server has a
   `java-web.list`, since Equinox finds bundles by listing, and so does the site root (a plugin in `vite.config.ts`: java-web
-  reads listings only from a site that has one there). A server must answer 404 for a missing file, which `vite preview`
+  reads listings only below the `listingRoot` the host passes, the site's base folder, and only where that folder has one). A server must answer 404 for a missing file, which `vite preview`
   does with `appType: 'mpa'`. There is no Gradle or Maven import: the project is an
   invisible one, with `java.project.sourcePaths` and `referencedLibraries` from the host (a `getJavaConfig` patch):
   the WPILib jars under `/app/` with the sources jars `fetch-deps` serves, and the vendor jars of `VendorLibraries`,
@@ -343,7 +343,8 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   read with HTTP Range (`.jar` so hosts such as GitHub Pages do not compress them, since they apply Range to the
   compressed bytes), `app.pack` (what a typical program reads beyond boot, loaded on first use), `javac.pack` (javac
   loads it on first use) and the OpenJDK license notices, shared by the seasons that use it. `jdk.localedata.jar`
-  (26 MB) is served for the Java language server, whose JDK indexer reads every module. Programs do not read it: the IDE does not turn on java-web's `localeData`, so other locales format as English. A browser
+  (26 MB) stays out: the IDE does not turn on java-web's `localeData`, so other locales format as English, and the
+  language server's JDK indexer reads the rest of the image without it. A browser
   fetches only the parts of the modules a program uses. It skips unless a season
   of `WPILIB_YEARS` runs on it (`--force` builds anyway). `check-dist.sh` refuses a dist without it.
   `pnpm --filter @frc-dev-wasm/java-web test` (`test/frc.mjs`) runs the 2027 HAL and shim tests on java-web under

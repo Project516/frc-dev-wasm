@@ -176,6 +176,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         // project and the JDK between visits.
         args: ['-configuration', '/tmp/jdtls-configuration', '-data', `/files/frcdevwasm/jdtls/${dataFolder(root.path)}`],
         // The JVM's own form, such as -Xmx2G
+        listingRoot: appPath(new URL(import.meta.env.BASE_URL, window.location.href)),
         maxHeap: request.args.map((arg) => /^-Xmx(\d+[kmgt]?)$/i.exec(arg)?.[1]).find((size) => size !== undefined)?.toLowerCase(),
         files: await javaFiles(),
         libraries: initial,

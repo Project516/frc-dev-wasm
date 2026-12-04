@@ -223,6 +223,10 @@ export function createWpilibServices(host: FrcHost): FrcServices {
   }
   let lastBuild: Build | undefined
   let builds = 0
+  // Generated sources are written one build at a time, and only by the newest build, so older output never lands last
+  let generatedWrites: Promise<void> = Promise.resolve()
+  const writeGenerated = (id: number, root: vscode.Uri, jar: Uint8Array) =>
+    (generatedWrites = generatedWrites.then(() => (id === builds ? writeGeneratedSources(api, root, jar, host.log) : undefined)))
   // Compiles in progress by key. As a second Gradle build waits for the first one's lock and then finds compileJava
   // up to date, a build of the same sources waits for the running one.
   const compiling = new Map<string, Promise<CompileResult>>()
@@ -257,7 +261,7 @@ export function createWpilibServices(host: FrcHost): FrcServices {
     if (stored) {
       write('UP-TO-DATE\n')
       reportDiagnostics(api, diagnostics, root, stored, () => undefined, 'src/main/java')
-      if (stored.jar) await writeGeneratedSources(api, root, stored.jar, host.log)
+      if (stored.jar) await writeGenerated(id, root, stored.jar)
       if (finish) write(buildLine(true, started))
       const done = { result: stored, root, assets: rt, project, runtimeJars: jars.runtime }
       if (id === builds) lastBuild = done
@@ -271,7 +275,7 @@ export function createWpilibServices(host: FrcHost): FrcServices {
       result = await run
       reportDiagnostics(api, diagnostics, root, result, write, 'src/main/java')
       if (result.success && key) await storeBuild(api, root, key, result)
-      if (result.jar) await writeGeneratedSources(api, root, result.jar, host.log)
+      if (result.jar) await writeGenerated(id, root, result.jar)
     } finally {
       if (key && compiling.get(key) === run) compiling.delete(key)
     }

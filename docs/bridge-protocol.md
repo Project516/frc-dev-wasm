@@ -41,7 +41,7 @@ same style as `CTREPCM` and `Solenoid`: `REVPH` (`<init`, `>on`, `<config`,
 Examples:
 
 ```json
-{"type": "PWM", "device": "0", "data": {"<init": true, "<speed": 0.5}}
+{"type": "PWM", "device": "0", "data": {"<init": true, "<raw": 1500}}
 {"type": "DriverStation", "device": "", "data": {">enabled": true, ">new_data": true}}
 {"type": "Joystick", "device": "0", "data": {">axes": [0, -0.5], ">buttons": [false, true], ">povs": [-1]}}
 ```

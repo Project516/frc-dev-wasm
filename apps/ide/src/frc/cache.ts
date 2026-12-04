@@ -5,6 +5,7 @@ import { WPILIB_YEARS, pruneVendorCache } from '@frc-dev-wasm/runtime'
 // java-web's persistent `/files/` mount
 const FILES_DB = 'java-web'
 const FILES_STORE = 'files'
+const CHEERPJ_DB_PREFIX = 'cjFS_'
 const APP_DIR = '/frcdevwasm/'
 const BUILD_OUTPUT = [`${APP_DIR}build.jar`, `${APP_DIR}vendor-out.jar`, `${APP_DIR}robot`]
 const VENDOR_MAX_AGE_MS = 60 * 24 * 60 * 60 * 1000
@@ -74,11 +75,19 @@ const isUnder = (key: string, path: string) => key === path || key.startsWith(`$
 
 // Safe to run at any time: removes only what is stale. The next build recreates build output.
 export async function cleanStaleCaches({ hasRobotProject }: { hasRobotProject: boolean }): Promise<Removed> {
-  const [files, vendor] = await Promise.all([
+  const [files, vendor, cheerpj] = await Promise.all([
     cleanStaleFiles(hasRobotProject),
-    cleanStaleVendorJars().catch(() => ({ entries: 0, bytes: 0 }))
+    cleanStaleVendorJars().catch(() => ({ entries: 0, bytes: 0 })),
+    deleteCheerpjFiles().catch(() => ({ entries: 0, bytes: 0 }))
   ])
-  return { entries: files.entries + vendor.entries, bytes: files.bytes + vendor.bytes }
+  return { entries: files.entries + vendor.entries + cheerpj.entries, bytes: files.bytes + vendor.bytes + cheerpj.bytes }
+}
+
+// CheerpJ's databases, left by earlier versions of the site. Nothing reads them.
+async function deleteCheerpjFiles(): Promise<Removed> {
+  const names = (await indexedDB.databases()).map((db) => db.name).filter((name) => name?.startsWith(CHEERPJ_DB_PREFIX))
+  await Promise.all(names.map((name) => request(indexedDB.deleteDatabase(name!))))
+  return { entries: names.length, bytes: 0 }
 }
 
 // Transformed vendor jars from an older transform, and the ones no project has used for a long time.
@@ -110,7 +119,7 @@ async function cleanStaleFiles(hasRobotProject: boolean): Promise<Removed> {
 // Removes everything the tools cached. Cache Storage is cleared too, as it only ever holds copies.
 // The browser's HTTP cache, which holds the downloaded runtime files, is not reachable from a page.
 export async function clearCaches(): Promise<Removed> {
-  const removed: Removed = { entries: 0, bytes: 0 }
+  const removed: Removed = await deleteCheerpjFiles().catch(() => ({ entries: 0, bytes: 0 }))
   const db = await openFiles()
   if (db) {
     try {

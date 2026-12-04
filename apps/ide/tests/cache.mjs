@@ -140,10 +140,20 @@ try {
   await buildCode(page, 240_000)
   check('build wrote output to the java-web file area', (await fileKeys()).includes('/frcdevwasm/build.jar'))
 
-  // Background cleanup leaves the build output of an existing project alone
+  // Background cleanup deletes CheerpJ's databases and leaves the build output of an existing project alone
+  const databaseNames = () => page.evaluate(async () => (await indexedDB.databases()).map((db) => db.name))
+  await page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const open = indexedDB.open('cjFS_/files/')
+        open.onupgradeneeded = () => open.result.createObjectStore('files')
+        open.onsuccess = () => resolve(open.result.close())
+        open.onerror = () => reject(open.error)
+      })
+  )
   await page.reload()
   await load()
-  await page.waitForTimeout(2000)
+  check('background cleanup deletes the CheerpJ databases', await poll(async () => !(await databaseNames()).some((n) => n.startsWith('cjFS_'))))
   let keys = await fileKeys()
   check('build output of an existing project survives cleanup', keys.includes('/frcdevwasm/build.jar'))
   const statuses = await page.evaluate(async (year) => {

@@ -1,8 +1,6 @@
 import { type CheerpJInitOptions, type CheerpJLibrary, type CheerpJWindow } from './cheerpj.ts';
 
 export interface JvmOptions {
-  /** An iframe already in the document, for a JVM with a display. By default a hidden one is created. */
-  frame?: HTMLIFrameElement;
   /** The script that defines the JVM globals: java-web's. */
   loader: string;
   natives?: CheerpJInitOptions['natives'];
@@ -34,14 +32,11 @@ export class Jvm {
   }
 
   static async create(options: JvmOptions): Promise<Jvm> {
-    let frame = options.frame;
-    if (!frame) {
-      frame = document.createElement('iframe');
-      frame.setAttribute('aria-hidden', 'true');
-      frame.tabIndex = -1;
-      frame.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden';
-      document.body.append(frame);
-    }
+    const frame = document.createElement('iframe');
+    frame.setAttribute('aria-hidden', 'true');
+    frame.tabIndex = -1;
+    frame.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden';
+    document.body.append(frame);
     const win = frame.contentWindow as CheerpJWindow;
     const loader = options.loader;
 

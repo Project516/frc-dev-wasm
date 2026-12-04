@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { gradleRioVersion, gradleRioYear, matchesPattern, parseGradleBuild, parseProperties, referencedFiles, simulationSettings, sourceExcludes } from '../src/gradle.ts';
 import { resolveProjectJars, selectLibraries } from '../src/libraries.ts';
+import { loadRuntimeAssets } from '../src/assets.ts';
 
 const parse = (gradle, files = {}) => parseGradleBuild(gradle, new Map(Object.entries(files)));
 const coords = (build) => build.dependencies.map((d) => `${d.configuration} ${d.group}:${d.artifact}:${d.version}`);
@@ -354,6 +355,11 @@ wpi.sim.addXRPClient().defaultEnabled = true
     ],
     environment: { HALSIMXRP_HOST: '192.168.42.1' },
   });
+});
+
+test('a WPILib 2026 project is refused with the supported seasons', async () => {
+  const year = gradleRioYear(`plugins {\n  id "edu.wpi.first.GradleRIO" version "2026.2.1"\n}`);
+  await assert.rejects(loadRuntimeAssets(year), { message: 'WPILib 2026 projects are not supported. This site supports WPILib 2027.' });
 });
 
 test('reads the WPILib year of the GradleRIO plugin', () => {

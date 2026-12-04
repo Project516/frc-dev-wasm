@@ -38,7 +38,7 @@
     },
     {
       "description": "The bundled extensions keep the versions their upstream sources list",
-      "matchFileNames": ["packages/vscode-git/package.json", "packages/vscode-wpilib/package.json"],
+      "matchFileNames": ["packages/vscode-git/package.json", "packages/vscode-java/package.json", "packages/vscode-wpilib/package.json"],
       "matchPackageNames": [
         "@joaomoreno/unique-names-generator",
         "@octokit/**",
@@ -49,7 +49,15 @@
         "@vscode-elements/elements",
         "jsonc-parser",
         "vscode-wpilibapi",
-        "xml2js"
+        "xml2js",
+        "await-lock",
+        "expand-home-dir",
+        "fmtr",
+        "lodash",
+        "minimatch",
+        "semver",
+        "vscode-languageclient",
+        "vscode-variables"
       ],
       "enabled": false
     }

@@ -94,8 +94,8 @@ try {
   writeFileSync(join(results, 'maven-build.log'), buildLog)
   const built = buildLog.includes('BUILD SUCCESSFUL')
   check('project builds', built, built ? '' : `${buildLog.slice(-1500)}\nProblems: ${(await problems()).slice(0, 10).join(' | ')}`)
-  // A 2027 project on an older alpha, and test configurations, warn on every build
-  const warnings = buildLog.split('\n').filter((l) => /warning:/.test(l) && !/Pre-releases change their API|is not used$/.test(l))
+  // A 2027 project on an older alpha, and unused test configurations, warn on every build
+  const warnings = buildLog.split('\n').filter((l) => /warning:/.test(l) && !/Pre-releases change their API|build\.gradle: test\w+ \S+ is not used$/.test(l))
   check('build reports no other warnings', warnings.length === 0, warnings.join(' | '))
   if (!built) throw new Error('build failed')
 

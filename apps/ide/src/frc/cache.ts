@@ -86,7 +86,17 @@ export async function cleanStaleCaches({ hasRobotProject }: { hasRobotProject: b
 // CheerpJ's databases, left by earlier versions of the site. Nothing reads them.
 async function deleteCheerpjFiles(): Promise<Removed> {
   const names = (await indexedDB.databases()).map((db) => db.name).filter((name) => name?.startsWith(CHEERPJ_DB_PREFIX))
-  await Promise.all(names.map((name) => request(indexedDB.deleteDatabase(name!))))
+  // A tab of an earlier version can hold one open, which blocks the delete until that tab closes
+  await Promise.all(
+    names.map(
+      (name) =>
+        new Promise<void>((resolve, reject) => {
+          const req = indexedDB.deleteDatabase(name!)
+          req.onsuccess = req.onblocked = () => resolve()
+          req.onerror = () => reject(req.error)
+        })
+    )
+  )
   return { entries: names.length, bytes: 0 }
 }
 

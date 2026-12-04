@@ -399,7 +399,7 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   and serves the result as `bundled/lombok-<version>-patched.jar`. On a lombok bump `fetch-deps` fails until the patch
   is made again for the new version, or, when the release has the fix, the step is removed. `pnpm build:java` (also
   `--year`) then writes the shim jar, the tools jar and `vendor/transform.json`
-  there. Shared files (tools, git, terminal, extensions) stay in `runtime/`.
+  there, and skips a season whose inputs and outputs are those of its last build (`.cache/<year>/java-build.json`). Shared files (tools, git, terminal, extensions) stay in `runtime/`.
   Outputs go to `.cache/` and `apps/ide/public/runtime/`, both ignored by git.
 - `scripts/build-terminal.mjs`: builds uutils coreutils for `wasm32-wasip1` into
   `apps/ide/public/runtime/terminal/coreutils.wasm`. Separate from `fetch-deps`
@@ -474,7 +474,9 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   separately built part. `.github/workflows/deploy-proxy.yml` deploys the proxy Worker when its code changes.
 - CI: `.github/workflows/ci.yml` runs the type checks and Node-only tests, and on each pull request (and a
   manual run) the suites in parallel groups (`scripts/ci-suites.sh ide|java|java-browser|tools|teams`), each job
-  running `pnpm build:all` with the same cache first. The `teams` group (real team projects) reports without failing the run, and a team suite that fails runs again with only the repos that failed.
+  running `pnpm build:all` with the same cache first. On CI (`CI` set) a group's lanes, its suites split into a few
+  lists of about the same length, run at the same time, each lane's output printed when it ends; elsewhere they run one
+  after another. Suites that run at the same time must not share files or fixed ports. The `teams` group (real team projects) reports without failing the run, and a team suite that fails runs again with only the repos that failed.
   The `ci` job passes only when the checks and every suite group passed or were skipped. Master requires it, and Renovate
   merges its non-major updates once it passes, so a pull request whose CI run never started cannot merge.
   The suites test 2027 and the IDE: those of 2026 alone (RobotBuilder, SmartDashboard, `packages/runtime`'s
@@ -512,7 +514,7 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   that season at pinned commits (`tests/teams.mjs`) and report each stage (clone, pin, vendor download and
   transform, build, simulate start, robot loop) on its own. Known gaps print as expected failures;
   `TEAMS_STRICT=1` makes them fail the run. `TEAMS_HAR=<folder>` records and replays the network traffic,
-  `TEAMS_REPOS=<names>` picks repos by name (comma separated).
+  `TEAMS_REPOS=<names>` picks repos by name (comma separated), `TEAMS_JOBS=<n>` runs n repos at a time (3 on CI).
   `pnpm --filter @frc-dev-wasm/ide test:junit` creates a project of each season, adds a passing and a failing
   JUnit test, and runs `./gradlew test` and Test Robot Code. `test:junit-team` clones a real project with tests
   (`JUNIT_REPO`) and runs `./gradlew test` on it. `node test/run.mjs junit` in `packages/runtime` (with

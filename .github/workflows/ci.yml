@@ -231,11 +231,11 @@ jobs:
           RCLONE_CONFIG_R2_ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
           RCLONE_CONFIG_R2_NO_CHECK_BUCKET: 'true'
 
-  # The browser and Java suites, in parallel groups (scripts/ci-suites.sh)
+  # The browser and Java suites, in parallel groups whose lanes run at the same time (scripts/ci-suites.sh)
   suites:
     if: contains(fromJSON('["pull_request", "workflow_dispatch"]'), github.event_name) && needs.changes.outputs.groups != '[]'
-    # A failed check stops the hour of suites
-    needs: [changes, checks]
+    # Not after the checks: the suites take a few minutes, and waiting would add the checks' time to every run
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
@@ -281,8 +281,9 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: playwright-
-      # Downloads the browser only when the cache lacks this Playwright's build
-      - run: pnpm --filter @frc-dev-wasm/ide exec playwright-core install --with-deps chromium-headless-shell
+      # Downloads the browser only when the cache lacks this Playwright's build. The runner image has the libraries
+      # Chrome needs, so the system packages of --with-deps are not installed.
+      - run: pnpm --filter @frc-dev-wasm/ide exec playwright-core install chromium-headless-shell
       # The test browsers reach the proxy at CI's own address (scripts/ci-proxy.mjs), kept out of the logs
       - name: Run the ${{ matrix.group }} suites
         id: suites

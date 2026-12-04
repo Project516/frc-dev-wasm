@@ -8,7 +8,7 @@
 // for 2027 also build:java-web, as in wpilib2027.mjs). SMOKE_URL=<site> tests a deployed site instead of a
 // local build. TEAMS_REPOS=<names> runs the repos with those names, separated by commas. TEAMS_HAR=<folder> records the network
 // traffic of each repo (vendor downloads and the like; git requests always go out, since a clone makes several POSTs to one URL) to <folder>/<year>-<repo>.zip the first time and replays it after.
-// TEAMS_SOAK_MS sets how long the robot runs enabled (default 20000). TEAMS_BUILD_MS sets the build limit
+// TEAMS_JOBS=<n> runs n repos at a time (default 1). TEAMS_SOAK_MS sets how long the robot runs enabled (default 20000). TEAMS_BUILD_MS sets the build limit
 // (default 20 minutes). TEAMS_UNTIL=<stage> stops after that stage.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { strFromU8, unzipSync } from 'fflate'
@@ -511,12 +511,16 @@ async function runRepo(repo) {
   }
 }
 
+const queue = [...selected]
 try {
-  for (const repo of selected) await runRepo(repo)
+  await Promise.all(Array.from({ length: Number(process.env.TEAMS_JOBS) || 1 }, async () => {
+    while (queue.length > 0) await runRepo(queue.shift())
+  }))
 } finally {
   await server?.close()
 }
 
+outcomes.sort((a, b) => selected.findIndex((r) => r.name === a.repo) - selected.findIndex((r) => r.name === b.repo))
 const summary = outcomes.map((o) => `${o.repo.padEnd(14)} ${o.stage.padEnd(30)} ${o.status}${o.gap ? ` (${o.gap})` : ''}`).join('\n')
 console.log(`\nStages\n${summary}`)
 writeFileSync(join(results, `teams${YEAR}.json`), `${JSON.stringify({ pinned: Object.fromEntries(REPOS.map((r) => [r.name, r.sha])), outcomes }, null, 2)}\n`)

@@ -262,15 +262,17 @@ async function mirror(season, dep, repos, index) {
       if (err instanceof Missing) continue;
       throw err;
     }
-    // A vendor repository can host a jar without its pom, so try the others for the pom.
-    let pom;
-    for (const source of [repo, ...repos.filter((r) => r !== repo)]) {
+    // A vendor repository can host a jar without its pom, so try the others for the pom. Releases do not change, so it is kept.
+    const pomFile = path.join(season.vendorRaw, rel.replace(/\.jar$/, '.pom'));
+    let pom = fs.existsSync(pomFile) ? fs.readFileSync(pomFile, 'utf8') : undefined;
+    for (const source of pom ? [] : [repo, ...repos.filter((r) => r !== repo)]) {
       const text = await get(mavenUrl({ ...dep, repo: source, ext: 'pom' }), (res) => res.text()).catch((err) => {
         if (err instanceof Missing) return '';
         throw err;
       });
       if (text.includes('<project')) {
         pom = text;
+        fs.writeFileSync(pomFile, text);
         break;
       }
     }

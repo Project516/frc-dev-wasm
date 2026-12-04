@@ -13,7 +13,7 @@
     "expand-home-dir": "0.0.3",
     "fmtr": "1.1.4",
     "lodash": "4.18.1",
-    "minimatch": "5.1.9",
+    "minimatch": "11.0.10",
     "path-browserify": "1.0.1",
     "readable-stream": "4.8.0",
     "semver": "7.8.6",

@@ -403,7 +403,7 @@ const scenarios = {
     ], { type: 'application/javascript' }));
     try {
       const assets: RuntimeAssets = {
-        year: '2027', wpilibVersion: 'test', wpilibClasspath: [], provided: new Set(),
+        year: '2027', wpilibVersion: 'test', wpilibClasspath: [], provided: new Set(), wpilibSources: new Map(),
         tools: '', shim: '', junit: '', jvmLoader: loader,
         url: (file) => new URL(file, location.href),
       };

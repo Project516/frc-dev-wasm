@@ -1,3 +1,4 @@
+import type { RuntimeAssets, VendorJar } from '@frc-dev-wasm/runtime'
 import type * as vscode from 'vscode'
 
 export interface FrcTemplate {
@@ -67,6 +68,9 @@ export interface FrcServices {
   warmUp(): Promise<void>
   // Robot projects stored in the browser workspace, and the open folder when it is one. Absolute paths.
   robotProjects(): Promise<string[]>
+  // What a robot project compiles against, for the Java language server: the jars the site serves (/app/ paths) and
+  // the vendor jars downloaded for the project. A vendor jar that cannot be downloaded is left out.
+  javaLibraries(root: string): Promise<{ assets: RuntimeAssets; site: string[]; vendor: VendorJar[] }>
 }
 
 // What the extension offers the runtime.

@@ -23,6 +23,7 @@ import { registerGitHubSessions } from '../git/githubSessions'
 import { registerVscodeGit, vscodeGitBuilt } from '../git/vscodeGit'
 import { registerVscodeWpilib, type VscodeWpilib } from './vscodeWpilib'
 import { registerCopilot } from '../copilot/extension'
+import { registerVscodeJava } from '../java/vscodeJava'
 import { seasonChoices } from './wpilibYear'
 import { plainText } from '../plainText'
 
@@ -85,6 +86,12 @@ function frcManifest(ownGit: boolean, ownWpilib: boolean): IExtensionManifest {
               enumDescriptions: ['The WPILib Sim GUI (halsim_gui), built to WebAssembly. WPILib 2027 projects use the classic one.', 'The earlier hand-written Sim GUI.'],
               default: 'wasm',
               description: 'Which Simulation GUI to open. Takes effect the next time the GUI is opened.'
+            },
+            'wpilib.javaLanguageSupport': {
+              type: 'boolean',
+              default: false,
+              markdownDescription:
+                'Runs the Language Support for Java (Red Hat) and Project Manager for Java extensions, which the WPILib 2027 installer bundles: completion, errors as you type, hover, go to definition and the Java Projects view. Only for WPILib 2027 projects. The first start takes about a minute and the language server uses over a gigabyte of memory. Turning it off takes a reload.'
             },
             'wpilib.vendorProxy': {
               type: 'string',
@@ -326,6 +333,7 @@ export async function registerFrcExtension(createServices: FrcServicesFactory, v
     void registerVscodeGit((process) => gitHandle.realGit(process))
   }
   if (vscodeWpilib) registerVscodeWpilib(vscodeWpilib, host, services, gitHandle)
+  registerVscodeJava(api, services, host.log).catch((error: unknown) => host.log(`Java language support did not start: ${String(error)}\n`))
   registerCopilot(gitHandle, createAgentTerminal(api, services, gitHandle)).catch((error: unknown) => host.log(`GitHub Copilot did not start: ${String(error)}\n`))
 
   const status = api.window.createStatusBarItem(api.StatusBarAlignment.Left, 100)

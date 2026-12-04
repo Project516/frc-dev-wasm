@@ -7,11 +7,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { WPILIB_YEARS } from '../runtime/src/years.ts';
 
-// Per season: the Java release its code targets, its shim and tests (relative to this folder), and the
-// generator's package prefix.
+// Per season: the Java release its code targets, its shim and tests (relative to this folder), the
+// generator's package prefix, and whether it has the Java language server's launcher (it needs Java 21).
 const SEASONS = {
   2026: { release: '17', shim: 'shim/src', shimTests: 'shim/test/java', halTests: 'test/src', root: 'edu.wpi.first.' },
-  2027: { release: '25', shim: 'shim-2027/src', shimTests: 'shim-2027/test/java', halTests: 'test-2027/src', root: 'org.wpilib.' },
+  2027: { release: '25', shim: 'shim-2027/src', shimTests: 'shim-2027/test/java', halTests: 'test-2027/src', root: 'org.wpilib.', jdtls: true },
 };
 
 const HERE = import.meta.dirname;
@@ -97,6 +97,7 @@ function buildSeason(year) {
   const smartDashboardShimJar = path.join(SMARTDASHBOARD, 'frcdevwasm-smartdashboard.jar');
   const toolsJar = path.join(RUNTIME, 'frcdevwasm-tools.jar');
   const junitJar = path.join(RUNTIME, 'frcdevwasm-junit.jar');
+  const jdtlsJar = path.join(RUNTIME, 'frcdevwasm-jdtls.jar');
   // The JUnit launcher (./gradlew test) compiles against the launcher that fetch-deps downloaded. The browser runs it with the project's own.
   const JUNIT_CACHE = path.join(ROOT, '.cache', 'junit');
   const junitJars = fs.existsSync(JUNIT_CACHE) ? fs.readdirSync(JUNIT_CACHE).filter((f) => f.endsWith('.jar')).sort().map((f) => path.join(JUNIT_CACHE, f)) : [];
@@ -121,6 +122,7 @@ function buildSeason(year) {
     generated: path.join(BUILD, 'generated'),
     jni: path.join(BUILD, 'jni-classes'),
     tools: path.join(BUILD, 'tools-classes'),
+    jdtls: path.join(BUILD, 'jdtls-classes'),
     junit: path.join(BUILD, 'junit-classes'),
     junitTest: path.join(BUILD, 'junit-test-classes'),
     test: path.join(BUILD, 'test-classes'),
@@ -162,6 +164,12 @@ function buildSeason(year) {
   fs.copyFileSync(path.join(HERE, 'vendor', 'ASM-LICENSE.txt'), path.join(dirs.asm, 'ASM-LICENSE.txt'));
   jar(toolsJar, dirs.tools, dirs.vendorTool, dirs.asm, dirs.vendorResources);
   console.log(`built ${path.relative(ROOT, shimJar)} and ${path.relative(ROOT, toolsJar)}`);
+
+  if (season.jdtls) {
+    javac(dirs.jdtls, [path.join(HERE, 'jdtls', 'src')], []);
+    jar(jdtlsJar, dirs.jdtls);
+    console.log(`built ${path.relative(ROOT, jdtlsJar)}`);
+  }
 
   javac(dirs.junit, [path.join(HERE, 'junit', 'src')], junitApi);
   jar(junitJar, dirs.junit);

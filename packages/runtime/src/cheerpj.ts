@@ -7,6 +7,8 @@ export interface CheerpJInitOptions {
   status?: 'splash' | 'none' | 'default';
   natives?: Record<string, (...args: never[]) => unknown>;
   javaProperties?: string[];
+  /** java-web only: limits live Java memory, in the form of `-Xmx`. */
+  maxHeap?: string;
   preloadResources?: Record<string, number[]>;
 }
 
@@ -18,6 +20,8 @@ export type CheerpJWindow = Window & typeof globalThis & {
   cheerpjCreateDisplay(width: number, height: number, parent?: HTMLElement): HTMLElement;
   cheerpOSAddStringFile(path: string, data: string | Uint8Array): void;
   cjFileBlob(path: string): Promise<Blob>;
+  /** java-web only: feeds `System.in`. */
+  javaWebWriteStdin(text: string | null): void;
 };
 
 // Library mode proxies: `await lib.pkg.Class` resolves to a class whose static

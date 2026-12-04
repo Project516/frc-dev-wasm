@@ -36,6 +36,7 @@ import {
   type SimHost,
   type SimStatus,
   type VendorJar,
+  type TestResolver,
   type VendorRequirement
 } from '@frc-dev-wasm/runtime'
 import type * as vscode from 'vscode'
@@ -387,6 +388,27 @@ export function createWpilibServices(host: FrcHost): FrcServices {
     },
 
     test,
+
+    async javaLibraries(root) {
+      const folder = api.Uri.file(root)
+      const { year } = await yearOf(folder)
+      const assets = await runtime(year)
+      const failed = (error: unknown) => (host.log(`Java language support: ${String(error)}\n`), undefined)
+      // A project the build cannot read still gets WPILib
+      const project = await loadRobotProject(workspaceFiles(api, folder), assets, basename(folder), { git: (args) => host.git(args, root) }).catch(failed)
+      if (!project) return { assets, site: assets.wpilibClasspath, vendor: [] }
+      const support = vendors(year)
+      const resolve: TestResolver['resolve'] = (requirements) => support.resolve(requirements, host.log)
+      const main = () => resolve([...project.vendor, ...project.libraries.compile])
+      // Test files also compile against testImplementation. The language server has one classpath for all source folders.
+      const withTests = () =>
+        resolveTestJars(project, project.test.framework, { resolve, managedVersions: (bom) => support.managedVersions(bom) }, []).then(
+          (jars) => jars.compile,
+          (error) => (failed(error), main())
+        )
+      const vendor = await (project.libraries.testCompile.length > 0 ? withTests() : main()).catch((error) => failed(error) ?? [])
+      return { assets, site: [...project.classpath, ...assets.wpilibClasspath], vendor }
+    },
 
     async simulationInfo(root) {
       const folder = await projectRoot(root)

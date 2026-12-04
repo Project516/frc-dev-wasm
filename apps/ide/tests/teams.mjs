@@ -513,8 +513,15 @@ async function runRepo(repo) {
 
 const queue = [...selected]
 try {
-  await Promise.all(Array.from({ length: Number(process.env.TEAMS_JOBS) || 1 }, async () => {
-    while (queue.length > 0) await runRepo(queue.shift())
+  await Promise.all(Array.from({ length: Math.max(1, Number(process.env.TEAMS_JOBS) || 1) }, async () => {
+    while (queue.length > 0) {
+      const repo = queue.shift()
+      // A failure before runRepo's own try (the browser or the HAR) is recorded, so the other repos run on
+      await runRepo(repo).catch((error) => {
+        console.error(`${repo.name}:`, error)
+        outcomes.push({ repo: repo.name, stage: 'test', status: 'fail', detail: String(error.message).slice(0, 300) })
+      })
+    }
   }))
 } finally {
   await server?.close()

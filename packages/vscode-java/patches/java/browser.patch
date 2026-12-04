@@ -91,6 +91,22 @@ index cedb881..11c6015 100644
  import * as fse from 'fs-extra';
  import { getRuntime, getSources, JAVAC_FILENAME, JAVA_FILENAME } from 'jdk-utils';
  import * as path from 'path';
+diff --git a/src/standardLanguageClient.ts b/src/standardLanguageClient.ts
+index 7a0aae0..8586129 100644
+--- a/src/standardLanguageClient.ts
++++ b/src/standardLanguageClient.ts
+@@ -195,6 +195,11 @@ export class StandardLanguageClient {
+ 			switch (notification.eventType) {
+ 				case EventType.classpathUpdated:
+ 					apiManager.fireDidClasspathUpdate(Uri.parse(notification.data));
++					// With autobuild, JDT LS checks an open file again only when a build changes its markers, not when its libraries change
++					for (const document of workspace.textDocuments.filter((doc) => doc.languageId === 'java')) {
++						commands.executeCommand(Commands.EXECUTE_WORKSPACE_COMMAND, 'java.project.refreshDiagnostics', this.languageClient.code2ProtocolConverter.asUri(document.uri), 'thisFile', false)
++							.then(undefined, (error) => logger.error(`Refreshing the diagnostics of ${document.uri} failed: ${error}`));
++					}
+ 					break;
+ 				case EventType.projectsImported: {
+ 					const projectUris: Uri[] = [];
 diff --git a/src/utils.ts b/src/utils.ts
 index 02a0bec..9171d65 100644
 --- a/src/utils.ts

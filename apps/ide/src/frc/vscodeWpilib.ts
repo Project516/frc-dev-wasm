@@ -132,8 +132,14 @@ export function registerVscodeWpilib({ year, base, manifest, files, openCreator 
     async simulate({ cwd, extensions, debug }) {
       host.showTerminal()
       const gui = extensions.some((lib) => /(^|\/)(lib)?halsim_gui(\.\w+)?$/.test(lib))
-      if (debug) return startRobotDebug(api, services, { root: cwd, gui })
-      if (!(await services.simulate({ root: cwd, gui, reuseBuild: true }))) throw new Error('The robot program did not start. See the WPILib terminal.')
+      try {
+        if (debug) return await startRobotDebug(api, services, { root: cwd, gui })
+        if (!(await services.simulate({ root: cwd, gui, reuseBuild: true }))) throw new Error('The robot program did not start. See the WPILib terminal.')
+      } catch (error) {
+        // The WPILib extension reports any failure here as an unknown error, so the reason is shown first
+        void api.window.showErrorMessage(error instanceof Error ? error.message : String(error))
+        throw error
+      }
     },
     prepareDebugging: prepareRobotDebug,
     tools: services.tools.map((tool) => tool.label),

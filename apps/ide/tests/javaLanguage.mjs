@@ -208,7 +208,16 @@ try {
   await shell('./gradlew build', 300_000)
   await shell('test -f build/generated/sources/annotationProcessor/java/main/*/robot/AnnotatedCheckLogger.java && echo found $((6*7))', 30_000)
   check('the build writes the generated source to build/generated/sources/annotationProcessor/java/main', /found 42/.test(await shellScreen()))
-  await page.waitForFunction(() => ![...document.querySelectorAll('.markers-panel .monaco-list-row')].some((row) => /AnnotatedCheckLogger/.test(row.textContent ?? '')), undefined, { timeout: 180_000 })
+  // The shell took the panel, so the Problems view is shown again: a hidden one has no rows and would pass at once
+  await page.keyboard.press('Control+Shift+M')
+  await page.waitForFunction(
+    () => {
+      const panel = document.querySelector('.markers-panel')
+      return panel instanceof HTMLElement && panel.offsetParent !== null && ![...panel.querySelectorAll('.monaco-list-row')].some((row) => /AnnotatedCheckLogger/.test(row.textContent ?? ''))
+    },
+    undefined,
+    { timeout: 180_000 }
+  )
   check('the language server stops reporting the generated class once the build has written it', true, `${seconds(built)} after starting the build`)
 
   // The server's index of the project is in the VM's /files, which java-web keeps in IndexedDB. A file of ours in it shows

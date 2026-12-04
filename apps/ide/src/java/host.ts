@@ -4,6 +4,7 @@ import { JdtlsServer, appPath, vendorJarPath, type RuntimeAssets, type VendorJar
 import type { JavaHost, JavaProjectSettings, JavaServerRequest } from '@frc-dev-wasm/vscode-java/host'
 import type * as vscode from 'vscode'
 import { GENERATED_SOURCES } from '../frc/generatedSources'
+import { connectAdapter } from './dap'
 import type { FrcServices } from '../frc/services'
 
 const RUNTIME = new URL(`${import.meta.env.BASE_URL}runtime/`, window.location.href)
@@ -154,6 +155,12 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
     onProjectChanged: (listener) => void listeners.add(listener),
     // The window reloads next, so the running server keeps its folder until the new one starts
     cleanWorkspace: () => localStorage.setItem(CLEAN_KEY + dataFolder(root.path), '1'),
+
+    async debugAdapter(port) {
+      const target = server
+      if (!target) throw new Error('The Java language server is not running')
+      return connectAdapter(() => target.connect(port), (error) => (error ? log(`Java debugger: ${String(error)}\n`) : undefined))
+    },
 
     async start(request: JavaServerRequest) {
       const jar = request.args.indexOf('-jar')

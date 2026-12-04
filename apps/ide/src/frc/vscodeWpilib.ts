@@ -11,6 +11,7 @@ import { URI } from '@codingame/monaco-vscode-api/vscode/vs/base/common/uri'
 import type * as vscode from 'vscode'
 import type { TerminalGit } from '../git/controller'
 import { readFolderFile, workspaceFolder } from '../workspace'
+import { startRobotDebug } from '../java/debugSession'
 import type { FrcHost, FrcServices } from './services'
 import { extensionYear, seasonChoices, startCreator, takeHandoff, type Seasons } from './wpilibYear'
 
@@ -128,9 +129,10 @@ export function registerVscodeWpilib({ year, base, manifest, files, openCreator 
       for (const { task } of picked ?? []) task.terminal.dispose()
       return picked?.length ?? 0
     },
-    async simulate({ cwd, extensions }) {
+    async simulate({ cwd, extensions, debug }) {
       host.showTerminal()
       const gui = extensions.some((lib) => /(^|\/)(lib)?halsim_gui(\.\w+)?$/.test(lib))
+      if (debug) return startRobotDebug(api, services, { root: cwd, gui })
       if (!(await services.simulate({ root: cwd, gui, reuseBuild: true }))) throw new Error('The robot program did not start. See the WPILib terminal.')
     },
     tools: services.tools.map((tool) => tool.label),

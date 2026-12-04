@@ -32,6 +32,8 @@ export interface RunOptions {
   // Simulate runs the folder's last successful build instead of building again, as the WPILib extension builds
   // with Gradle before it starts the simulation
   reuseBuild?: boolean
+  // Simulate holds the robot program until a debugger attaches to this port of its VM, and resolves once it can
+  debugPort?: number
 }
 
 // What GradleRIO's simulateExternalJava tasks describe: the wpi.sim settings and main class of build.gradle

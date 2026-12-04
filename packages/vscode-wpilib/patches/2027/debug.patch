@@ -1,0 +1,84 @@
+diff --git a/vscode-wpilib/src/java/deploydebug.ts b/vscode-wpilib/src/java/deploydebug.ts
+index 5e3ef3d..57103fd 100644
+--- a/vscode-wpilib/src/java/deploydebug.ts
++++ b/vscode-wpilib/src/java/deploydebug.ts
+@@ -228,7 +228,10 @@ class SimulateCodeDeployer implements ICodeDeployer {
+   private preferences: IPreferencesAPI;
+   private executeApi: IExecuteAPI;
+ 
+-  constructor(externalApi: IExternalAPI) {
++  constructor(
++    externalApi: IExternalAPI,
++    private debug = false
++  ) {
+     this.preferences = externalApi.getPreferencesAPI();
+     this.executeApi = externalApi.getExecuteAPI();
+   }
+@@ -330,6 +333,7 @@ class SimulateCodeDeployer implements ICodeDeployer {
+       librarydir: targetSimulateInfo.libraryDir,
+       mainclass: targetSimulateInfo.mainClassName,
+       stopOnEntry: this.preferences.getPreferences(workspace).getStopSimulationOnEntry(),
++      debug: this.debug,
+       workspace,
+     };
+ 
+@@ -341,19 +345,16 @@ class SimulateCodeDeployer implements ICodeDeployer {
+     return 'java';
+   }
+   public getDescription(): string {
+-    return 'Java Simulation';
++    return this.debug ? 'Java Debug Simulation' : 'Java Simulation';
+   }
+ }
+ 
+-export function registerCodeDeployerAndDebugger(externalApi: IExternalAPI, allowDebug: boolean) {
++export function registerCodeDeployerAndDebugger(externalApi: IExternalAPI) {
+   const deployDebugApi = externalApi.getDeployDebugAPI();
+   deployDebugApi.addLanguageChoice('java');
+ 
+   deployDebugApi.registerCodeDeploy(new DeployCodeDeployer(externalApi));
+-  // The robot program runs in the browser's robot JVM, not in a Java debug session
++  // The robot program runs in the browser's robot JVM, which the Java debugger attaches to for Debug Robot Code
+   deployDebugApi.registerCodeSimulate(new SimulateCodeDeployer(externalApi));
+-
+-  if (allowDebug) {
+-    deployDebugApi.registerCodeDebug(new DebugCodeDeployer(externalApi));
+-  }
++  deployDebugApi.registerCodeDebug(new SimulateCodeDeployer(externalApi, true));
+ }
+diff --git a/vscode-wpilib/src/java/java.ts b/vscode-wpilib/src/java/java.ts
+index 61e7071..22abe85 100644
+--- a/vscode-wpilib/src/java/java.ts
++++ b/vscode-wpilib/src/java/java.ts
+@@ -11,7 +11,6 @@ import { onVendorDepsChanged } from '../vendorlibraries';
+ import { registerCodeBuilderAndTester } from './buildtest';
+ import { registerCommandTemplates } from './commands';
+ import { registerCodeDeployerAndDebugger } from './deploydebug';
+-import { localize as i18n } from '../locale';
+ 
+ // this method is called when your extension is activated
+ // your extension is activated the very first time the command is executed
+@@ -22,22 +21,11 @@ export async function activateJava(context: vscode.ExtensionContext, coreExports
+   const exampleTemplate = coreExports.getExampleTemplateAPI();
+   const commandApi = coreExports.getCommandAPI();
+ 
+-  let allowDebug = true;
+-
+-  const javaDebugExtension = vscode.extensions.getExtension('vscjava.vscode-java-debug');
+-  if (!javaDebugExtension) {
+-    vscode.window.showWarningMessage(
+-      i18n('message', 'Could not find Debugger for Java extension. Debugging is disabled.')
+-    );
+-
+-    allowDebug = false;
+-  }
+-
+   // Setup build and test
+   registerCodeBuilderAndTester(coreExports);
+ 
+   // Setup debug and deploy
+-  registerCodeDeployerAndDebugger(coreExports, allowDebug);
++  registerCodeDeployerAndDebugger(coreExports);
+ 
+   // Setup commands
+   await registerCommandTemplates(extensionResourceLocation, commandApi, preferences);

@@ -212,6 +212,9 @@ importers:
       '@codingame/monaco-vscode-configuration-service-override':
         specifier: 41.0.0
         version: 41.0.0
+      '@codingame/monaco-vscode-debug-service-override':
+        specifier: 41.0.0
+        version: 41.0.0
       '@codingame/monaco-vscode-dialogs-service-override':
         specifier: 41.0.0
         version: 41.0.0
@@ -500,6 +503,12 @@ importers:
       buffer:
         specifier: 6.0.3
         version: 6.0.3
+      compare-versions:
+        specifier: 4.1.4
+        version: 4.1.4
+      dotenv:
+        specifier: 16.6.1
+        version: 16.6.1
       events:
         specifier: 3.3.0
         version: 3.3.0
@@ -530,6 +539,9 @@ importers:
       vscode-languageclient:
         specifier: 8.2.0-next.3
         version: 8.2.0-next.3
+      vscode-languageserver-types:
+        specifier: 3.17.4-next.2
+        version: 3.17.4-next.2
       vscode-variables:
         specifier: 1.0.1
         version: 1.0.1
@@ -615,6 +627,9 @@ packages:
 
   '@codingame/monaco-vscode-configuration-service-override@41.0.0':
     resolution: {integrity: sha512-ayZmYmQtpNF4NKZvSKL7OuB3OrVJS2Ql4hYCP48wDTGTZOcft/mX8DNV2YmbNx0Dqtnk9sLxkyxlJD9wZiGRbQ==}
+
+  '@codingame/monaco-vscode-debug-service-override@41.0.0':
+    resolution: {integrity: sha512-PwTLBn9nEZ2zUKG0GIN5n8iY/yQR6bsD9uyDUBjzb/ZYePEFMtwBUzq9vK8GjMTn9/spYspIld8eaoa2T4ItXA==}
 
   '@codingame/monaco-vscode-dialogs-service-override@41.0.0':
     resolution: {integrity: sha512-OyIPnlExozMJPD9vAph0J4SEE4AyWHlPYZVGclL2bVLcgQO7cHDN6BxpH7/0ZjNlj/O4lQQX2/svmmvIUOggKw==}
@@ -1286,6 +1301,9 @@ packages:
     resolution: {integrity: sha512-OkTL9umf+He2DZkUq8f8J9of7yL6RJKI24dVITBmNfZBmri9zYZQrKkuXiKhyfPSu8tUhnVBB1iKXevvnlR4Ww==}
     engines: {node: '>= 12'}
 
+  compare-versions@4.1.4:
+    resolution: {integrity: sha512-FemMreK9xNyL8gQevsdRMrvO4lFCkQP7qbuktn1q8ndcNk1+0mz7lgE7b/sNvbhVgY4w6tMN1FDp6aADjqw2rw==}
+
   crc-32@1.2.2:
     resolution: {integrity: sha512-ROmzCKrTnOwybPcJApAA6WBWij23HVfGVNKqqrZpuyZOHqK2CwHSvpGuyt/UNNvaIjEd8X5IFGp4Mh+Ie1IHJQ==}
     engines: {node: '>=0.8'}
@@ -1325,6 +1343,10 @@ packages:
 
   dompurify@3.4.17:
     resolution: {integrity: sha512-B/pSlYVHQ58kqISD/yDjuJ1yfzI34m1gF4lAod2bwSRhiN4K5Cl3H8Af7hqB2PmTL911tdEudnnXn5FnhRoz0w==}
+
+  dotenv@16.6.1:
+    resolution: {integrity: sha512-uBq4egWHTcTt33a72vpSG0z3HnPuIl6NqYcTrKEg2azoEyl2hpW0zqlxysq2pK9HlDIHyHyakeYaYnSAwd8bow==}
+    engines: {node: '>=12'}
 
   dunder-proto@1.0.1:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
@@ -2026,6 +2048,10 @@ snapshots:
       '@codingame/monaco-vscode-api': 41.0.0
       '@codingame/monaco-vscode-files-service-override': 41.0.0
 
+  '@codingame/monaco-vscode-debug-service-override@41.0.0':
+    dependencies:
+      '@codingame/monaco-vscode-api': 41.0.0
+
   '@codingame/monaco-vscode-dialogs-service-override@41.0.0':
     dependencies:
       '@codingame/monaco-vscode-api': 41.0.0
@@ -2618,6 +2644,8 @@ snapshots:
 
   commander@8.3.0: {}
 
+  compare-versions@4.1.4: {}
+
   crc-32@1.2.2: {}
 
   debug@4.4.3:
@@ -2646,6 +2674,8 @@ snapshots:
   dompurify@3.4.17:
     optionalDependencies:
       '@types/trusted-types': 2.0.7
+
+  dotenv@16.6.1: {}
 
   dunder-proto@1.0.1:
     dependencies:

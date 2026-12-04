@@ -60,6 +60,17 @@ const EXTENSIONS = {
     vsixSha256: '51772b9c945b796a7fee46529466f12f16b51648d12ec12e7699a4d94dc36a4a',
     keep: [/^package\.nls\.json$/, /^LICENSE\.txt$/, /^logo\.png$/, /^icons\//, /^images\//, /^resources\//, /^templates\//, /^javaConfig\.json$/, /^server\//],
     settings: {}
+  },
+  'java-debug': {
+    version: '0.59.0',
+    repo: 'https://github.com/microsoft/vscode-java-debug.git',
+    commit: '158abb70504a277e036c08ff3faca58654099acb',
+    vsix: 'https://open-vsx.org/api/vscjava/vscode-java-debug/0.59.0/file/vscjava.vscode-java-debug-0.59.0.vsix',
+    vsixSha256: '87627e24dbb5b01137decc0265f043cb08adad22af3c195f1ba39898dafb1588',
+    // The debug adapter is a bundle of the language server. Not the no-config scripts, which start programs.
+    keep: [/^package\.nls\.json$/, /^LICENSE\.txt$/, /^logo\.png$/, /^server\//],
+    // Hot code replace needs the VM to redefine classes, which java-web's debug agent does not
+    settings: { 'java.debug.settings.hotCodeReplace': 'never' }
   }
 }
 
@@ -132,6 +143,10 @@ async function bundle(name, src, out) {
     'vscode-tas-client': shim('tas-client.js'),
     // A package of its own for the one function that lodash has
     'lodash.findindex': dep('lodash/findIndex.js'),
+    // The debugger imports the converters from where vscode-languageclient 6 had them
+    'vscode-languageclient/lib/codeConverter': dep('vscode-languageclient/lib/common/codeConverter.js'),
+    'vscode-languageclient/lib/protocolConverter': dep('vscode-languageclient/lib/common/protocolConverter.js'),
+    uuid: shim('uuid.js'),
     perf_hooks: shim('perf-hooks.js'),
     util: gitShim('small.js'),
     timers: gitShim('timers.js'),

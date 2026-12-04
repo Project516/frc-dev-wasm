@@ -21,6 +21,8 @@ export interface RobotSessionOptions {
   vendorJars?: VendorJar[];
   /** Zip of the project's `src/main/deploy` folder. */
   deploy?: Uint8Array;
+  /** Holds the program until a debugger attaches to this port of the VM (java-web only, through `sharedLoopback` frames). */
+  debugPort?: number;
   onMessages?: (messages: BridgeMessage[]) => void;
   /** Receives the DataLog files the program wrote, once it has exited. Paths are relative to the program's working directory, such as `logs/FRC_1.wpilog`. */
   onLogFiles?: (files: { path: string; data: Uint8Array }[]) => void | Promise<void>;
@@ -29,7 +31,12 @@ export interface RobotSessionOptions {
   onExit?: (code: number) => void;
 }
 
+/** The port of the robot VM's debug agent. The IDE's `./gradlew simulateExternalJava` writes it to `build/sim/java.json`, as GradleRIO does. */
+export const ROBOT_DEBUG_PORT = 5005;
 const STOP_TIMEOUT_MS = 3000;
+const DEBUGGER_TIMEOUT_MS = 60_000;
+// What the JDWP agent prints when it accepts debuggers
+const JDWP_LISTENING = /Listening for transport dt_socket at address: \d+/;
 /** The robot program's working directory, so the deploy folder lands in persistent storage. */
 const ROBOT_DIR = '/files/frcdevwasm/robot';
 // The JVM options GradleRIO gives a season's simulation task (WPIJavaExtension; simulateJava, or run
@@ -49,14 +56,26 @@ export class RobotSession {
   private exited = false;
   private logsCollected?: Promise<void>;
   private readonly exitCode: Promise<number>;
+  /** With `debugPort`: resolves when a debugger can attach, and rejects when the program ends or has no debug agent after a minute. */
+  readonly debuggerReady: Promise<void>;
 
   private constructor(
     private readonly jvm: Jvm,
     run: Promise<number>,
+    listening: Promise<void> | undefined,
     private readonly logPaths: Set<string>,
     private readonly onLogFiles?: RobotSessionOptions['onLogFiles'],
     onExit?: (code: number) => void,
   ) {
+    this.debuggerReady = listening
+      ? Promise.race([
+          listening,
+          run.then(() => Promise.reject(new Error('The robot program ended before a debugger attached'))),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error('The robot program did not start its debug agent')), DEBUGGER_TIMEOUT_MS)),
+        ])
+      : Promise.resolve();
+    // Nobody waits for it when the program is not debugged
+    this.debuggerReady.catch(() => undefined);
     this.exitCode = run.then(
       (code) => code,
       () => 1,
@@ -93,10 +112,22 @@ export class RobotSession {
     const logPaths = new Set<string>();
     const javaProperties = ['frcdevwasm.bridge=js', `user.dir=${ROBOT_DIR}`, ...(ROBOT_JVM_PROPERTIES[assets.year] ?? [])];
     if (options.deploy) javaProperties.push(`frcdevwasm.deploy=${DEPLOY_ZIP}`);
+    let listening!: () => void;
+    const listeningPromise = new Promise<void>((resolve) => (listening = resolve));
     const jvm = await Jvm.create({
       loader: assets.jvmLoader,
       javaProperties,
-      onOutput: options.onOutput,
+      ...(options.debugPort !== undefined && {
+        sharedLoopback: true,
+        jdwp: `transport=dt_socket,server=y,suspend=y,address=${options.debugPort}`,
+      }),
+      onOutput:
+        options.debugPort === undefined
+          ? options.onOutput
+          : (text) => {
+              if (JDWP_LISTENING.test(text)) listening();
+              options.onOutput?.(text);
+            },
       natives: {
         async Java_dev_project516_frcdevwasm_bridge_Bridge_send(_lib: unknown, json: string) {
           // The first batch shows Java's bridge and NetworkTables are up, so ask for full state now.
@@ -130,7 +161,7 @@ export class RobotSession {
       }
       const classpath = [assets.shim, robotJar, ...vendorPaths, ...(options.classpath ?? []), ...assets.wpilibClasspath];
       const run = jvm.runMain(options.mainClass ?? 'frc.robot.Main', classpath);
-      session = new RobotSession(jvm, run, logPaths, options.onLogFiles, options.onExit);
+      session = new RobotSession(jvm, run, options.debugPort === undefined ? undefined : listeningPromise, logPaths, options.onLogFiles, options.onExit);
       session.inbox.push(...pending);
       return session;
     } catch (error) {

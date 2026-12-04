@@ -1,3 +1,4 @@
+import type { JavaWebConnection } from './cheerpj.ts';
 import { Jvm } from './jvm.ts';
 
 /** A change to the project's files in the language server's VM: the file's new bytes, or no bytes when it is deleted. */
@@ -63,6 +64,8 @@ export class JdtlsServer {
       loader: options.loader,
       javaProperties: [...options.properties, `frcdevwasm.server=${options.server}`],
       maxHeap: options.maxHeap,
+      // Debug sessions reach the robot's VM through the loopback, and the page reaches the debug adapter's port
+      sharedLoopback: true,
       listingRoot: options.listingRoot,
       onOutput: options.onOutput,
       natives: {
@@ -91,6 +94,12 @@ export class JdtlsServer {
   /** Feeds the server's standard input. */
   write(bytes: Uint8Array): void {
     this.jvm?.window.javaWebWriteStdin(this.decoder.decode(bytes, { stream: true }));
+  }
+
+  /** Connects to a port that the language server's VM listens on, such as the one of a debug session. */
+  connect(port: number): Promise<JavaWebConnection> {
+    if (!this.jvm) return Promise.reject(new Error('The Java language server is not running'));
+    return this.jvm.window.javaWebConnect(port);
   }
 
   /** Makes a file readable at a `/str/` path, such as a vendor jar. */

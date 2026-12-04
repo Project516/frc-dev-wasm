@@ -20,6 +20,7 @@ const REFRESH_DELAY_MS = 2000
 const addOpens = (args: string[]) =>
   args
     .flatMap((arg, i) => (arg === '--add-opens' ? [args[i + 1]] : arg.startsWith('--add-opens=') ? [arg.slice('--add-opens='.length)] : []))
+    .filter((opens) => opens !== undefined && opens !== '')
     .map((opens, i) => `jdk.module.addopens.${i}=${opens}`)
 
 // One folder name per project path: every character other than letters, digits, `.` and `-` is `_` and its code

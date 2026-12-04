@@ -20,6 +20,8 @@ export async function startRobotDebug(api: typeof vscode, services: FrcServices,
   if (!(await prepareRobotDebug())) return
   // One project per window, so the open folder is the project's
   const folder = api.workspace.workspaceFolders?.find((f) => f.uri.path === options.root) ?? api.workspace.workspaceFolders?.[0]
+  if (!folder) throw new Error('Debug Robot Code needs an open robot project.')
+  const stopRobot = () => services.stop().catch((error: unknown) => console.error('Stopping the robot program failed', error))
   let session: vscode.DebugSession | undefined
   let ended = false
   const end = () => {
@@ -39,18 +41,18 @@ export async function startRobotDebug(api: typeof vscode, services: FrcServices,
   const attached = await Promise.resolve(
     api.debug.startDebugging(folder, { type: 'java', request: 'attach', name: SESSION_NAME, hostName: 'localhost', port: ROBOT_DEBUG_PORT })
   ).catch(async (error: unknown) => {
-    await services.stop().catch(() => undefined)
+    await stopRobot()
     throw error
   })
   if (!attached) {
-    await services.stop()
+    await stopRobot()
     throw new Error('The Java debugger could not attach to the robot program.')
   }
   session = await started
   const terminated = api.debug.onDidTerminateDebugSession((s) => {
     if (s !== session) return
     terminated.dispose()
-    services.stop().catch((error: unknown) => console.error('Stopping the robot program failed', error))
+    void stopRobot()
   })
   // The robot program may have ended while the debugger attached
   if (ended) end()

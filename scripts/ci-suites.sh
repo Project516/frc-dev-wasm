@@ -9,11 +9,12 @@ failed=()
 # A suite that fails runs once more: browser suites have timing failures on a loaded runner. A pass on the
 # second try is still reported, so a suite that keeps needing it stands out.
 run() {
+  local start=$SECONDS
   echo "::group::$*"
-  if "$@"; then echo "::endgroup::"; return; fi
+  if "$@"; then echo "::endgroup::"; echo "$* took $((SECONDS - start)) s"; return; fi
   echo "::endgroup::"
   echo "::group::$* (second try)"
-  if "$@"; then echo "::endgroup::"; echo "::warning::passed on the second try: $*"; return; fi
+  if "$@"; then echo "::endgroup::"; echo "::warning::passed on the second try: $*"; echo "$* took $((SECONDS - start)) s"; return; fi
   echo "::endgroup::"
   echo "::error::failed: $*"
   failed+=("$*")
@@ -57,11 +58,13 @@ lanes() {
   for lane in "$@"; do
     wait "${pids[i]}" || failed+=("$lane")
     cat "$dir/$lane.log"
+    echo "lane $lane ended after $SECONDS s"
     i=$((i + 1))
   done
 }
 ide() { run pnpm --filter @frc-dev-wasm/ide "test:$1"; }
-# Lanes of about the same length, from their times in CI
+# Lanes of about the same length, from their times in CI. Four browser lanes on one runner slow each other down, so
+# the IDE suites are two groups.
 ide_java() { ide java-language; }
 ide_debug() { ide java-debug; }
 ide_workbench() { ide smoke; ide cache; ide github-link; }
@@ -81,8 +84,9 @@ java_projects() { ide 2027; run env YEARS=2027 pnpm --filter @frc-dev-wasm/ide t
 java_maven() { ide maven; }
 tools_wpigui() { run pnpm --filter @frc-dev-wasm/wpigui-tools test --year 2027; }
 tools_ide() { run pnpm --filter @frc-dev-wasm/sim-gui test; ide tools; }
-case "${1:?group: ide, java, java-browser, tools or teams}" in
-  ide) lanes ide_java ide_debug ide_workbench ide_terminal ;;
+case "${1:?group: ide, ide-java, java, java-browser, tools or teams}" in
+  ide) lanes ide_workbench ide_terminal ;;
+  ide-java) lanes ide_java ide_debug ;;
   java) lanes java_shim java_git ;;
   java-browser) lanes java_projects java_maven ;;
   tools) lanes tools_wpigui tools_ide ;;

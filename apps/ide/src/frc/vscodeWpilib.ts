@@ -12,6 +12,7 @@ import type * as vscode from 'vscode'
 import type { TerminalGit } from '../git/controller'
 import { readFolderFile, workspaceFolder } from '../workspace'
 import { prepareRobotDebug, startRobotDebug } from '../java/debugSession'
+import { plainText } from '../plainText'
 import type { FrcHost, FrcServices } from './services'
 import { extensionYear, seasonChoices, startCreator, takeHandoff, type Seasons } from './wpilibYear'
 
@@ -137,7 +138,7 @@ export function registerVscodeWpilib({ year, base, manifest, files, openCreator 
         if (!(await services.simulate({ root: cwd, gui, reuseBuild: true }))) throw new Error('The robot program did not start. See the WPILib terminal.')
       } catch (error) {
         // The WPILib extension reports any failure here as an unknown error, so the reason is shown first
-        void api.window.showErrorMessage(error instanceof Error ? error.message : String(error))
+        void api.window.showErrorMessage(plainText(error instanceof Error ? error.message : String(error)))
         throw error
       }
     },

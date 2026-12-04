@@ -62,6 +62,7 @@ async function pick(page, label) {
 // `year`, answers the season question (asked when the site serves more than one); another season's
 // extension loads after a reload.
 async function openCreator(page, year) {
+  if (WPILIB_YEARS.length < 2) year = undefined
   for (const start = Date.now(); Date.now() - start < 90_000; ) {
     await runCommand(page, 'WPILib: Create a new project')
     if (year) await pick(page, `WPILib ${year}`)

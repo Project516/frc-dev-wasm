@@ -32,6 +32,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
   let assets: RuntimeAssets | undefined
   let server: JdtlsServer | undefined
   let current = ''
+  let sourcePaths: string[] = []
   // Changes seen while the server starts, sent once it runs
   let early: WorkspaceChange[] | undefined
   const send = (changes: WorkspaceChange[]) => (server ? server.changeFiles(changes) : early?.push(...changes))
@@ -51,6 +52,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
       referencedLibraries: { include: [...vendor, ...libraries.site], sources }
     }
     current = JSON.stringify(result)
+    sourcePaths = result.sourcePaths
     return result
   }
 
@@ -88,7 +90,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
     sources.onDidCreate((uri) => {
       // The test folder becomes a source folder with its first file, or when a folder with it inside is moved in
       const holdsTests = uri.path === tests || tests.startsWith(`${uri.path}/`) || uri.path.startsWith(`${tests}/`)
-      if (holdsTests && !current.includes('"src/test/java"')) refresh()
+      if (holdsTests && !sourcePaths.includes('src/test/java')) refresh()
       if (JAVA_FILE.test(uri.path)) write(uri)
       else void javaFilesIn(uri).then((changes) => send(changes), (error: unknown) => log(`Java language support: ${String(error)}\n`))
     })

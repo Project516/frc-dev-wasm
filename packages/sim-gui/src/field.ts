@@ -1,9 +1,9 @@
 import type { NtValue } from '@frc-dev-wasm/runtime';
 import type { NtModel } from './nt.ts';
 
-/** Field size in meters, for the plain background. */
-export const FIELD_LENGTH = 16.54;
-export const FIELD_WIDTH = 8.07;
+/** Glass's field size in meters when no field image is picked, which is its default. */
+export const FIELD_LENGTH = 17.5483;
+export const FIELD_WIDTH = 8.0519;
 
 export const ROBOT_LENGTH = 0.8204;
 export const ROBOT_WIDTH = 0.6858;

@@ -128,12 +128,9 @@ function FieldView({ table }: { table: string }) {
     const el = ref.current!;
     ctx.fillStyle = getComputedStyle(el).getPropertyValue('--vscode-editorWidget-background').trim() || '#252526';
     ctx.fillRect(0, 0, width, height);
-    ctx.strokeStyle = getComputedStyle(el).getPropertyValue('--vscode-editorWidget-border').trim() || '#454545';
+    // Glass draws the field's boundary in yellow
+    ctx.strokeStyle = '#ffff00';
     ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(width / 2, 0);
-    ctx.lineTo(width / 2, height);
-    ctx.stroke();
     ctx.strokeRect(0.5, 0.5, width - 1, height - 1);
     drawObjects(ctx, width, height, objects, objectColors(el, objects));
   });

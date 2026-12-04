@@ -113,6 +113,7 @@ export class RobotSession {
     const javaProperties = ['frcdevwasm.bridge=js', `user.dir=${ROBOT_DIR}`, ...(ROBOT_JVM_PROPERTIES[assets.year] ?? [])];
     if (options.deploy) javaProperties.push(`frcdevwasm.deploy=${DEPLOY_ZIP}`);
     let listening!: () => void;
+    let recent = '';
     const listeningPromise = new Promise<void>((resolve) => (listening = resolve));
     const jvm = await Jvm.create({
       loader: assets.jvmLoader,
@@ -125,7 +126,9 @@ export class RobotSession {
         options.debugPort === undefined
           ? options.onOutput
           : (text) => {
-              if (JDWP_LISTENING.test(text)) listening();
+              // The line can arrive in pieces, so the end of the earlier output is kept
+              recent = (recent + text).slice(-200);
+              if (JDWP_LISTENING.test(recent)) listening();
               options.onOutput?.(text);
             },
       natives: {

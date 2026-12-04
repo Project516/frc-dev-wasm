@@ -44,7 +44,7 @@ export async function startRobotDebug(api: typeof vscode, services: FrcServices,
   const terminated = api.debug.onDidTerminateDebugSession((s) => {
     if (s !== session) return
     terminated.dispose()
-    void services.stop()
+    services.stop().catch((error: unknown) => console.error('Stopping the robot program failed', error))
   })
   // The robot program may have ended while the debugger attached
   if (ended) end()

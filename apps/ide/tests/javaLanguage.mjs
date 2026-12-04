@@ -7,7 +7,8 @@
 // Server Workspace deletes the server's data folder and the server starts again.
 // SMOKE_URL=<site> runs it against a deployed site. JAVA_RELOAD=1 also reloads the page and times the second start.
 // JAVA_DEBUG=1 prints the page's console.
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { strFromU8, unzipSync } from 'fflate'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
@@ -187,6 +188,31 @@ try {
   await page.locator('.tab', { hasText: /Rotation2d\.(java|class)/ }).first().waitFor({ timeout: 60_000 })
   check('go to definition opens the WPILib class', true)
   await page.screenshot({ path: join(results, 'java-language.png') })
+
+  // A library added while a file that uses it is open: the file is checked again. JDT LS does that itself after a change
+  // of source folders but not of libraries, which is also how the first libraries arrive, after the open files were checked.
+  await shell(`d=$(echo src/main/java/*/robot) && printf '%s\\n' "$(grep -m1 '^package' $d/Robot.java)" 'import org.wpilib.vision.apriltag.AprilTagDetector;' 'class UsesAprilTag { AprilTagDetector detector; }' > $d/UsesAprilTag.java && code $d/UsesAprilTag.java`)
+  await page.locator('.tab.active', { hasText: 'UsesAprilTag.java' }).waitFor({ timeout: 30_000 })
+  const aprilTagError = /org\.wpilib\.vision cannot be resolved|AprilTagDetector cannot be resolved/
+  await page.keyboard.press('Control+Shift+M')
+  await page.waitForFunction((pattern) => [...document.querySelectorAll('.markers-panel .monaco-list-row')].some((row) => new RegExp(pattern).test(row.textContent ?? '')), aprilTagError.source, { timeout: 120_000 })
+  check('a file that uses a vendor library the project lacks reports it', true)
+  // The AprilTag vendordep a new project can choose, as the site serves it
+  const vendordep = JSON.stringify(JSON.parse(strFromU8(unzipSync(readFileSync(join(root, 'dist', 'runtime', YEAR, 'wpilib', 'project-files.zip')), { filter: (file) => file.name === 'vendordeps/AprilTag.json' })['vendordeps/AprilTag.json'])))
+  if (vendordep.includes("'")) throw new Error('AprilTag.json has a quote that printf cannot take')
+  const added = Date.now()
+  await shell(`mkdir -p vendordeps && printf '%s' '${vendordep}' > vendordeps/AprilTag.json`)
+  // The shell took the panel, so the Problems view is shown again: a hidden one has no rows and would pass at once
+  await page.keyboard.press('Control+Shift+M')
+  const cleared = await page.waitForFunction(
+    (pattern) => {
+      const panel = document.querySelector('.markers-panel')
+      return panel instanceof HTMLElement && panel.offsetParent !== null && ![...panel.querySelectorAll('.monaco-list-row')].some((row) => new RegExp(pattern).test(row.textContent ?? ''))
+    },
+    aprilTagError.source,
+    { timeout: 180_000 }
+  ).then(() => true, () => false)
+  check('adding the vendordep clears the errors of the open file that uses it', cleared, cleared ? `${seconds(added)} after adding it` : JSON.stringify(await problems()))
 
   if (process.env.JAVA_RELOAD) {
     const reloaded = Date.now()

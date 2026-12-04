@@ -37,7 +37,7 @@ export function RobotState() {
           </button>
         ))}
       </div>
-      {store.protocol.value.opModes && options.length > 0 && (
+      {options.length > 0 && (
         <div class="row">
           <label for="op-mode">Op mode</label>
           <span class="inline">

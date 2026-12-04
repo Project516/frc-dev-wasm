@@ -1,17 +1,7 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import { useStore } from './context.ts';
-import {
-  ROBOT_LENGTH,
-  ROBOT_WIDTH,
-  fieldObjects,
-  loadField,
-  readMechanism,
-  type FieldImage,
-  type FieldObject,
-  type Ligament,
-  type Mechanism,
-} from './field.ts';
-import { Empty, Panel } from './ui.tsx';
+import { FIELD_LENGTH, FIELD_WIDTH, ROBOT_LENGTH, ROBOT_WIDTH, fieldObjects, readMechanism, type FieldObject, type Ligament, type Mechanism } from './field.ts';
+import { Panel } from './ui.tsx';
 
 const CHART_COLORS = ['blue', 'green', 'orange', 'purple', 'yellow'];
 const FALLBACKS: Record<string, string> = {
@@ -76,12 +66,9 @@ function useCanvas(aspect: number | undefined, draw: (ctx: CanvasRenderingContex
   return { ref, request };
 }
 
-function pathPose(ctx: CanvasRenderingContext2D, field: FieldImage, k: number, x: number, y: number): [number, number] {
-  return [(field.originX + x * field.pixelsPerMeter) * k, (field.originY - y * field.pixelsPerMeter) * k];
-}
-
-function drawObjects(ctx: CanvasRenderingContext2D, field: FieldImage, k: number, objects: FieldObject[], colors: string[]): void {
-  const m = field.pixelsPerMeter * k;
+/** Draws the objects on a field `width` pixels long, `m` pixels per meter, origin at the bottom left. */
+function drawObjects(ctx: CanvasRenderingContext2D, width: number, height: number, objects: FieldObject[], colors: string[]): void {
+  const m = width / FIELD_LENGTH;
   objects.forEach((object, i) => {
     ctx.strokeStyle = colors[i];
     ctx.fillStyle = colors[i];
@@ -90,7 +77,8 @@ function drawObjects(ctx: CanvasRenderingContext2D, field: FieldImage, k: number
     if (object.poses.length > 1) {
       ctx.beginPath();
       object.poses.forEach((p, j) => {
-        const [px, py] = pathPose(ctx, field, k, p.x, p.y);
+        const px = p.x * m;
+        const py = height - p.y * m;
         if (j === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       });
@@ -98,7 +86,8 @@ function drawObjects(ctx: CanvasRenderingContext2D, field: FieldImage, k: number
       return;
     }
     for (const pose of object.poses) {
-      const [cx, cy] = pathPose(ctx, field, k, pose.x, pose.y);
+      const cx = pose.x * m;
+      const cy = height - pose.y * m;
       const rad = (pose.deg * Math.PI) / 180;
       ctx.save();
       ctx.translate(cx, cy);
@@ -129,53 +118,30 @@ function drawObjects(ctx: CanvasRenderingContext2D, field: FieldImage, k: number
   });
 }
 
-function useField() {
-  const [state, setState] = useState<{ field?: FieldImage; error?: string }>({});
-  useEffect(() => {
-    let live = true;
-    loadField().then(
-      (field) => live && setState({ field }),
-      (error: Error) => live && setState({ error: error.message }),
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
-  return state;
-}
-
 const pose = (n: number) => n.toFixed(2);
 
 function FieldView({ table }: { table: string }) {
   const { nt } = useStore();
   nt.values.value;
-  const { field, error } = useField();
   const objects = fieldObjects(nt, table);
-  const aspect = field ? field.image.height / field.image.width : undefined;
-  const scaled = useRef<{ width: number; bitmap?: ImageBitmap }>(undefined);
-  const { ref, request } = useCanvas(aspect, (ctx, width, _height, scale) => {
-    if (!field) return;
-    // Scaling the large image once keeps redraws cheap.
-    const target = Math.round(width * scale);
-    let source: ImageBitmap = field.image;
-    if (scaled.current?.width === target) source = scaled.current.bitmap ?? source;
-    else {
-      const entry = (scaled.current = { width: target } as { width: number; bitmap?: ImageBitmap });
-      createImageBitmap(field.image, { resizeWidth: target, resizeQuality: 'high' }).then((bitmap) => {
-        entry.bitmap = bitmap;
-        request.current();
-      });
-    }
-    ctx.drawImage(source, 0, 0, width, width * (field.image.height / field.image.width));
-    drawObjects(ctx, field, width / field.image.width, objects, objectColors(ref.current!, objects));
+  const { ref } = useCanvas(FIELD_WIDTH / FIELD_LENGTH, (ctx, width, height) => {
+    const el = ref.current!;
+    ctx.fillStyle = getComputedStyle(el).getPropertyValue('--vscode-editorWidget-background').trim() || '#252526';
+    ctx.fillRect(0, 0, width, height);
+    ctx.strokeStyle = getComputedStyle(el).getPropertyValue('--vscode-editorWidget-border').trim() || '#454545';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(width / 2, 0);
+    ctx.lineTo(width / 2, height);
+    ctx.stroke();
+    ctx.strokeRect(0.5, 0.5, width - 1, height - 1);
+    drawObjects(ctx, width, height, objects, objectColors(el, objects));
   });
   const colors = ref.current ? objectColors(ref.current, objects) : [];
   return (
     <div class="field">
       <h3>{table}</h3>
-      {error ? <p class="error">{error}</p> : null}
-      {field || error ? null : <Empty>Loading field image</Empty>}
-      <canvas ref={ref} class="field-canvas" role="img" aria-label={`Field view of ${table}`} hidden={!field} />
+      <canvas ref={ref} class="field-canvas" role="img" aria-label={`Field view of ${table}`} />
       <ul class="legend">
         {objects.map((o, i) => (
           <li>

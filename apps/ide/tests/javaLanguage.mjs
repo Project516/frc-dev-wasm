@@ -11,7 +11,7 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
-import { JAVA_WEB_YEARS, WPILIB_YEARS } from '../../../packages/runtime/src/years.ts'
+import { WPILIB_YEARS } from '../../../packages/runtime/src/years.ts'
 import { createProject, runCommand } from './wpilib.mjs'
 import { quickInputReady } from './quickInput.mjs'
 import { preview } from 'vite'
@@ -21,7 +21,7 @@ const results = join(root, 'test-results')
 mkdirSync(results, { recursive: true })
 
 const YEAR = '2027'
-if (!WPILIB_YEARS.includes(YEAR) || !JAVA_WEB_YEARS.includes(YEAR)) {
+if (!WPILIB_YEARS.includes(YEAR)) {
   console.log(`skipped: ${YEAR} is not in WPILIB_YEARS (packages/runtime/src/years.ts)`)
   process.exit(0)
 }

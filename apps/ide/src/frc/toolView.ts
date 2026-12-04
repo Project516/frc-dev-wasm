@@ -1,6 +1,5 @@
 import { IEditorGroupsService, IEditorService, ILayoutService, StandaloneServices } from '@codingame/monaco-vscode-api'
 import type { IEditorGroup } from '@codingame/monaco-vscode-api'
-import type { SwingApp } from '@frc-dev-wasm/runtime'
 import {
   SimpleEditorInput,
   SimpleEditorPane,
@@ -9,7 +8,7 @@ import {
 import { forwardKeys } from './toolKeys'
 
 // The workbench detaches a pane's DOM whenever another editor is shown, which reloads an
-// iframe inside it and loses the tool's state (a JVM does not survive it at all). So each
+// iframe inside it and loses the tool's state (a WebAssembly program does not survive it). So each
 // input owns an iframe in the workbench container that follows the pane's placeholder while the
 // tab is visible. In the container, the command palette, menus and dialogs stay above it.
 const HIDDEN = 'position:fixed;z-index:1;border:0;visibility:hidden'
@@ -23,8 +22,7 @@ export class FrameInput extends SimpleEditorInput {
 
   constructor(
     readonly key: string,
-    name: string,
-    swingKeys: boolean
+    name: string
   ) {
     super(undefined)
     this.setName(name)
@@ -32,7 +30,7 @@ export class FrameInput extends SimpleEditorInput {
     this.frame.style.cssText = HIDDEN
     this.frame.toggleAttribute(HIDDEN_ATTRIBUTE, true)
     StandaloneServices.get(ILayoutService).mainContainer.append(this.frame)
-    forwardKeys(this.frame, swingKeys)
+    forwardKeys(this.frame)
   }
 
   get typeId(): string {
@@ -118,42 +116,11 @@ export async function openFrame(key: string, create: () => FrameInput): Promise<
 // Dashboards and other web tools.
 class ToolInput extends FrameInput {
   constructor(url: string, name: string) {
-    super(`tool:${url}`, name, false)
+    super(`tool:${url}`, name)
     this.frame.src = url
   }
 }
 
 export async function openTool(url: string, name: string): Promise<void> {
   await openFrame(`tool:${url}`, () => new ToolInput(url, name))
-}
-
-type StartSwingApp = (frame: HTMLIFrameElement, onExit: () => void) => Promise<SwingApp>
-
-class SwingToolInput extends FrameInput {
-  private readonly app: Promise<SwingApp>
-
-  constructor(id: string, name: string, start: StartSwingApp, onStartError: (error: unknown) => void) {
-    super(`swing:${id}`, name, true)
-    this.app = start(this.frame, () => this.close())
-    this.app.catch((error) => {
-      onStartError(error)
-      this.close()
-    })
-  }
-
-  override dispose(): void {
-    const frame = this.frame
-    void this.app.then((app) => app.dispose(), () => undefined).finally(() => frame.remove())
-    super.dispose()
-  }
-}
-
-// Runs a Java Swing app in an editor tab. Opening an app that is already open shows its tab.
-export async function openSwingTool(
-  id: string,
-  name: string,
-  start: StartSwingApp,
-  onStartError: (error: unknown) => void
-): Promise<void> {
-  await openFrame(`swing:${id}`, () => new SwingToolInput(id, name, start, onStartError))
 }

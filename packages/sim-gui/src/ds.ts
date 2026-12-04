@@ -1,5 +1,4 @@
 import { batch, computed, effect, signal, type ReadonlySignal } from '@preact/signals';
-import type { Protocol } from './protocol.ts';
 
 export const STATIONS = ['red1', 'red2', 'red3', 'blue1', 'blue2', 'blue3'] as const;
 export type Station = (typeof STATIONS)[number];
@@ -21,7 +20,7 @@ export interface OpModeOption {
 }
 
 const TICK_MS = 100;
-// HAL_RobotMode. A disabled robot is in teleop, as with `>autonomous` and `>test` both false.
+// HAL_RobotMode. A disabled robot is in teleop.
 const AUTONOMOUS = 1;
 const TELEOP = 2;
 const TEST = 3;
@@ -71,11 +70,9 @@ export class DriverStation {
 
   private remaining = -1;
   private readonly sendData: (data: Record<string, unknown>) => void;
-  private readonly protocol: () => Protocol;
 
-  constructor(sendData: (data: Record<string, unknown>) => void, paused: ReadonlySignal<boolean>, protocol: () => Protocol) {
+  constructor(sendData: (data: Record<string, unknown>) => void, paused: ReadonlySignal<boolean>) {
     this.sendData = sendData;
-    this.protocol = protocol;
     effect(() => {
       if (!(this.attached.value && this.enabled.value && !paused.value)) return;
       let last = performance.now();
@@ -102,23 +99,17 @@ export class DriverStation {
     this.send({ '>match_time': shown });
   }
 
-  /** The mode keys of a message. */
-  private modeData(): Record<string, unknown> {
-    if (!this.protocol().robotMode) return { '>autonomous': this.autonomous.peek(), '>test': this.test.peek() };
-    return { '>robotMode': this.robotMode.peek() };
-  }
-
   full(): Record<string, unknown> {
     return {
       '>enabled': this.enabled.value,
-      ...this.modeData(),
+      '>robotMode': this.robotMode.peek(),
       '>ds': this.attached.value,
       '>estop': this.estop.value,
       '>fms': this.fms.value,
       '>station': this.station.value,
       '>match_time': this.matchTime.value,
       '>game_data': this.gameData.value,
-      ...(this.protocol().opModes ? { '>opmode': this.opMode.value } : {}),
+      '>opmode': this.opMode.value,
     };
   }
 
@@ -143,12 +134,12 @@ export class DriverStation {
     });
     const data: Record<string, unknown> = {
       '>enabled': this.enabled.peek(),
-      ...this.modeData(),
+      '>robotMode': this.robotMode.peek(),
       '>ds': this.attached.peek(),
     };
     if (wasEnabled && !enabled) data['>match_time'] = -1;
     // A selection belongs to one robot mode.
-    if (this.protocol().opModes && this.opMode.peek() !== '0' && robotModeOf(this.opMode.peek()) !== this.robotMode.peek()) {
+    if (this.opMode.peek() !== '0' && robotModeOf(this.opMode.peek()) !== this.robotMode.peek()) {
       this.opMode.value = '0';
       data['>opmode'] = '0';
     }
@@ -196,8 +187,6 @@ export class DriverStation {
   receive(data: Record<string, unknown>): void {
     batch(() => {
       if (typeof data['>enabled'] === 'boolean') this.enabled.value = data['>enabled'];
-      if (typeof data['>autonomous'] === 'boolean') this.autonomous.value = data['>autonomous'];
-      if (typeof data['>test'] === 'boolean') this.test.value = data['>test'];
       const mode = data['>robotMode'];
       if (typeof mode === 'number') {
         this.autonomous.value = mode === AUTONOMOUS;

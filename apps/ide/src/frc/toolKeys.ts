@@ -3,8 +3,6 @@
 const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'AltGraph', 'Meta'])
 // Chords for text editing keep their meaning inside the tool.
 const EDITING_KEYS = new Set(['a', 'c', 'v', 'x', 'y', 'z'])
-// Swing apps use most other Ctrl chords for their own menus, and CheerpJ gives no sign of which.
-const SWING_PLAIN_KEYS = new Set(['b', 'j'])
 
 // A frame keeps its window proxy when it navigates, so what is tracked is the document.
 const attached = new WeakSet<Document>()
@@ -16,13 +14,13 @@ function isAlwaysForwarded(e: KeyboardEvent): boolean {
   return mod && ((e.shiftKey && key === 'p') || (!e.shiftKey && (key === 'p' || e.key === '`')))
 }
 
-function isForwarded(e: KeyboardEvent, swing: boolean): boolean {
+function isForwarded(e: KeyboardEvent): boolean {
   if (e.isComposing || e.altKey || MODIFIER_KEYS.has(e.key) || e.getModifierState('AltGraph')) return false
   if (isAlwaysForwarded(e)) return true
   if (!(e.ctrlKey || e.metaKey) || e.defaultPrevented) return false
   const key = e.key.toLowerCase()
   if (EDITING_KEYS.has(key)) return false
-  return swing ? e.shiftKey || SWING_PLAIN_KEYS.has(key) : true
+  return true
 }
 
 function replay(frame: HTMLIFrameElement, e: KeyboardEvent): void {
@@ -58,8 +56,8 @@ function guardFocus(frame: HTMLIFrameElement, win: Window & typeof globalThis): 
   }
 }
 
-/** Forwards workbench keybindings pressed inside a same-origin tool iframe. `swing` is for CheerpJ displays. */
-export function forwardKeys(frame: HTMLIFrameElement, swing: boolean): void {
+/** Forwards workbench keybindings pressed inside a same-origin tool iframe. */
+export function forwardKeys(frame: HTMLIFrameElement): void {
   const attach = () => {
     try {
       const win = frame.contentWindow as (Window & typeof globalThis) | null
@@ -67,19 +65,17 @@ export function forwardKeys(frame: HTMLIFrameElement, swing: boolean): void {
       attached.add(win.document)
       guardFocus(frame, win)
       // The chords the workbench owns are taken before the tool sees them. The rest are
-      // taken afterwards, unless the tool used them (Swing cannot tell, so it sees them first).
+      // taken afterwards, unless the tool used them.
       win.addEventListener(
         'keydown',
         (e) => {
-          if (isForwarded(e, swing) && (swing || isAlwaysForwarded(e))) replay(frame, e)
+          if (isForwarded(e) && isAlwaysForwarded(e)) replay(frame, e)
         },
         true
       )
-      if (!swing) {
-        win.addEventListener('keydown', (e) => {
-          if (isForwarded(e, swing) && !isAlwaysForwarded(e)) replay(frame, e)
-        })
-      }
+      win.addEventListener('keydown', (e) => {
+        if (isForwarded(e) && !isAlwaysForwarded(e)) replay(frame, e)
+      })
     } catch {
       // Cross-origin page, which cannot be scripted.
     }

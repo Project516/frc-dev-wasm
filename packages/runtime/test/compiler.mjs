@@ -39,7 +39,7 @@ function fakeJvm() {
   };
 }
 
-function compilerWith(fake, year = '2026') {
+function compilerWith(fake, year = '2027') {
   Jvm.create = async () => fake.jvm;
   return new JavaCompiler({ year, wpilibClasspath: ['/app/wpilib.jar'], tools: '/app/tools.jar', jvmLoader: 'loader.js' });
 }
@@ -75,7 +75,7 @@ test('the classes are emptied when javac throws', async () => {
   assert.ok(emptied(fake));
 });
 
-for (const [year, group] of [['2026', 'edu.wpi.first'], ['2027', 'org.wpilib']]) {
+for (const [year, group] of [['2027', 'org.wpilib']]) {
   test(`${year}: warm-up compiles a class that uses WPILib through the queue`, async () => {
     const fake = fakeJvm();
     const compiler = compilerWith(fake, year);

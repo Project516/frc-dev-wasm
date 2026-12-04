@@ -5,8 +5,8 @@ WPILib Java project in a VS Code workbench, compile it with javac, and run it
 in simulation, without installing anything. The app is a static site, so all
 of this runs client-side.
 
-Status: alpha. Expect rough edges, and report what breaks. Java only. WPILib 2026 (2026.2.1) is the default
-season, and WPILib 2027 (the newest alpha) is offered too.
+Status: alpha. Expect rough edges, and report what breaks. Java only. The site supports WPILib 2027 (the newest
+alpha). WPILib 2026 projects are not supported.
 
 ## Using it
 
@@ -16,7 +16,7 @@ extension. From the command palette (Ctrl+Shift+P):
 - **WPILib: Create a new project** from a template or example, or clone a team repository with **Git: Clone**.
 - **WPILib: Build Robot Code** compiles it, with javac's own errors.
 - **WPILib: Simulate Robot Code** runs it, with the WPILib Sim GUI in a panel.
-- **WPILib: Start Tool** opens Glass, OutlineViewer, AdvantageScope, Elastic, SmartDashboard and the other tools.
+- **WPILib: Start Tool** opens Glass, OutlineViewer, AdvantageScope, Elastic and the other tools.
 
 A link opens a team repository directly: `https://frcdev.project516.dev/?github=owner/repo` asks to clone it
 and opens it, as vscode.dev/github/owner/repo does.
@@ -35,7 +35,7 @@ version with `-nightly`. Each site keeps its own projects in browser storage.
 ## Development
 
 Requirements: Node 26 or newer and pnpm. The setup script downloads the JDK of each season
-(17 for 2026, 25 for 2027), so a local Java install is not required.
+(25 for 2027), so a local Java install is not required.
 
 ```sh
 pnpm install
@@ -115,10 +115,7 @@ GNU Affero General Public License v3.0, see [LICENSE](LICENSE).
 
 ## Third-party software
 
-- Java runs on [CheerpJ](https://cheerpj.com) by Leaning Technologies, loaded
-  from its CDN under the CheerpJ Community License, for WPILib 2026 projects.
-  WPILib 2027 projects run on [java-web](https://github.com/Project516/java-web)
-  (AGPL-3.0).
+- Java runs on [java-web](https://github.com/Project516/java-web) (AGPL-3.0).
 - [WPILib](https://github.com/wpilibsuite/allwpilib) jars, templates and
   examples are BSD-3-Clause licensed.
 - Vendor libraries (CTRE, REV and others) are not hosted here. Your browser
@@ -126,15 +123,12 @@ GNU Affero General Public License v3.0, see [LICENSE](LICENSE).
   `packages/proxy`, and rewrites its native methods on your device. The
   rewrite uses [ASM](https://asm.ow2.io) (BSD-3-Clause).
 - The in-browser compiler is javac from OpenJDK (GPLv2 with the Classpath
-  Exception), the one each JVM brings: OpenJDK 17 in CheerpJ for 2026, and the
-  OpenJDK 25 of java-web's JDK image ([Eclipse Temurin](https://adoptium.net)
-  build) for 2027.
+  Exception), the OpenJDK 25 of java-web's JDK image ([Eclipse Temurin](https://adoptium.net)
+  build).
 - Glass, OutlineViewer, DataLogTool, SysId and the Simulation GUI (`halsim_gui`) run as WebAssembly built from
   allwpilib (BSD-3-Clause) with
   [Emscripten](https://emscripten.org), [Dear ImGui](https://github.com/ocornut/imgui)
-  and [ImPlot](https://github.com/epezent/implot) (MIT). The 2026 build uses GLFW through the
-  [emscripten-glfw](https://github.com/pongasoft/emscripten-glfw) port
-  (Apache-2.0), the 2027 build [SDL3](https://libsdl.org) (zlib) through Emscripten's port.
+  and [ImPlot](https://github.com/epezent/implot) (MIT), on [SDL3](https://libsdl.org) (zlib) through Emscripten's port.
 - The editor is built on
   [monaco-vscode-api](https://github.com/CodinGame/monaco-vscode-api) (MIT),
   which packages VS Code (MIT).
@@ -159,9 +153,3 @@ GNU Affero General Public License v3.0, see [LICENSE](LICENSE).
 - [AdvantageScope](https://github.com/Mechanical-Advantage/AdvantageScope) by
   Littleton Robotics (BSD-3-Clause) is built from source as AdvantageScope
   Lite, with the patches in `tools/advantagescope/patches`.
-- [RobotBuilder](https://github.com/wpilibsuite/RobotBuilder) by WPILib
-  (BSD-3-Clause) runs unmodified in CheerpJ as a "WPILib: Start Tool" tool.
-  The setup script downloads its jar from the WPILib Maven repository.
-- [SmartDashboard](https://github.com/wpilibsuite/SmartDashboard) by WPILib
-  (BSD-3-Clause) runs the same way. Only its NetworkTables native library is
-  replaced, by Java code that talks to the page.

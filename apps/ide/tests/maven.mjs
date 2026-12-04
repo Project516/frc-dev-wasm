@@ -10,7 +10,7 @@ import { buildCode, runCommand as runWpilibCommand, simulate } from './wpilib.mj
 import { preview } from 'vite'
 import { quickInputReady } from './quickInput.mjs'
 
-const REPO = process.env.MAVEN_REPO ?? 'https://github.com/hammerheads5000/2026Rebuilt'
+const REPO = process.env.MAVEN_REPO ?? 'https://github.com/Team488/FRCRobotTemplate'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const results = join(root, 'test-results')

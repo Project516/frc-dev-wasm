@@ -36,7 +36,7 @@ test('2027: one merged message per device, with the 2027 keys', () => {
   assert.equal(find(devices, 'Joystick', '1')['<leds'], 0);
 
   for (const device of devices) {
-    assert.ok(!('<speed' in device.data) && !('>period' in device.data) && !('<running' in device.data), `${device.type} has a 2026 key`);
+    assert.ok(!('<speed' in device.data) && !('>period' in device.data) && !('<running' in device.data), `${device.type} has a pre-2027 key`);
   }
 });
 
@@ -48,14 +48,4 @@ test('2027: a freed PWM leaves the state, even when its last message also carrie
   assert.deepEqual(find(state.snapshot(), 'PWM', '3'), { '<init': true, '<raw': 1750, '<output_period': 1 });
   state.apply(pwm.at(-1));
   assert.equal(find(state.snapshot(), 'PWM', '3'), undefined);
-});
-
-test('2026 keys merge the same way', () => {
-  const state = new DeviceState();
-  state.apply({ type: 'PWM', device: '0', data: { '<init': true, '<speed': 0 } });
-  state.apply({ type: 'PWM', device: '0', data: { '<speed': 0.5 } });
-  state.apply({ type: 'Encoder', device: '0', data: { '<init': true, '>count': 0, '>period': 0.01 } });
-  state.apply({ type: 'console', device: '', data: { text: 'x' } });
-  assert.deepEqual(find(state.snapshot(), 'PWM', '0'), { '<init': true, '<speed': 0.5 });
-  assert.equal(state.snapshot().length, 2);
 });

@@ -1,12 +1,12 @@
 // Creates a project of each season from the Timed Robot template, adds a passing and a failing JUnit test, and
 // runs `./gradlew test` in the FRC Shell and Test Robot Code from the command palette: Gradle's console output and
 // the exit status. It needs a build (pnpm build) and the runtimes of the seasons (fetch-deps, build:java,
-// build:vscode-wpilib, and build:java-web for 2027). YEARS=2026 limits it to one season.
+// build:vscode-wpilib, build:java-web). YEARS=2027 limits it to one season.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
-import { JAVA_WEB_YEARS, WPILIB_YEARS } from '../../../packages/runtime/src/years.ts'
+import { WPILIB_YEARS } from '../../../packages/runtime/src/years.ts'
 import { createProject, runCommand, waitForTerminal } from './wpilib.mjs'
 import { preview } from 'vite'
 
@@ -19,7 +19,8 @@ const needed = (year) => [
   `runtime/${year}/manifest.json`,
   `runtime/${year}/frcdevwasm-junit.jar`,
   `runtime/${year}/vscode-wpilib/dist/browser/extension.js`,
-  ...(JAVA_WEB_YEARS.includes(year) ? ['runtime/java-web/java-web.js', 'runtime/java-web/boot.pack'] : [])
+  'runtime/java-web/java-web.js',
+  'runtime/java-web/boot.pack'
 ]
 const missing = years.flatMap((year) => needed(year).filter((file) => !existsSync(join(root, 'dist', file))))
 if (missing.length > 0) {

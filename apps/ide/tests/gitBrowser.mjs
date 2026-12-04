@@ -301,7 +301,7 @@ export async function browserTests({ root, check }) {
       await page.waitForTimeout(1500)
       check('saving writes through to the disk folder', ((await opfs(page, 'read', '/robot-folder/hello.txt')) ?? '').includes('edited'))
 
-      await opfs(page, 'write', '/robot-folder/build.gradle', 'plugins { id "edu.wpi.first.GradleRIO" version "2026.2.1" }')
+      await opfs(page, 'write', '/robot-folder/build.gradle', 'plugins { id "org.wpilib.GradleRIO" version "2027.0.0-alpha-8" }')
       await opfs(page, 'write', '/robot-folder/gradlew', '#!/bin/sh')
       // Zip export skips build output and keeps gradlew executable
       await opfs(page, 'write', '/robot-folder/build/classes/A.class', 'x')

@@ -65,8 +65,8 @@ try {
   await until(async () => (await sent()).some((m) => m.type === 'DriverStation'), 'DriverStation message sent');
   const ds = (await sent()).filter((m) => m.type === 'DriverStation' && '>enabled' in m.data).at(-1);
   check(
-    'teleop sends enabled, ds, new_data',
-    ds?.data['>enabled'] === true && ds.data['>ds'] === true && ds.data['>autonomous'] === false && ds.data['>test'] === false && ds.data['>new_data'] === true,
+    'teleop sends enabled, ds, robotMode, new_data',
+    ds?.data['>enabled'] === true && ds.data['>ds'] === true && ds.data['>robotMode'] === 2 && ds.data['>new_data'] === true,
     JSON.stringify(ds?.data),
   );
   check('teleop button pressed', (await teleop.getAttribute('aria-pressed')) === 'true');

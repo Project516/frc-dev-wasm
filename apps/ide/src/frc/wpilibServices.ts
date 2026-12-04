@@ -36,11 +36,13 @@ import {
   type SimHost,
   type SimStatus,
   type VendorJar,
+  type TestResolver,
   type VendorRequirement
 } from '@frc-dev-wasm/runtime'
 import type * as vscode from 'vscode'
 import { NotRobotProject, type FrcHost, type FrcServices, type FrcTool, type RunOptions } from './services'
 import { compileKey, storeBuild, storedBuild } from './buildCache'
+import { writeGeneratedSources } from './generatedSources'
 import { batchWrites } from './output'
 import { serveToolFiles } from './toolFiles'
 import { openSwingTool, openTool } from './toolView'
@@ -221,6 +223,18 @@ export function createWpilibServices(host: FrcHost): FrcServices {
   }
   let lastBuild: Build | undefined
   let builds = 0
+  // Generated sources are written one build at a time, and a build older than the last one written is skipped, so older
+  // output never lands last. A newer build that fails writes nothing and does not hold back an older one.
+  let generatedWrites: Promise<void> = Promise.resolve()
+  let generatedBy = 0
+  const writeGenerated = (id: number, root: vscode.Uri, jar: Uint8Array) =>
+    (generatedWrites = generatedWrites
+      .then(async () => {
+        if (id < generatedBy) return
+        generatedBy = id
+        await writeGeneratedSources(api, root, jar, host.log)
+      })
+      .catch((error: unknown) => host.log(`Generated sources were not written: ${String(error)}\n`)))
   // Compiles in progress by key. As a second Gradle build waits for the first one's lock and then finds compileJava
   // up to date, a build of the same sources waits for the running one.
   const compiling = new Map<string, Promise<CompileResult>>()
@@ -255,6 +269,7 @@ export function createWpilibServices(host: FrcHost): FrcServices {
     if (stored) {
       write('UP-TO-DATE\n')
       reportDiagnostics(api, diagnostics, root, stored, () => undefined, 'src/main/java')
+      if (stored.jar) await writeGenerated(id, root, stored.jar)
       if (finish) write(buildLine(true, started))
       const done = { result: stored, root, assets: rt, project, runtimeJars: jars.runtime }
       if (id === builds) lastBuild = done
@@ -268,6 +283,7 @@ export function createWpilibServices(host: FrcHost): FrcServices {
       result = await run
       reportDiagnostics(api, diagnostics, root, result, write, 'src/main/java')
       if (result.success && key) await storeBuild(api, root, key, result)
+      if (result.jar) await writeGenerated(id, root, result.jar)
     } finally {
       if (key && compiling.get(key) === run) compiling.delete(key)
     }
@@ -387,6 +403,27 @@ export function createWpilibServices(host: FrcHost): FrcServices {
     },
 
     test,
+
+    async javaLibraries(root) {
+      const folder = api.Uri.file(root)
+      const { year } = await yearOf(folder)
+      const assets = await runtime(year)
+      const failed = (error: unknown) => (host.log(`Java language support: ${String(error)}\n`), undefined)
+      // A project the build cannot read still gets WPILib
+      const project = await loadRobotProject(workspaceFiles(api, folder), assets, basename(folder), { git: (args) => host.git(args, root) }).catch(failed)
+      if (!project) return { assets, site: assets.wpilibClasspath, vendor: [] }
+      const support = vendors(year)
+      const resolve: TestResolver['resolve'] = (requirements) => support.resolve(requirements, host.log)
+      const main = () => resolve([...project.vendor, ...project.libraries.compile])
+      // Test files also compile against testImplementation. The language server has one classpath for all source folders.
+      const withTests = () =>
+        resolveTestJars(project, project.test.framework, { resolve, managedVersions: (bom) => support.managedVersions(bom) }, []).then(
+          (jars) => jars.compile,
+          (error) => (failed(error), main())
+        )
+      const vendor = await (project.libraries.testCompile.length > 0 ? withTests() : main()).catch((error) => failed(error) ?? [])
+      return { assets, site: [...project.classpath, ...assets.wpilibClasspath], vendor }
+    },
 
     async simulationInfo(root) {
       const folder = await projectRoot(root)

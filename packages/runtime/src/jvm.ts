@@ -7,6 +7,10 @@ export interface JvmOptions {
   loader?: string;
   natives?: CheerpJInitOptions['natives'];
   javaProperties?: string[];
+  /** java-web only: limits live Java memory, in the form of `-Xmx`. */
+  maxHeap?: string;
+  /** java-web only: see `CheerpJInitOptions.listingRoot`. */
+  listingRoot?: string;
   onOutput?: (text: string) => void;
 }
 
@@ -58,6 +62,8 @@ export class Jvm {
         status: 'none',
         ...(options.natives && { natives: options.natives }),
         ...(options.javaProperties && { javaProperties: options.javaProperties }),
+        ...(options.maxHeap && { maxHeap: options.maxHeap }),
+        ...(options.listingRoot && { listingRoot: options.listingRoot }),
       });
     } catch (err) {
       frame.remove();

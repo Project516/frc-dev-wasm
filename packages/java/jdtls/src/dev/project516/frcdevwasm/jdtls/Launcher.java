@@ -1,0 +1,88 @@
+package dev.project516.frcdevwasm.jdtls;
+
+import java.io.BufferedOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
+import java.util.Base64;
+
+/**
+ * Starts the Eclipse JDT language server in java-web. The page gets the server's standard output through
+ * {@link #out} and keeps the project's source files in the VM's file system through {@link #files}.
+ *
+ * <p>The first argument pair is `-configuration <dir>`: the stock config.ini of the server (under the
+ * system property frcdevwasm.server) is copied there, since Equinox writes to its configuration area.
+ */
+public final class Launcher {
+  static native void out(byte[] bytes);
+
+  /** Waits for the next batch of changes: lines of `W<TAB>path<TAB>content` or `D<TAB>path`, absolute paths and contents in base64. */
+  static native String files();
+
+  public static void main(String[] args) throws Exception {
+    Path configuration = Path.of(argument(args, "-configuration"));
+    Files.createDirectories(configuration);
+    Files.copy(Path.of(System.getProperty("frcdevwasm.server"), "config_linux", "config.ini"), configuration.resolve("config.ini"), StandardCopyOption.REPLACE_EXISTING);
+
+    apply(files());
+    Thread sync = new Thread(Launcher::syncForever, "workspace-sync");
+    sync.setDaemon(true);
+    sync.start();
+
+    OutputStream page = new OutputStream() {
+      @Override
+      public void write(int b) {
+        out(new byte[] {(byte) b});
+      }
+
+      @Override
+      public void write(byte[] b, int off, int len) {
+        out(Arrays.copyOfRange(b, off, off + len));
+      }
+    };
+    // The language server writes whole messages and flushes after each
+    System.setOut(new PrintStream(new BufferedOutputStream(page, 1 << 16), false));
+    Class.forName("org.eclipse.equinox.launcher.Main").getMethod("main", String[].class).invoke(null, (Object) args);
+  }
+
+  private static String argument(String[] args, String name) {
+    for (int i = 0; i < args.length - 1; i++) if (args[i].equals(name)) return args[i + 1];
+    throw new IllegalArgumentException("missing " + name);
+  }
+
+  private static void syncForever() {
+    for (;;) {
+      try {
+        apply(files());
+      } catch (IOException e) {
+        e.printStackTrace();
+      }
+    }
+  }
+
+  private static void apply(String batch) throws IOException {
+    for (String line : batch.split("\n")) {
+      if (line.isEmpty()) continue;
+      String[] fields = line.split("\t");
+      Path path = Path.of(new String(Base64.getDecoder().decode(fields[1]), StandardCharsets.UTF_8)).normalize();
+      if (fields[0].equals("W")) {
+        Files.createDirectories(path.getParent());
+        Files.write(path, Base64.getDecoder().decode(fields.length > 2 ? fields[2] : ""));
+      } else {
+        delete(path.toFile());
+      }
+    }
+  }
+
+  private static void delete(File file) {
+    File[] children = file.listFiles();
+    if (children != null) for (File child : children) delete(child);
+    file.delete();
+  }
+}

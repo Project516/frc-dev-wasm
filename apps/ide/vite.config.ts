@@ -27,9 +27,10 @@ const noindexNightly: Plugin = {
     process.env.FRC_DEV_CHANNEL === 'nightly' ? [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex' } }] : []
 }
 
-// java-web (the JVM of WPILib 2027) asks a site for folder listings only when it has one at its root, java-web.list,
-// and the Java language server's Equinox finds its bundles by listing a folder. The file holds the names at the root, as
-// `ls -p` prints them. A listing is in the build, the dev server answers for it, and `vite preview` serves the build's.
+// java-web (the JVM of WPILib 2027) reads folder listings only below the `listingRoot` a page passes (the site's base
+// folder), and only where that folder has a java-web.list. The Java language server's Equinox finds its bundles by
+// listing a folder. The file holds the names at the base, as `ls -p` prints them. A listing is in the build, the dev
+// server answers for it at the base, and `vite preview` serves the build's.
 const rootListing = (dirs: string[]): string =>
   `${[...new Set(dirs.flatMap((dir) => readdirSync(dir, { withFileTypes: true }).map((e) => (e.isDirectory() ? `${e.name}/` : e.name))))]
     .filter((name) => name !== 'java-web.list')
@@ -41,7 +42,9 @@ function javaWebListing(): Plugin {
     name: 'java-web-listing',
     configResolved: (resolved) => void (config = resolved),
     configureServer: (server) => {
-      server.middlewares.use('/java-web.list', (_req, res) => {
+      // This hook runs before Vite strips the base from the URL
+      const base = config.base.startsWith('/') ? config.base : '/'
+      server.middlewares.use(`${base}java-web.list`, (_req, res) => {
         res.setHeader('content-type', 'text/plain')
         res.end(rootListing([config.root, config.publicDir]))
       })

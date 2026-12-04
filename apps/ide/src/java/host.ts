@@ -170,8 +170,12 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
       server = jdtls
       jdtls.changeFiles(early ?? [])
       early = undefined
-      // A refresh while the VM started may have found jars that are not in it yet
-      for (const { path, data } of await newLibraries()) jdtls.addLibrary(path, data)
+      // A refresh while the VM started may have found jars that are not in it yet. A failure leaves the server running;
+      // the jars stay unwritten, so the next refresh tries again.
+      await newLibraries().then(
+        (files) => files.forEach(({ path, data }) => jdtls.addLibrary(path, data)),
+        (error: unknown) => log(`Java language support: ${String(error)}\n`)
+      )
       return {
         write: async (bytes) => jdtls.write(bytes),
         // Removing the VM ends it without an exit code

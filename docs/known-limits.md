@@ -58,9 +58,10 @@ What the browser IDE does not do yet, or does differently from the desktop WPILi
   attaches Debugger for Java to it. Line breakpoints, stepping, the call stack, variables, watch and the Debug Console
   work. Debug Robot Code needs Java language support, which uses over a gigabyte of memory, and asks before it turns
   it on. A window that started before Java language support was on reloads once first.
-- No hot code replace, function breakpoints, data breakpoints or restart frame: the browser JVM's debug agent lacks them.
-  Stop the program and run it again to try a code change. The toolbar's Restart does not restart the program either: run
-  Debug Robot Code again.
+- Function breakpoints work: add one in the Breakpoints view as `package.Class#method`. The toolbar's Restart stops the
+  robot program and starts it again.
+- No hot code replace, data breakpoints or restart frame: the browser JVM's debug agent lacks them. Stop the program and
+  run it again to try a code change.
 
 ## Speed
 

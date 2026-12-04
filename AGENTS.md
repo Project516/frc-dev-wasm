@@ -332,9 +332,11 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   only in a window that started after Java language support was on (`java/debugEnabled.ts`, localStorage), like
   Copilot's, and Debug Robot Code asks to reload once when the window lacks them. Breakpoints in Java files are allowed by
   the IDE's own extension, so they can be set before Java language support runs. Stop is Disconnect for an attached
-  session, and the end of the session stops the robot. Not supported: hot code replace (set to never), function and
-  data breakpoints and restart frame, because java-web's agent lacks them, and the toolbar's Restart, since the
-  session attaches to a program that Disconnect has stopped (run Debug Robot Code again).
+  session, and the end of the session stops the robot. The toolbar's Restart ends the session and attaches a new one,
+  which asks the host (`frcDevWasmJava.beforeDebugAttach`, a patch to the adapter factory) first: from the second
+  attach on, `debugSession.ts` stops the robot program and starts it again. Function breakpoints (`Class#method`,
+  JDWP method entry events) work. Not supported: hot code replace (set to never), and data breakpoints and
+  restart frame, because java-web's agent lacks them.
   `pnpm --filter @frc-dev-wasm/ide test:java-debug` tests it.
 - `apps/ide/src/copilot/`: GitHub Copilot in VS Code's own Chat view. Chat is opt-in
   (`enabled.ts`, localStorage `frc-dev-wasm.copilot`): its services (`services.ts`: chat, MCP,

@@ -1,7 +1,8 @@
 // Debug Robot Code for a WPILib 2027 TimedRobot, with the Debugger for Java (vscode-java-debug) on the Java language
 // server: a line breakpoint in a method that robotPeriodic calls stops the simulated robot program, the Variables view
-// shows a local, Step Over moves a line, the Debug Console evaluates an expression, Continue resumes and Stop ends the
-// session and the robot. Before Java language support is on, Debug Robot Code says what it needs.
+// shows a local, Step Over moves a line, the Debug Console evaluates an expression, Continue resumes, a function breakpoint
+// stops in a method, Restart runs the robot program again and Stop ends the session and the robot. Before Java language
+// support is on, Debug Robot Code says what it needs.
 // It needs the builds of test:java-language, and a java-web with the jdk.jdi module (pnpm build:java-web). It skips with
 // a message when one is missing. SMOKE_URL=<site> runs it against a deployed site. JAVA_DEBUG=1 prints the page's console.
 import { existsSync, mkdirSync } from 'node:fs'
@@ -267,9 +268,32 @@ try {
   await evaluate('ticks', '2')
   check('Continue resumes the program, which stops at the breakpoint again with the next tick', true)
 
-  // Disconnect, which is Stop for an attached session, ends the session and the robot program. Each JVM is a hidden frame:
-  // the compiler's, the language server's and the robot program's, which goes with the program.
+  // Each JVM is a hidden frame: the compiler's, the language server's and the robot program's, which goes with the program
   const jvms = () => page.evaluate(() => document.querySelectorAll('iframe[aria-hidden="true"]').length)
+  // A function breakpoint stops the program when the method is entered, which java-debug asks the VM for as method entry events
+  const breakpointsHeader = page.locator('.pane-header', { hasText: /^Breakpoints/ }).first()
+  await breakpointsHeader.hover()
+  await breakpointsHeader.locator('.action-label[aria-label*="Function Breakpoint"]').click({ timeout: 15_000 })
+  await page.locator('.debug-pane input:focus').waitFor({ timeout: 15_000 })
+  await page.keyboard.type('first.robot.Robot#square')
+  await page.keyboard.press('Enter')
+  await page.locator('.debug-pane .monaco-list-row', { hasText: 'first.robot.Robot#square' }).first().waitFor({ timeout: 30_000 })
+  await toolbar.locator('.codicon-debug-continue').click()
+  await topFrameIs('Robot.square(')
+  await showLocals()
+  await variable('n').waitFor({ timeout: 60_000 })
+  check('a function breakpoint stops the program in the method', (await value('n')) === 'n = 2' && /PAUSED ON FUNCTION BREAKPOINT/i.test(await panes()), `${await value('n')}, ${await frames()}`)
+
+  // Restart stops the robot program and runs Debug Robot Code again: the new program starts at tick 1, and the function
+  // breakpoint, which the workbench sets again, stops it in square on the way
+  const programs = await jvms()
+  await toolbar.locator('.codicon-debug-restart').click()
+  await topFrameIs('Robot.robotPeriodic(')
+  await evaluate('ticks + 1000', '1001')
+  check('Restart runs the robot program again, from its first tick', true, `${programs} JVMs before, ${await jvms()} after`)
+  check('Restart starts one robot program, not two', (await jvms()) === programs, `${programs} before, ${await jvms()} after`)
+
+  // Disconnect, which is Stop for an attached session, ends the session and the robot program
   const before = await jvms()
   await toolbar.locator('.codicon-debug-disconnect').click()
   await toolbar.waitFor({ state: 'hidden', timeout: 60_000 })

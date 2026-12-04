@@ -5,6 +5,7 @@ import type { JavaHost, JavaProjectSettings, JavaServerRequest } from '@frc-dev-
 import type * as vscode from 'vscode'
 import { GENERATED_SOURCES } from '../frc/generatedSources'
 import { connectAdapter } from './dap'
+import { beforeRobotAttach } from './debugSession'
 import type { FrcServices } from '../frc/services'
 
 const RUNTIME = new URL(`${import.meta.env.BASE_URL}runtime/`, window.location.href)
@@ -162,6 +163,8 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
     onProjectChanged: (listener) => void listeners.add(listener),
     // The window reloads next, so the running server keeps its folder until the new one starts
     cleanWorkspace: () => localStorage.setItem(CLEAN_KEY + dataFolder(root.path), '1'),
+
+    beforeDebugAttach: beforeRobotAttach,
 
     async debugAdapter(port) {
       const target = server

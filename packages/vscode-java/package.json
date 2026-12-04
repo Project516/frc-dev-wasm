@@ -9,7 +9,7 @@
   "dependencies": {
     "await-lock": "2.2.2",
     "buffer": "6.0.3",
-    "compare-versions": "4.1.4",
+    "compare-versions": "6.1.1",
     "dotenv": "16.6.1",
     "events": "3.3.0",
     "expand-home-dir": "0.0.3",

@@ -504,8 +504,8 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
       compare-versions:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 6.1.1
+        version: 6.1.1
       dotenv:
         specifier: 16.6.1
         version: 16.6.1
@@ -1301,8 +1301,8 @@ packages:
     resolution: {integrity: sha512-OkTL9umf+He2DZkUq8f8J9of7yL6RJKI24dVITBmNfZBmri9zYZQrKkuXiKhyfPSu8tUhnVBB1iKXevvnlR4Ww==}
     engines: {node: '>= 12'}
 
-  compare-versions@4.1.4:
-    resolution: {integrity: sha512-FemMreK9xNyL8gQevsdRMrvO4lFCkQP7qbuktn1q8ndcNk1+0mz7lgE7b/sNvbhVgY4w6tMN1FDp6aADjqw2rw==}
+  compare-versions@6.1.1:
+    resolution: {integrity: sha512-4hm4VPpIecmlg59CHXnRDnqGplJFrbLG4aFEl5vl6cK1u76ws3LLvX7ikFnTDl5vo39sjWD6AaDPYodJp/NNHg==}
 
   crc-32@1.2.2:
     resolution: {integrity: sha512-ROmzCKrTnOwybPcJApAA6WBWij23HVfGVNKqqrZpuyZOHqK2CwHSvpGuyt/UNNvaIjEd8X5IFGp4Mh+Ie1IHJQ==}
@@ -2644,7 +2644,7 @@ snapshots:
 
   commander@8.3.0: {}
 
-  compare-versions@4.1.4: {}
+  compare-versions@6.1.1: {}
 
   crc-32@1.2.2: {}
 

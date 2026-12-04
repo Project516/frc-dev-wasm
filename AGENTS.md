@@ -473,7 +473,7 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   changed is rebuilt. It runs `scripts/check-dist.sh` first, which refuses a dist without every
   separately built part. `.github/workflows/deploy-proxy.yml` deploys the proxy Worker when its code changes.
 - CI: `.github/workflows/ci.yml` runs the type checks and Node-only tests, and on each pull request (and a
-  manual run) the suites in parallel groups (`scripts/ci-suites.sh ide|ide-java|java|java-browser|tools|teams`), each job
+  manual run) the suites in parallel groups (`scripts/ci-suites.sh ide|ide-java|ide-debug|java|java-browser|tools|teams`), each job
   running `pnpm build:all` with the same cache first. On CI (`CI` set) a group's lanes, its suites split into a few
   lists of about the same length, run at the same time, each lane's output printed when it ends; elsewhere they run one
   after another. Suites that run at the same time must not share files or fixed ports. The `teams` group (real team projects) reports without failing the run, and a team suite that fails runs again with only the repos that failed.

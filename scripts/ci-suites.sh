@@ -63,10 +63,8 @@ lanes() {
   done
 }
 ide() { run pnpm --filter @frc-dev-wasm/ide "test:$1"; }
-# Lanes of about the same length, from their times in CI. Four browser lanes on one runner slow each other down, so
-# the IDE suites are two groups.
-ide_java() { ide java-language; }
-ide_debug() { ide java-debug; }
+# Lanes of about the same length, from their times in CI. The Java language server suites slow each other down
+# almost twice over, so each is a group of its own.
 ide_workbench() { ide smoke; ide cache; ide github-link; }
 ide_terminal() { ide terminal; ide gh; ide copilot; }
 # Both build the 2027 shim, so they run in one lane
@@ -84,9 +82,10 @@ java_projects() { ide 2027; run env YEARS=2027 pnpm --filter @frc-dev-wasm/ide t
 java_maven() { ide maven; }
 tools_wpigui() { run pnpm --filter @frc-dev-wasm/wpigui-tools test --year 2027; }
 tools_ide() { run pnpm --filter @frc-dev-wasm/sim-gui test; ide tools; }
-case "${1:?group: ide, ide-java, java, java-browser, tools or teams}" in
+case "${1:?group: ide, ide-java, ide-debug, java, java-browser, tools or teams}" in
   ide) lanes ide_workbench ide_terminal ;;
-  ide-java) lanes ide_java ide_debug ;;
+  ide-java) ide java-language ;;
+  ide-debug) ide java-debug ;;
   java) lanes java_shim java_git ;;
   java-browser) lanes java_projects java_maven ;;
   tools) lanes tools_wpigui tools_ide ;;

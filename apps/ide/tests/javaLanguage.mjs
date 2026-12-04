@@ -189,14 +189,22 @@ try {
   check('go to definition opens the WPILib class', true)
   await page.screenshot({ path: join(results, 'java-language.png') })
 
-  // A library added while a file that uses it is open: the file is checked again. JDT LS does that itself after a change
-  // of source folders but not of libraries, which is also how the first libraries arrive, after the open files were checked.
-  await shell(`d=$(echo src/main/java/*/robot) && printf '%s\\n' "$(grep -m1 '^package' $d/Robot.java)" 'import org.wpilib.vision.apriltag.AprilTagDetector;' 'class UsesAprilTag { AprilTagDetector detector; }' > $d/UsesAprilTag.java && code $d/UsesAprilTag.java`)
+  // A library added while unsaved code uses it: the open file is checked again. JDT LS does that by itself only when a
+  // build changes the file's markers, and the saved file builds the same before and after. The first libraries arrive the
+  // same way, after the open files were checked.
+  await shell(`d=$(echo src/main/java/*/robot) && printf '%s\\n' "$(grep -m1 '^package' $d/Robot.java)" 'class UsesAprilTag {' '}' > $d/UsesAprilTag.java && code $d/UsesAprilTag.java`)
   await page.locator('.tab.active', { hasText: 'UsesAprilTag.java' }).waitFor({ timeout: 30_000 })
+  await page.locator('.editor-instance .monaco-editor').first().click()
+  await goToLine(2)
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  // In one input, so completion cannot take a typed character
+  await page.keyboard.insertText('org.wpilib.vision.apriltag.AprilTagDetector detector;')
+  await page.keyboard.press('Escape')
   const aprilTagError = /org\.wpilib\.vision cannot be resolved|AprilTagDetector cannot be resolved/
   await page.keyboard.press('Control+Shift+M')
   await page.waitForFunction((pattern) => [...document.querySelectorAll('.markers-panel .monaco-list-row')].some((row) => new RegExp(pattern).test(row.textContent ?? '')), aprilTagError.source, { timeout: 120_000 })
-  check('a file that uses a vendor library the project lacks reports it', true)
+  check('unsaved code that uses a vendor library the project lacks reports it', true)
   // The AprilTag vendordep a new project can choose, as the site serves it
   const vendordep = JSON.stringify(JSON.parse(strFromU8(unzipSync(readFileSync(join(root, 'dist', 'runtime', YEAR, 'wpilib', 'project-files.zip')), { filter: (file) => file.name === 'vendordeps/AprilTag.json' })['vendordeps/AprilTag.json'])))
   if (vendordep.includes("'")) throw new Error('AprilTag.json has a quote that printf cannot take')
@@ -215,6 +223,8 @@ try {
     { timeout: 180_000 }
   ).then(() => true, () => false)
   check('adding the vendordep clears the errors of the open file that uses it', cleared, cleared ? `${seconds(added)} after adding it` : JSON.stringify(await problems()))
+  await openFile('UsesAprilTag.java')
+  await page.keyboard.press('Control+S')
 
   if (process.env.JAVA_RELOAD) {
     const reloaded = Date.now()

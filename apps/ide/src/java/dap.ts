@@ -67,24 +67,27 @@ export function connectAdapter(open: () => Promise<DapConnection>, onClosed: (er
   const fail = (error?: unknown) => {
     if (!disposed) onClosed(error)
   }
-  connection.then(async (open) => {
-    writer = open.writable.getWriter()
-    const reader = open.readable.getReader()
-    const unframer = new Unframer()
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      for (const message of unframer.push(value)) for (const listener of [...listeners]) listener(message)
-    }
-    fail()
-  }, fail)
-  connection.catch(() => undefined)
+  connection
+    .then(async (open) => {
+      writer = open.writable.getWriter()
+      const reader = open.readable.getReader()
+      const unframer = new Unframer()
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        for (const message of unframer.push(value)) for (const listener of [...listeners]) listener(message)
+      }
+      fail()
+    })
+    // A failed connection, read or message ends the session
+    .catch(fail)
   return {
     onDidSendMessage(listener) {
       listeners.add(listener)
       return { dispose: () => void listeners.delete(listener) }
     },
     handleMessage(message) {
+      if (disposed) return
       queue = queue.then(async () => {
         await connection
         await writer?.write(frame(message))

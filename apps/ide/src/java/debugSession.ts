@@ -18,7 +18,8 @@ export async function prepareRobotDebug(): Promise<boolean> {
 
 export async function startRobotDebug(api: typeof vscode, services: FrcServices, options: { root: string; gui: boolean }): Promise<void> {
   if (!(await prepareRobotDebug())) return
-  const folder = api.workspace.workspaceFolders?.find((f) => f.uri.path === options.root)
+  // One project per window, so the open folder is the project's
+  const folder = api.workspace.workspaceFolders?.find((f) => f.uri.path === options.root) ?? api.workspace.workspaceFolders?.[0]
   let session: vscode.DebugSession | undefined
   let ended = false
   const end = () => {

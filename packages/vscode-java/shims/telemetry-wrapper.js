@@ -4,7 +4,8 @@ import * as vscode from 'vscode'
 let operations = 0
 export const createUuid = () => `operation-${++operations}`
 export const instrumentOperation = (_name, operation, thisArg) => (...args) => operation.call(thisArg, createUuid(), ...args)
-export const instrumentOperationAsVsCodeCommand = (command, operation, thisArg) => vscode.commands.registerCommand(command, instrumentOperation(command, operation, thisArg))
+// Commands get their own arguments, as with the real wrapper, which adds the operation ID only for instrumentOperation
+export const instrumentOperationAsVsCodeCommand = (command, operation, thisArg) => vscode.commands.registerCommand(command, (...args) => operation.apply(thisArg, args))
 export const sendInfo = () => undefined
 export const sendError = () => undefined
 export const sendOperationError = () => undefined

@@ -16,7 +16,7 @@ async function filesUnder(api: typeof vscode, dir: vscode.Uri, prefix = ''): Pro
 }
 
 /** Makes the generated sources folder hold what the build's processors wrote, changing only the files that differ. */
-export async function writeGeneratedSources(api: typeof vscode, root: vscode.Uri, jar: Uint8Array): Promise<void> {
+export async function writeGeneratedSources(api: typeof vscode, root: vscode.Uri, jar: Uint8Array, log: (text: string) => void): Promise<void> {
   const dir = api.Uri.joinPath(root, GENERATED_SOURCES)
   const generated = generatedIn(jar)
   try {
@@ -30,7 +30,8 @@ export async function writeGeneratedSources(api: typeof vscode, root: vscode.Uri
       await api.workspace.fs.createDirectory(api.Uri.joinPath(file, '..'))
       await api.workspace.fs.writeFile(file, data)
     }
-  } catch {
+  } catch (error) {
     // The language server then lacks the generated classes until the next build
+    log(`Generated sources were not written: ${String(error)}\n`)
   }
 }

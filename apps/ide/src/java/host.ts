@@ -27,13 +27,17 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
   const folder = api.workspace.workspaceFolders?.[0]
   if (!folder) throw new Error('Java language support needs an open folder')
   const root = folder.uri
-  const listeners = new Set<() => void>()
+  const listeners = new Set<() => void | Promise<void>>()
+  // One project change is sent at a time, so the last settings the server gets are the newest
+  let notified: Promise<unknown> = Promise.resolve()
+  const notify = () => (notified = notified.then(() => Promise.allSettled([...listeners].map(async (listener) => listener()))))
   // Vendor jars of the project by their path in the VM. They are written to the VM when it starts and when they change.
   const vendorJars = new Map<string, VendorJar>()
   const written = new Set<string>()
   let assets: RuntimeAssets | undefined
   let server: JdtlsServer | undefined
   let current = ''
+  let sourcePaths: string[] = []
   // Changes seen while the server starts, sent once it runs
   let early: WorkspaceChange[] | undefined
   const send = (changes: WorkspaceChange[]) => (server ? server.changeFiles(changes) : early?.push(...changes))
@@ -53,6 +57,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
       referencedLibraries: { include: [...vendor, ...libraries.site], sources }
     }
     current = JSON.stringify(result)
+    sourcePaths = result.sourcePaths
     return result
   }
 
@@ -71,12 +76,33 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
 
   const javaFiles = async () => (await Promise.all(SOURCE_FOLDERS.map((folder) => javaFilesIn(api.Uri.joinPath(root, folder))))).flat()
 
-  // The vendor jars not yet written to the running VM
-  async function newLibraries(): Promise<{ path: string; data: Uint8Array }[]> {
+  // The vendor jars not yet in the VM, with their bytes. One that cannot be read is logged and tried again next time.
+  async function unwritten(): Promise<{ path: string; data: Uint8Array }[]> {
     const fresh = [...vendorJars].filter(([path]) => !written.has(path))
-    const files = await Promise.all(fresh.map(async ([path, jar]) => ({ path, data: await jar.data() })))
-    for (const { path } of files) written.add(path)
-    return files
+    const read = await Promise.all(
+      fresh.map(([path, jar]) =>
+        jar.data().then(
+          (data) => ({ path, data }),
+          (error: unknown) => void log(`Java language support: ${String(error)}\n`)
+        )
+      )
+    )
+    return read.filter((file) => file !== undefined)
+  }
+
+  // Writes the jars not yet in the VM. Each counts as written only once its write succeeded.
+  async function writeNewLibraries(target: JdtlsServer): Promise<number> {
+    let count = 0
+    for (const { path, data } of await unwritten()) {
+      try {
+        target.addLibrary(path, data)
+        written.add(path)
+        count++
+      } catch (error) {
+        log(`Java language support: ${String(error)}\n`)
+      }
+    }
+    return count
   }
 
   // Keeps the VM's copy of the source files up to date. A deleted folder is one change: the VM deletes what is in it.
@@ -88,8 +114,9 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
     }
     // A folder moved or unpacked in arrives as one event
     sources.onDidCreate((uri) => {
-      // The first file of the test folder makes it a source folder
-      if (uri.path.startsWith(`${tests}/`) && !current.includes('"src/test/java"')) refresh()
+      // The test folder becomes a source folder with its first file, or when a folder with it inside is moved in
+      const holdsTests = uri.path === tests || tests.startsWith(`${uri.path}/`) || uri.path.startsWith(`${tests}/`)
+      if (holdsTests && !sourcePaths.includes('src/test/java')) refresh()
       if (JAVA_FILE.test(uri.path)) write(uri)
       else void javaFilesIn(uri).then((changes) => send(changes), (error: unknown) => log(`Java language support: ${String(error)}\n`))
     })
@@ -108,9 +135,8 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         void settings()
           .then(async () => {
             // The language server can fetch the new settings before this, so new jars are written either way
-            const added = server ? await newLibraries() : []
-            for (const { path, data } of added) server?.addLibrary(path, data)
-            if (current !== before || added.length > 0) for (const listener of listeners) listener()
+            const added = server ? await writeNewLibraries(server) : 0
+            if (current !== before || added > 0) void notify()
           })
           .catch((error: unknown) => log(`Java language support: ${String(error)}\n`))
       }, REFRESH_DELAY_MS)
@@ -144,6 +170,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         request.exit(code)
       }
       written.clear()
+      const initial = await unwritten()
       const data = `/files/frcdevwasm/jdtls/${dataFolder(root.path)}`
       const clean = localStorage.getItem(CLEAN_KEY + dataFolder(root.path)) !== null
       early = []
@@ -161,7 +188,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         maxHeap: request.args.map((arg) => /^-Xmx(\d+[kmgt]?)$/i.exec(arg)?.[1]).find((size) => size !== undefined)?.toLowerCase(),
         // The first batch is applied before the server starts, so a deleted data folder is a fresh index
         files: [...(clean ? [{ path: data }] : []), ...(await javaFiles())],
-        libraries: await newLibraries(),
+        libraries: initial,
         onStdout: request.stdout,
         onOutput: request.stderr,
         onExit: exit
@@ -174,6 +201,9 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
       server = jdtls
       jdtls.changeFiles(early ?? [])
       early = undefined
+      for (const { path } of initial) written.add(path)
+      // A refresh while the VM started may have found jars that are not in it yet
+      await writeNewLibraries(jdtls)
       localStorage.removeItem(CLEAN_KEY + dataFolder(root.path))
       return {
         write: async (bytes) => jdtls.write(bytes),

@@ -77,7 +77,12 @@ export async function registerVscodeJava(api: typeof vscode, services: FrcServic
         "Don't Ask Again"
       )
       .then((choice) => {
-        if (choice === 'Turn On') void api.workspace.getConfiguration('wpilib').update(SETTING, true, api.ConfigurationTarget.Global)
+        if (choice === 'Turn On') {
+          // A workspace value would override the global one
+          const config = api.workspace.getConfiguration('wpilib')
+          const target = config.inspect<boolean>(SETTING)?.workspaceValue === undefined ? api.ConfigurationTarget.Global : api.ConfigurationTarget.Workspace
+          void Promise.resolve(config.update(SETTING, true, target)).catch((error: unknown) => log(`Java language support could not be turned on: ${String(error)}\n`))
+        }
         else if (choice) localStorage.setItem(DECLINED, 'true')
       })
   }

@@ -36,6 +36,7 @@ import {
   type SimHost,
   type SimStatus,
   type VendorJar,
+  type TestResolver,
   type VendorRequirement
 } from '@frc-dev-wasm/runtime'
 import type * as vscode from 'vscode'
@@ -256,7 +257,7 @@ export function createWpilibServices(host: FrcHost): FrcServices {
     if (stored) {
       write('UP-TO-DATE\n')
       reportDiagnostics(api, diagnostics, root, stored, () => undefined, 'src/main/java')
-      if (stored.jar) await writeGeneratedSources(api, root, stored.jar)
+      if (stored.jar) await writeGeneratedSources(api, root, stored.jar, host.log)
       if (finish) write(buildLine(true, started))
       const done = { result: stored, root, assets: rt, project, runtimeJars: jars.runtime }
       if (id === builds) lastBuild = done
@@ -270,7 +271,7 @@ export function createWpilibServices(host: FrcHost): FrcServices {
       result = await run
       reportDiagnostics(api, diagnostics, root, result, write, 'src/main/java')
       if (result.success && key) await storeBuild(api, root, key, result)
-      if (result.jar) await writeGeneratedSources(api, root, result.jar)
+      if (result.jar) await writeGeneratedSources(api, root, result.jar, host.log)
     } finally {
       if (key && compiling.get(key) === run) compiling.delete(key)
     }
@@ -399,7 +400,16 @@ export function createWpilibServices(host: FrcHost): FrcServices {
       // A project the build cannot read still gets WPILib
       const project = await loadRobotProject(workspaceFiles(api, folder), assets, basename(folder), { git: (args) => host.git(args, root) }).catch(failed)
       if (!project) return { assets, site: assets.wpilibClasspath, vendor: [] }
-      const vendor = await resolveProjectJars(project, (requirements) => vendors(year).resolve(requirements, host.log)).then((jars) => jars.compile, (error) => failed(error) ?? [])
+      const support = vendors(year)
+      const resolve: TestResolver['resolve'] = (requirements) => support.resolve(requirements, host.log)
+      const main = () => resolve([...project.vendor, ...project.libraries.compile])
+      // Test files also compile against testImplementation. The language server has one classpath for all source folders.
+      const withTests = () =>
+        resolveTestJars(project, project.test.framework, { resolve, managedVersions: (bom) => support.managedVersions(bom) }, []).then(
+          (jars) => jars.compile,
+          (error) => (failed(error), main())
+        )
+      const vendor = await (project.libraries.testCompile.length > 0 ? withTests() : main()).catch((error) => failed(error) ?? [])
       return { assets, site: [...project.classpath, ...assets.wpilibClasspath], vendor }
     },
 

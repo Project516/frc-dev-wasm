@@ -7,7 +7,7 @@
     "build": "node build.mjs"
   },
   "dependencies": {
-    "await-lock": "2.2.2",
+    "await-lock": "3.0.0",
     "buffer": "6.0.3",
     "events": "3.3.0",
     "expand-home-dir": "0.0.3",

@@ -64,8 +64,11 @@ export function connectAdapter(open: () => Promise<DapConnection>, onClosed: (er
   let writer: WritableStreamDefaultWriter<Uint8Array> | undefined
   let disposed = false
   let queue = Promise.resolve()
+  // A lost connection ends the session in the workbench, as a debug adapter that exits does
   const fail = (error?: unknown) => {
-    if (!disposed) onClosed(error)
+    if (disposed) return
+    for (const listener of [...listeners]) listener({ type: 'event', event: 'terminated', seq: 0 })
+    onClosed(error)
   }
   connection
     .then(async (open) => {

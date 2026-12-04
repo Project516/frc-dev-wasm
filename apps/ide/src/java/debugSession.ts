@@ -21,7 +21,6 @@ export async function startRobotDebug(api: typeof vscode, services: FrcServices,
   // One project per window, so the open folder is the project's
   const folder = api.workspace.workspaceFolders?.find((f) => f.uri.path === options.root) ?? api.workspace.workspaceFolders?.[0]
   if (!folder) throw new Error('Debug Robot Code needs an open robot project.')
-  const stopRobot = () => services.stop().catch((error: unknown) => console.error('Stopping the robot program failed', error))
   let session: vscode.DebugSession | undefined
   let ended = false
   const end = () => {
@@ -30,13 +29,18 @@ export async function startRobotDebug(api: typeof vscode, services: FrcServices,
   }
   if (!(await services.simulate({ root: options.root, gui: options.gui, reuseBuild: true, debugPort: ROBOT_DEBUG_PORT, onExit: end }))) throw new Error('The robot program did not start. See the WPILib terminal.')
   if (ended) return
+  let startListener: vscode.Disposable | undefined
   const started = new Promise<vscode.DebugSession>((resolve) => {
-    const listener = api.debug.onDidStartDebugSession((s) => {
+    startListener = api.debug.onDidStartDebugSession((s) => {
       if (s.configuration.name !== SESSION_NAME) return
-      listener.dispose()
+      startListener?.dispose()
       resolve(s)
     })
   })
+  const stopRobot = () => {
+    startListener?.dispose()
+    return services.stop().catch((error: unknown) => console.error('Stopping the robot program failed', error))
+  }
   // The robot waits for a debugger (suspend=y), so it is stopped when the attach fails in any way
   const attached = await Promise.resolve(
     api.debug.startDebugging(folder, { type: 'java', request: 'attach', name: SESSION_NAME, hostName: 'localhost', port: ROBOT_DEBUG_PORT })

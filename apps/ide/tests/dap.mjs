@@ -41,9 +41,13 @@ const closing = connectAdapter(
   async () => ({ readable: second.readable, writable: new WritableStream(), close() {} }),
   (error) => closed.push(error)
 )
+const events = []
+closing.onDidSendMessage((message) => events.push(message))
 await second.writable.close()
 await new Promise((r) => setTimeout(r, 50))
 assert.deepEqual(closed, [undefined])
+// The workbench ends the session on a terminated event
+assert.deepEqual(events, [{ type: 'event', event: 'terminated', seq: 0 }])
 closing.dispose()
 await new Promise((r) => setTimeout(r, 50))
 assert.deepEqual(closed, [undefined])

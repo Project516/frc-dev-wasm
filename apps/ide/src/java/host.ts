@@ -166,7 +166,9 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
     async debugAdapter(port) {
       const target = server
       if (!target) throw new Error('The Java language server is not running')
-      return connectAdapter(() => target.connect(port), (error) => (error ? log(`Java debugger: ${String(error)}\n`) : undefined))
+      // Connected before the adapter is returned, so a failed connection fails the start of the debug session
+      const connection = await target.connect(port)
+      return connectAdapter(async () => connection, (error) => (error ? log(`Java debugger: ${String(error)}\n`) : undefined))
     },
 
     async start(request: JavaServerRequest) {

@@ -71,12 +71,33 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
 
   const javaFiles = async () => (await Promise.all(SOURCE_FOLDERS.map((folder) => javaFilesIn(api.Uri.joinPath(root, folder))))).flat()
 
-  // The vendor jars not yet written to the running VM
-  async function newLibraries(): Promise<{ path: string; data: Uint8Array }[]> {
+  // The vendor jars not yet in the VM, with their bytes. One that cannot be read is logged and tried again next time.
+  async function unwritten(): Promise<{ path: string; data: Uint8Array }[]> {
     const fresh = [...vendorJars].filter(([path]) => !written.has(path))
-    const files = await Promise.all(fresh.map(async ([path, jar]) => ({ path, data: await jar.data() })))
-    for (const { path } of files) written.add(path)
-    return files
+    const read = await Promise.all(
+      fresh.map(([path, jar]) =>
+        jar.data().then(
+          (data) => ({ path, data }),
+          (error: unknown) => void log(`Java language support: ${String(error)}\n`)
+        )
+      )
+    )
+    return read.filter((file) => file !== undefined)
+  }
+
+  // Writes the jars not yet in the VM. Each counts as written only once its write succeeded.
+  async function writeNewLibraries(target: JdtlsServer): Promise<number> {
+    let count = 0
+    for (const { path, data } of await unwritten()) {
+      try {
+        target.addLibrary(path, data)
+        written.add(path)
+        count++
+      } catch (error) {
+        log(`Java language support: ${String(error)}\n`)
+      }
+    }
+    return count
   }
 
   // Keeps the VM's copy of the source files up to date. A deleted folder is one change: the VM deletes what is in it.
@@ -109,9 +130,8 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         void settings()
           .then(async () => {
             // The language server can fetch the new settings before this, so new jars are written either way
-            const added = server ? await newLibraries() : []
-            for (const { path, data } of added) server?.addLibrary(path, data)
-            if (current !== before || added.length > 0) void notify()
+            const added = server ? await writeNewLibraries(server) : 0
+            if (current !== before || added > 0) void notify()
           })
           .catch((error: unknown) => log(`Java language support: ${String(error)}\n`))
       }, REFRESH_DELAY_MS)
@@ -143,6 +163,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         request.exit(code)
       }
       written.clear()
+      const initial = await unwritten()
       early = []
       const loader = assets.jvmLoader
       const started = async () => JdtlsServer.start({
@@ -157,7 +178,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         // The JVM's own form, such as -Xmx2G
         maxHeap: request.args.map((arg) => /^-Xmx(\d+[kmgt]?)$/i.exec(arg)?.[1]).find((size) => size !== undefined)?.toLowerCase(),
         files: await javaFiles(),
-        libraries: await newLibraries(),
+        libraries: initial,
         onStdout: request.stdout,
         onOutput: request.stderr,
         onExit: exit
@@ -170,12 +191,9 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
       server = jdtls
       jdtls.changeFiles(early ?? [])
       early = undefined
-      // A refresh while the VM started may have found jars that are not in it yet. A failure leaves the server running;
-      // the jars stay unwritten, so the next refresh tries again.
-      await newLibraries().then(
-        (files) => files.forEach(({ path, data }) => jdtls.addLibrary(path, data)),
-        (error: unknown) => log(`Java language support: ${String(error)}\n`)
-      )
+      for (const { path } of initial) written.add(path)
+      // A refresh while the VM started may have found jars that are not in it yet
+      await writeNewLibraries(jdtls)
       return {
         write: async (bytes) => jdtls.write(bytes),
         // Removing the VM ends it without an exit code

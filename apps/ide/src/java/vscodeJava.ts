@@ -10,6 +10,7 @@ import { LifecyclePhase } from '@codingame/monaco-vscode-api/vscode/vs/workbench
 import { ExtensionHostKind } from '@codingame/monaco-vscode-extensions-service-override'
 import type * as vscode from 'vscode'
 import type { FrcServices } from '../frc/services'
+import { plainText } from '../plainText'
 import { javaDebugLoaded, rememberJavaDebug } from './debugEnabled'
 import { provideJavaDebugger } from './debugSession'
 import { createJavaHost } from './host'
@@ -78,13 +79,10 @@ export async function registerVscodeJava(api: typeof vscode, services: FrcServic
     const on = enabled()
     if (!on || !javaDebugLoaded) {
       // The debugger's workbench services load with the workbench, so a window that started without them reloads once
-      const reload = javaDebugLoaded ? '' : ' The window reloads once, and then Debug Robot Code works.'
-      const choice = await api.window.showInformationMessage(
-        on
-          ? 'Reload the window to use the Java debugger.'
-          : `Debug Robot Code needs Java language support. The first start takes about a minute and the language server uses over a gigabyte of memory.${reload}`,
-        on ? 'Reload' : 'Turn On'
-      )
+      let choice: string | undefined
+      if (on) choice = await api.window.showInformationMessage('Reload the window to use the Java debugger.', 'Reload')
+      else if (javaDebugLoaded) choice = await api.window.showInformationMessage('Debug Robot Code needs Java language support. The first start takes about a minute and the language server uses over a gigabyte of memory.', 'Turn On')
+      else choice = await api.window.showInformationMessage('Debug Robot Code needs Java language support. The first start takes about a minute and the language server uses over a gigabyte of memory. The window reloads once, and then Debug Robot Code works.', 'Turn On')
       if (!choice) return false
       if (!on) await turnOn().catch((error: unknown) => log(`Java language support could not be turned on: ${String(error)}\n`))
       if (!enabled()) return false
@@ -105,7 +103,7 @@ export async function registerVscodeJava(api: typeof vscode, services: FrcServic
       })
       return true
     } catch (error) {
-      void api.window.showErrorMessage(`The Java debugger could not start: ${String(error)}`)
+      void api.window.showErrorMessage(plainText(`The Java debugger could not start: ${String(error)}`))
       return false
     }
   })

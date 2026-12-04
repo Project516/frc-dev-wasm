@@ -45,7 +45,7 @@ function check(name, ok, detail = '') {
 const seconds = (since) => `${((Date.now() - since) / 1000).toFixed(1)} s`
 
 const NAME = 'DebugBot'
-// Line 9 is the breakpoint, in a method that robotPeriodic calls with the tick count
+// Line 16 is the breakpoint, where robotPeriodic calls a method with the tick count
 const ROBOT = `package first.robot;
 
 import org.wpilib.framework.TimedRobot;
@@ -68,7 +68,7 @@ public class Robot extends TimedRobot {
   }
 }
 `
-const BREAKPOINT_LINE = 9
+const BREAKPOINT_LINE = 16
 const FLAG = 'frc-dev-wasm.javaDebug'
 
 const server = process.env.SMOKE_URL ? undefined : await preview({ root, appType: 'mpa', preview: { port: 4178, strictPort: false, open: false } })
@@ -185,41 +185,86 @@ try {
   await page.waitForFunction(() => document.querySelector('.monaco-editor .debug-top-stack-frame-line') !== null, undefined, { timeout: 120_000, polling: 500 })
   check('the robot program stops at the breakpoint', true, seconds(started))
   await page.screenshot({ path: join(results, 'java-debug-stopped.png') })
-  check('the Call Stack shows the main thread paused on the breakpoint', /PAUSED ON BREAKPOINT/.test(await page.locator('.debug-pane').allInnerTexts().then((t) => t.join('\n'))))
+  const panes = () => page.locator('.debug-pane').allInnerTexts().then((t) => t.join('\n'))
+  check('the Call Stack shows the main thread paused on the breakpoint', /PAUSED ON BREAKPOINT/.test(await panes()))
 
-  // The Variables view lists the arguments and locals of the frame, with the value of each. The first scope is open by default.
-  const variable = (name) => page.locator('.debug-pane .monaco-list-row', { hasText: new RegExp(`^${name}\\b`) })
-  const value = async (name) => (await variable(name).first().innerText().catch(() => '')).replace(/\s+/g, ' ').trim()
-  const local = page.locator('.debug-pane .monaco-list-row', { hasText: /^Local$/ }).first()
-  await local.waitFor({ timeout: 60_000 })
-  if ((await local.getAttribute('aria-expanded')) === 'false') await local.click()
-  await variable('n').first().waitFor({ timeout: 60_000 })
-  check('the Variables view shows the argument n with the value of the first tick', (await value('n')) === 'n = 1', await value('n'))
+  // The Variables view lists the arguments and locals of the frame, with the value of each. The first scope is open by default,
+  // but a new frame can show it closed.
+  const variable = (name) => page.locator('.debug-pane .monaco-list-row', { hasText: new RegExp(`^${name}\\b`) }).first()
+  const value = async (name) => (await variable(name).innerText().catch(() => '')).replace(/\s+/g, ' ').trim()
+  const showLocals = async () => {
+    const local = page.locator('.debug-pane .monaco-list-row', { hasText: /^Local$/ }).first()
+    await local.waitFor({ timeout: 60_000 })
+    if ((await local.getAttribute('aria-expanded')) === 'false') await local.click()
+  }
+  // The call stack of the paused thread, whose row starts closed
+  const showFrames = async () => {
+    const thread = page.locator('.debug-pane .monaco-list-row', { hasText: /^Thread \[main\]/ }).first()
+    const twistie = thread.locator('.monaco-tl-twistie.collapsed')
+    if ((await twistie.count()) > 0) await twistie.first().click()
+  }
+  const frames = async () => {
+    await showFrames()
+    return page
+      .locator('.debug-pane .monaco-list-row', { hasText: /Robot\.\w+\(/ })
+      .first()
+      .innerText({ timeout: 5_000 })
+      .then((text) => text.replace(/\s+/g, ' ').trim(), () => '')
+  }
+  const topFrameIs = async (prefix) => {
+    for (let i = 0; i < 120; i++) {
+      if ((await frames()).startsWith(prefix)) return
+      await page.waitForTimeout(500)
+    }
+    throw new Error(`the top frame is not ${prefix}: ${await frames()}`)
+  }
+  await showLocals()
+  await variable('this').waitFor({ timeout: 60_000 })
+  await topFrameIs('Robot.robotPeriodic(')
+  check('the Call Stack shows the frame of robotPeriodic on top', true)
 
-  // The Debug Console evaluates an expression in the stopped frame
-  await page.locator('.panel .action-label', { hasText: 'Debug Console' }).first().click()
-  await page.locator('.repl .repl-input-wrapper .monaco-editor').first().click()
-  await page.keyboard.type('n * 10')
-  await page.keyboard.press('Enter')
-  await page.waitForFunction(() => [...document.querySelectorAll('.repl .monaco-list-row')].some((row) => /^\s*10\s*$/.test(row.textContent ?? '')), undefined, { timeout: 60_000, polling: 500 })
-  check('the Debug Console evaluates n * 10 to 10', true)
+  // The Debug Console evaluates an expression in the stopped frame: ticks has been incremented to 1
+  // The program may still be running when the expression is sent, so it is sent again until the result shows
+  const evaluate = async (expression, result) => {
+    await page.locator('.panel .action-label', { hasText: 'Debug Console' }).first().click()
+    for (let attempt = 0; ; attempt++) {
+      await page.locator('.repl .repl-input-wrapper .monaco-editor').first().click()
+      await page.keyboard.type(expression)
+      await page.keyboard.press('Enter')
+      const shown = await page.waitForFunction((want) => [...document.querySelectorAll('.repl .monaco-list-row')].some((row) => (row.textContent ?? '').trim() === want), result, { timeout: 10_000, polling: 500 }).then(() => true, () => false)
+      if (shown) return
+      if (attempt >= 5) throw new Error(`the Debug Console did not evaluate ${expression} to ${result}`)
+    }
+  }
+  await evaluate('ticks * 10', '10')
+  check('the Debug Console evaluates ticks * 10 to 10', true)
+
+  // Step Into enters square, whose argument is the Variables view's local
+  await toolbar.locator('.codicon-debug-step-into').click()
+  await topFrameIs('Robot.square(')
+  await showLocals()
+  await variable('n').waitFor({ timeout: 60_000 })
+  check('Step Into enters the called method and the Variables view shows its argument n', (await value('n')) === 'n = 1' && /^Robot\.square\(/.test(await frames()), `${await value('n')}, ${await frames()}`)
+
+  // Step Over moves to the next line, where result has a value
+  await toolbar.locator('.codicon-debug-step-over').click()
+  await variable('result').waitFor({ timeout: 60_000 })
+  check('Step Over moves to the next line and the Variables view shows result', (await value('result')) === 'result = 1', await value('result'))
+
+  // An expression evaluated after a step runs a method call in the program, which stepping must not have left a request on
+  await evaluate('result * 100', '100')
+  check('the Debug Console evaluates an expression after a step', true)
+
+  // Step Out returns to the caller
+  await toolbar.locator('.codicon-debug-step-out').click()
+  await topFrameIs('Robot.robotPeriodic(')
+  check('Step Out returns to robotPeriodic', true)
 
   // Continue runs on to the next period, which stops at the breakpoint again with the next tick
   await toolbar.locator('.codicon-debug-continue').click()
-  await page.waitForFunction(
-    () => [...document.querySelectorAll('.debug-pane .monaco-list-row')].some((row) => /^n\s*=\s*2$/.test((row.textContent ?? '').replace(/\s+/g, ' ').trim())),
-    undefined,
-    { timeout: 60_000, polling: 500 }
-  )
+  await topFrameIs('Robot.robotPeriodic(')
+  await evaluate('ticks', '2')
   check('Continue resumes the program, which stops at the breakpoint again with the next tick', true)
-
-  if (!process.env.TMP_SKIP_STEP) {
-    // Step Over moves to the next line, where result has a value
-    await toolbar.locator('.codicon-debug-step-over').click()
-    await variable('result').first().waitFor({ timeout: 60_000 })
-    check('Step Over moves to the next line and the Variables view shows result for the second tick', (await value('result')) === 'result = 4', await value('result'))
-
-  }
 
   // Disconnect, which is Stop for an attached session, ends the session and the robot program. Each JVM is a hidden frame:
   // the compiler's, the language server's and the robot program's, which goes with the program.

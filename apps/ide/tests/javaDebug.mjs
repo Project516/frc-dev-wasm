@@ -310,8 +310,9 @@ try {
     await page.keyboard.press('Control+S')
   }
   await editLine(9, '    int result = n * n + 1000;')
-  // One press once the save is written, while the language server may still be building the file
-  await page.locator('.tab.active.dirty').waitFor({ state: 'detached', timeout: 30_000 })
+  // One press right after Control+S, while the save waits for the language server's willSaveWaitUntil. The button waits
+  // for the save and the build.
+  await page.waitForTimeout(300)
   const pressed = Date.now()
   await hotCodeReplace.click({ timeout: 60_000 })
   const reloaded = page.locator('.statusbar-item', { hasText: /changed class.* reloaded/ })

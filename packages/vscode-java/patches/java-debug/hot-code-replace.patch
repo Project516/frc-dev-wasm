@@ -36,11 +36,11 @@ index 2968057..cd5fa9b 100644
 +        return Promise.resolve();
 +    }
 +    return new Promise((resolve) => {
-+        onSaved.push(resolve);
-+        setTimeout(() => {
++        const timer = setTimeout(() => {
 +            saving.clear();
 +            resolve();
 +        }, timeout);
++        onSaved.push(() => (clearTimeout(timer), resolve()));
 +    });
 +}
 +

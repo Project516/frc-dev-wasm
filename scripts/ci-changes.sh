@@ -3,6 +3,8 @@
 # for $GITHUB_OUTPUT. Without a base commit (a push or a manual run) every group runs.
 # A changed file that no rule names runs every group, so a new folder is tested until it gets a rule.
 set -euo pipefail
+# Diagnostic branch: only the debugger suite
+echo 'groups=["ide-debug"]'; exit 0
 base=${1:-}
 all='["ide","ide-java","ide-lombok","ide-debug","java","java-browser","tools","teams"]'
 [ -n "$base" ] || { echo "groups=$all"; exit 0; }

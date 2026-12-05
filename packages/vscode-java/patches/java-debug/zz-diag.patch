@@ -1,0 +1,30 @@
+diff --git a/src/extension.ts b/src/extension.ts
+index a47af96..93770ac 100644
+--- a/src/extension.ts
++++ b/src/extension.ts
+@@ -209,12 +209,14 @@ function specifyProgramArguments(context: vscode.ExtensionContext): Thenable<str
+ 
+ // Documents being saved. A save writes the file once the willSaveWaitUntil participants are done, which can take their
+ // 1.5 second timeout when the language server is busy.
++const diag = (text: string) => console.log(`[diag ${(performance.now() / 1000).toFixed(2)}] java-debug ${text}`);
+ const saving: Set<string> = new Set();
+ let onSaved: Array<() => void> = [];
+ 
+ function trackSaves(context: vscode.ExtensionContext) {
+-    context.subscriptions.push(vscode.workspace.onWillSaveTextDocument((event) => saving.add(event.document.uri.toString())));
++    context.subscriptions.push(vscode.workspace.onWillSaveTextDocument((event) => (diag(`onWillSave ${event.document.uri.toString()} reason ${event.reason}`), saving.add(event.document.uri.toString()))));
+     context.subscriptions.push(vscode.workspace.onDidSaveTextDocument((document) => {
++        diag(`onDidSave ${document.uri.toString()}`);
+         saving.delete(document.uri.toString());
+         if (saving.size === 0) {
+             onSaved.forEach((resolve) => resolve());
+@@ -258,7 +260,9 @@ async function applyHCR(hcrStatusBar: NotificationBar) {
+     // language server in the browser can take longer for. The build request goes after the didSave of a save in progress.
+     try {
+         hcrStatusBar.show("$(sync~spin)Compiling...");
++        diag(`applyHCR saving=${JSON.stringify([...saving])} workbench pending=${JSON.stringify((globalThis as any).frcDevWasmDiagPending?.())} dirty=${JSON.stringify(vscode.workspace.textDocuments.filter((d) => d.isDirty).map((d) => d.uri.toString()))}`);
+         await savesDone(10 * 1000);
++        diag("savesDone resolved");
+         await commands.executeJavaExtensionCommand(commands.JAVA_BUILD_WORKSPACE, JSON.stringify({
+             isFullBuild: false
+         }));

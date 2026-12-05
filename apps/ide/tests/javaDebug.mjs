@@ -81,7 +81,8 @@ const page = await context.newPage()
 const errors = []
 page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
 page.on('console', (m) => {
-  if (process.env.JAVA_DEBUG) console.log(`[console ${m.type()}] ${m.text().slice(0, 500)}`)
+  if (m.text().startsWith('[diag')) console.log(m.text().slice(0, 900))
+  else if (process.env.JAVA_DEBUG) console.log(`[console ${m.type()}] ${m.text().slice(0, 500)}`)
   if (m.type() === 'error') errors.push(`console: ${m.text().slice(0, 300)}`)
 })
 
@@ -309,10 +310,14 @@ try {
     await page.keyboard.type(text)
     await page.keyboard.press('Control+S')
   }
+  const mark = (text) => page.evaluate((t) => console.log(`[diag ${(performance.now() / 1000).toFixed(2)}] TEST ${t}`), text)
+  await mark('typing edit')
   await editLine(9, '    int result = n * n + 1000;')
+  await mark('Control+S sent')
   // One press right after Control+S, while the save waits for the language server's willSaveWaitUntil. The button waits
   // for the save and the build.
   await page.waitForTimeout(300)
+  await mark('pressing')
   const pressed = Date.now()
   await hotCodeReplace.click({ timeout: 60_000 })
   const reloaded = page.locator('.statusbar-item', { hasText: /changed class.* reloaded/ })
@@ -323,6 +328,7 @@ try {
     async () => ((await reloaded.count()) > 0 ? 'reloaded' : (await obsolete.count()) > 0 ? 'obsolete methods' : 'no changed classes'),
     () => 'no result'
   )
+  await mark(`outcome: ${outcome}`)
   if (outcome === 'obsolete methods') await obsolete.locator('.monaco-button', { hasText: /^No$/ }).first().click()
   check('one hot code replace press after a save replaces the class', outcome === 'reloaded' || outcome === 'obsolete methods', `${outcome}, ${seconds(pressed)}`)
   await topFrameIs('Robot.square(')

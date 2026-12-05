@@ -87,7 +87,11 @@ tools_ide() { run pnpm --filter @frc-dev-wasm/sim-gui test; ide tools; }
 case "${1:?group: ide, ide-java, ide-lombok, ide-debug, java, java-browser, tools or teams}" in
   ide) lanes ide_workbench ide_terminal ide_accounts ;;
   ide-java) ide java-language ;;
-  ide-lombok) ide java-lombok ;;
+  ide-lombok)
+    # Temporary: 3 lanes at a time, twice each, without a second try; two lanes on a page slowed 4 times
+    diag() { for i in 1 2; do echo "=== $1 run $i"; if env ${2:+JAVA_CPU_THROTTLE=$2} pnpm --filter @frc-dev-wasm/ide test:java-lombok; then echo "DIAG $1/$i pass"; else echo "DIAG $1/$i FAIL"; fi; done; }
+    diag1() { diag diag1; }; diag2() { diag diag2 4; }; diag3() { diag diag3 4; }
+    lanes diag1 diag2 diag3 ;;
   ide-debug) ide java-debug ;;
   java) lanes java_shim java_git ;;
   java-browser) lanes java_projects java_junit java_maven ;;

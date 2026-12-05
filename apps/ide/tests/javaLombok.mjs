@@ -122,6 +122,8 @@ const url = process.env.SMOKE_URL ?? server.resolvedUrls?.local[0]
 const browser = await chromium.launch({ headless: true })
 const context = await browser.newContext({ viewport: { width: 1400, height: 850 } })
 const page = await context.newPage()
+// Temporary: a slow page, to bring out a client timing race
+if (process.env.JAVA_CPU_THROTTLE) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.JAVA_CPU_THROTTLE) })
 const errors = []
 page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
 page.on('console', (m) => {
@@ -309,7 +311,7 @@ try {
   await page.screenshot({ path: join(results, 'java-lombok-failure.png') }).catch(() => {})
   console.log(`problems: ${JSON.stringify(await problems().catch(() => []))}`)
 } finally {
-  if (failures.length > 0) await printDiagnosticsReport(page)
+  await printDiagnosticsReport(page)
   if (errors.length > 0) console.log(`browser errors (${errors.length}):\n${errors.slice(0, 20).join('\n')}`)
   await browser.close()
   await server?.close()

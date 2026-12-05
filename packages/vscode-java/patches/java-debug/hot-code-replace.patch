@@ -1,5 +1,5 @@
 diff --git a/src/extension.ts b/src/extension.ts
-index 2968057..cd5fa9b 100644
+index 2968057..02a01ed 100644
 --- a/src/extension.ts
 +++ b/src/extension.ts
 @@ -74,6 +74,7 @@ function initializeExtension(_operationId: string, context: vscode.ExtensionCont
@@ -10,12 +10,13 @@ index 2968057..cd5fa9b 100644
      initializeCodeLensProvider(context);
      initializeThreadOperations(context);
      subscribeToJavaExtensionEvents();
-@@ -206,6 +207,36 @@ function specifyProgramArguments(context: vscode.ExtensionContext): Thenable<str
+@@ -206,6 +207,40 @@ function specifyProgramArguments(context: vscode.ExtensionContext): Thenable<str
      });
  }
  
 +// Documents being saved. A save writes the file once the willSaveWaitUntil participants are done, which can take their
-+// 1.5 second timeout when the language server is busy.
++// 1.5 second timeout when the language server is busy. VS Code skips the will-save listeners after one that times out,
++// so the workbench's own list of saves in progress (frcDevWasmJava.pendingSaves) is added at the press.
 +const saving: Set<string> = new Set();
 +let onSaved: Array<() => void> = [];
 +
@@ -32,6 +33,9 @@ index 2968057..cd5fa9b 100644
 +
 +// A failed save never ends, so it is forgotten after the timeout
 +function savesDone(timeout: number): Promise<void> {
++    for (const uri of (globalThis as any).frcDevWasmJava?.pendingSaves?.() ?? []) {
++        saving.add(uri);
++    }
 +    if (saving.size === 0) {
 +        return Promise.resolve();
 +    }
@@ -47,7 +51,7 @@ index 2968057..cd5fa9b 100644
  async function applyHCR(hcrStatusBar: NotificationBar) {
      const debugSession: vscode.DebugSession | undefined = vscode.debug.activeDebugSession;
      if (!debugSession) {
-@@ -223,17 +254,16 @@ async function applyHCR(hcrStatusBar: NotificationBar) {
+@@ -223,17 +258,18 @@ async function applyHCR(hcrStatusBar: NotificationBar) {
          return;
      }
  
@@ -64,10 +68,12 @@ index 2968057..cd5fa9b 100644
 -        }
 +    // Also with autobuild on: redefineClasses waits at most 10 seconds for the build of the saved file, which the
 +    // language server in the browser can take longer for. The build request goes after the didSave of a save in progress.
++    // It goes through java.execute.workspaceCommand: the server registers its commands with the client once, sometimes
++    // before it has read the debugger's, so vscode.java.buildWorkspace may not be a client command.
 +    try {
 +        hcrStatusBar.show("$(sync~spin)Compiling...");
 +        await savesDone(10 * 1000);
-+        await commands.executeJavaExtensionCommand(commands.JAVA_BUILD_WORKSPACE, JSON.stringify({
++        await commands.executeJavaLanguageServerCommand(commands.JAVA_BUILD_WORKSPACE, JSON.stringify({
 +            isFullBuild: false
 +        }));
 +    } catch (err) {

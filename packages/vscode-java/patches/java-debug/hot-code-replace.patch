@@ -1,0 +1,31 @@
+diff --git a/src/extension.ts b/src/extension.ts
+index 2968057..a59d947 100644
+--- a/src/extension.ts
++++ b/src/extension.ts
+@@ -223,17 +223,15 @@ async function applyHCR(hcrStatusBar: NotificationBar) {
+         return;
+     }
+ 
+-    const autobuildConfig: vscode.WorkspaceConfiguration = vscode.workspace.getConfiguration("java.autobuild");
+-    if (!autobuildConfig.enabled) {
+-        // If autobuild is disabled, force an incremental build before HCR.
+-        try {
+-            hcrStatusBar.show("$(sync~spin)Compiling...");
+-            await commands.executeJavaExtensionCommand(commands.JAVA_BUILD_WORKSPACE, JSON.stringify({
+-                isFullBuild: false
+-            }));
+-        } catch (err) {
+-            // do nothing.
+-        }
++    // Also with autobuild on: redefineClasses waits at most 10 seconds for the build of the saved file, which the
++    // language server in the browser can take longer for
++    try {
++        hcrStatusBar.show("$(sync~spin)Compiling...");
++        await commands.executeJavaExtensionCommand(commands.JAVA_BUILD_WORKSPACE, JSON.stringify({
++            isFullBuild: false
++        }));
++    } catch (err) {
++        // do nothing.
+     }
+ 
+     hcrStatusBar.show("$(sync~spin)Applying code changes...");

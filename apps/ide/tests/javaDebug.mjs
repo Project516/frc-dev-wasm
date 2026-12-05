@@ -310,18 +310,20 @@ try {
     await page.keyboard.press('Control+S')
   }
   await editLine(9, '    int result = n * n + 1000;')
-  // The build of the saved file takes a moment, and a replace before it is done changes nothing, so the button is pressed
-  // again until the method runs with the new body
-  const newResult = `result = ${tick * tick + 1000}`
-  for (let attempt = 0; attempt < 12 && (await value('result')) !== newResult; attempt++) {
-    await page.waitForTimeout(3_000)
-    await hotCodeReplace.click({ timeout: 60_000 })
-    await topFrameIs('Robot.square(')
-    await page.waitForTimeout(1_000)
-    await toolbar.locator('.codicon-debug-step-over').click()
-    await variable('result').waitFor({ timeout: 60_000 })
-    for (let i = 0; i < 20 && (await value('result')) === 'result = 0'; i++) await page.waitForTimeout(250)
-  }
+  // One press, while the language server may still be building the saved file. VS Code sends it the file change 250 ms
+  // after the save.
+  await page.waitForTimeout(1_000)
+  const pressed = Date.now()
+  await hotCodeReplace.click({ timeout: 60_000 })
+  const reloaded = page.locator('.statusbar-item', { hasText: /changed class.* reloaded/ })
+  const noChanges = page.locator('.notification-toast', { hasText: 'Cannot find any changed classes' })
+  const replaced = await reloaded.or(noChanges).first().waitFor({ timeout: 120_000 }).then(() => reloaded.count(), () => 0)
+  check('one hot code replace press after a save replaces the class', replaced > 0, replaced > 0 ? seconds(pressed) : (await noChanges.count()) > 0 ? 'no changed classes' : 'no result')
+  await topFrameIs('Robot.square(')
+  await page.waitForTimeout(1_000)
+  await toolbar.locator('.codicon-debug-step-over').click()
+  await variable('result').waitFor({ timeout: 60_000 })
+  for (let i = 0; i < 20 && (await value('result')) === 'result = 0'; i++) await page.waitForTimeout(250)
   check('hot code replace runs the edited method body', (await value('result')) === `result = ${tick * tick + 1000}`, `${await value('result')}, ${await frames()}`)
 
   // A data breakpoint stops the program when a field is written, which java-debug asks the VM for as field watchpoints

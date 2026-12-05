@@ -672,7 +672,7 @@ public final class DriverStationData {
     return dsAttached.get() ? liveControlWord() : 0;
   }
 
-  /** What DriverStation.isEnabled reads, without its ReentrantLock, which is slow on CheerpJ. */
+  /** What DriverStation.isEnabled reads, without its ReentrantLock, which costs 8 monitors on java-web. */
   public boolean robotEnabled() {
     return (controlWord() & (ENABLED_MASK | DS_ATTACHED_MASK)) == (ENABLED_MASK | DS_ATTACHED_MASK);
   }

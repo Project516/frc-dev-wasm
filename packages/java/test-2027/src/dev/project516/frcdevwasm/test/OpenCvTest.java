@@ -8,6 +8,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
+import dev.project516.frcdevwasm.shim.vendor.opencv.core.MatImpl;
 import org.opencv.calib3d.Calib3d;
 import org.opencv.core.Core;
 import org.opencv.core.CvType;
@@ -125,6 +126,15 @@ public final class OpenCvTest {
       MatOfPoint2f points = new MatOfPoint2f(new Point(1, 2), new Point(3, 4));
       Tests.eq(2, points.toArray().length, "point vector");
       Tests.eq(4.0, points.toArray()[1].y, "point y");
+    });
+
+    t.test("a Mat that nothing holds is deleted", () -> {
+      long handle = new Mat(2, 2, CvType.CV_8UC1).nativeObj;
+      for (int i = 0; i < 100 && MatImpl.MATS.containsKey(handle); i++) {
+        System.gc();
+        Thread.sleep(10);
+      }
+      Tests.check(!MatImpl.MATS.containsKey(handle), "the Cleaner deleted the Mat");
     });
 
     t.test("cvtColor converts between gray, BGR and RGB", () -> {

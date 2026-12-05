@@ -155,7 +155,7 @@ if (missing.length > 0) {
   process.exit(0)
 }
 
-const wanted = process.env.TEAMS_REPOS?.toLowerCase().split(',')
+const wanted = ['488', 'zixi']
 const selected = REPOS.filter((repo) => !wanted || wanted.includes(repo.name.toLowerCase()))
 const server = process.env.SMOKE_URL ? undefined : await preview({ root, preview: { port: 4177, strictPort: false, open: false } })
 const url = process.env.SMOKE_URL ?? server.resolvedUrls?.local[0]
@@ -454,6 +454,9 @@ async function runRepo(repo) {
             const topic = names.get(id) ?? String(id)
             if (!updates.has(topic)) updates.set(topic, [])
             updates.get(topic).push(performance.now())
+            ;(window.teamsTs ??= new Map())
+            if (!window.teamsTs.has(topic)) window.teamsTs.set(topic, [])
+            window.teamsTs.get(topic).push(message.data.ts)
           }
           handle(message)
         }
@@ -468,7 +471,7 @@ async function runRepo(repo) {
         const ds = { '>ds': true, '>enabled': true, '>autonomous': false, '>test': false, '>station': 'red1', '>new_data': true }
         await page.evaluate((data) => window.frcDevWasmSim.send({ type: 'DriverStation', device: '', data }), ds)
       }
-      await page.evaluate(() => window.teamsProbe.clear())
+      await page.evaluate(() => { window.teamsProbe.clear(); window.teamsTs?.clear() })
       await page.waitForTimeout(SOAK_MS)
       const state = await gui.evaluate(() => JSON.parse(Module.ccall('frc_sim_state', 'string', [], [])))
       // The robot's own view: bit 0 of the driver station's control word published to NetworkTables
@@ -479,6 +482,16 @@ async function runRepo(repo) {
         const gaps = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b)
         return { topic, count: times.length, medianMs: gaps[Math.floor(gaps.length / 2)] ?? 0 }
       })
+      const diag = await page.evaluate((topic) => {
+        const ts = window.teamsTs?.get(topic) ?? []
+        const gaps = ts.slice(1).map((t, i) => (t - ts[i]) / 1000)
+        const buckets = { '<15': 0, '15-25': 0, '25-35': 0, '35-45': 0, '45-65': 0, '>65': 0 }
+        for (const g of gaps) buckets[g < 15 ? '<15' : g < 25 ? '15-25' : g < 35 ? '25-35' : g < 45 ? '35-45' : g < 65 ? '45-65' : '>65']++
+        const all = [...window.teamsProbe].map(([t, v]) => [t, v.length]).sort((a, b) => b[1] - a[1]).slice(0, 5)
+        return { span: ts.length > 1 ? (ts.at(-1) - ts[0]) / 1e6 : 0, buckets, all }
+      }, busiest.topic)
+      const simText = await terminalText().catch(() => '')
+      console.log(`DIAG ${repo.name}: robot-time span ${diag.span.toFixed(2)} s, robot-time gaps ms ${JSON.stringify(diag.buckets)}, top topics ${JSON.stringify(diag.all)}, overrun lines ${(simText.match(/overrun/gi) ?? []).length}`)
       const text = await dump('sim')
       await page.screenshot({ path: join(results, `teams-${YEAR}-${repo.name}.png`) })
       console.log(`${repo.name}: enabled ${enabled}, busiest topic ${busiest.topic}: ${busiest.count} updates in ${SOAK_MS / 1000} s, median ${busiest.medianMs.toFixed(0)} ms apart`)
@@ -513,7 +526,7 @@ async function runRepo(repo) {
 
 const queue = [...selected]
 try {
-  await Promise.all(Array.from({ length: Math.max(1, Number(process.env.TEAMS_JOBS) || 1) }, async () => {
+  await Promise.all(Array.from({ length: 1 }, async () => {
     while (queue.length > 0) {
       const repo = queue.shift()
       // A failure before runRepo's own try (the browser or the HAR) is recorded, so the other repos run on

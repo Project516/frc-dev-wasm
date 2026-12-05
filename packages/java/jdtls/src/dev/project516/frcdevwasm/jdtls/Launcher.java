@@ -56,11 +56,12 @@ public final class Launcher {
     throw new IllegalArgumentException("missing " + name);
   }
 
+  // The page holds messages to the server until this asks for the next batch, so no failure may end the loop
   private static void syncForever() {
     for (;;) {
       try {
         apply(files());
-      } catch (IOException e) {
+      } catch (Throwable e) {
         e.printStackTrace();
       }
     }

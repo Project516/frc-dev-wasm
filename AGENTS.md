@@ -321,6 +321,16 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   `frcDevWasmJava.cleanWorkspace` (a patch): the host sets a flag in `localStorage`, and the next start deletes the
   project's `-data` folder in the first batch of files, before the server starts.
   `pnpm --filter @frc-dev-wasm/ide test:java-language` tests it.
+  Lombok runs in the server as on the desktop: vscode-java puts `-javaagent:<the vsix's lombok/ jar>` (Lombok 1.18.39-4050)
+  in the server's arguments while `java.jdt.ls.lombokSupport.enabled` is on, its default. The host (`host.ts`) passes
+  it to the server's VM as `javaAgents` (`JvmOptions`, `cheerpjInit`) only when the project has Lombok (a jar on its
+  class path), since java-web calls its `premain` and runs its class file transformers on each class a Java class loader
+  defines, Equinox's bundle loaders included. A project that adds Lombok gets the agent at the next start. The processors the site
+  serves (Lombok among them, `RobotProject.processors`) are on the server's class path, so `@Getter` and its generated
+  methods resolve. The agent costs the server start and memory no more than the noise between runs
+  (`pnpm --filter @frc-dev-wasm/ide test:java-lombok`, `LOMBOK_AGENT=off` for the comparison). Eclipse's
+  `@ExtensionMethod` handler resolves each call on its own, so it does not have javac's quadratic cost
+  (`scripts/patch-lombok.mjs`): 100 and 400 calls in one method are analyzed in the same time.
   The Debugger for Java (vscode-java-debug 0.59.0, a third extension of the package) runs with them. Its adapter is the
   `com.microsoft.java.debug.plugin` bundle in the language server (`contributes.javaExtensions`, as Project Manager's
   plugin), whose JDI is Eclipse's on the JDK's `jdk.jdi` module. The extension's `DebugAdapterServer` (a TCP port) is
@@ -478,7 +488,7 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   changed is rebuilt. It runs `scripts/check-dist.sh` first, which refuses a dist without every
   separately built part. `.github/workflows/deploy-proxy.yml` deploys the proxy Worker when its code changes.
 - CI: `.github/workflows/ci.yml` runs the type checks and Node-only tests, and on each pull request (and a
-  manual run) the suites in parallel groups (`scripts/ci-suites.sh ide|ide-java|ide-debug|java|java-browser|tools|teams`), each job
+  manual run) the suites in parallel groups (`scripts/ci-suites.sh ide|ide-java|ide-lombok|ide-debug|java|java-browser|tools|teams`), each job
   running `pnpm build:all` with the same cache first. On CI (`CI` set) a group's lanes, its suites split into a few
   lists of about the same length, run at the same time, each lane's output printed when it ends; elsewhere they run one
   after another. Suites that run at the same time must not share files or fixed ports. The `teams` group (real team projects) reports without failing the run, and a team suite that fails runs again with only the repos that failed.

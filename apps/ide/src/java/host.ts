@@ -16,6 +16,7 @@ const JAVA_FILE = /\.java$/
 // What java-web reports as os.arch is not one that Equinox knows, so it does not pick its native-capable bundles
 const PLATFORM_PROPERTIES = ['osgi.arch=x86_64', 'osgi.os=linux', 'org.osgi.framework.processor=x86-64', 'org.osgi.framework.os.name=Linux']
 const REFRESH_DELAY_MS = 2000
+const LOMBOK_JAR = /(^|\/)lombok-[^/]*\.jar$/
 
 // `--add-opens module/package=target` is a JVM option. In java-web it is a system property, as in ROBOT_JVM_PROPERTIES.
 const addOpens = (args: string[]) =>
@@ -47,6 +48,8 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
   let server: JdtlsServer | undefined
   let current = ''
   let sourcePaths: string[] = []
+  // Lombok's agent runs only for a project that has Lombok: it sees every class that the server loads
+  let usesLombok = false
   // Changes seen while the server starts, sent once it runs
   let early: WorkspaceChange[] | undefined
   const send = (changes: WorkspaceChange[]) => (server ? server.changeFiles(changes) : early?.push(...changes))
@@ -67,6 +70,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
     }
     current = JSON.stringify(result)
     sourcePaths = result.sourcePaths
+    usesLombok = libraries.site.some((jar) => LOMBOK_JAR.test(jar))
     return result
   }
 
@@ -203,6 +207,8 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         // The configuration folder is rewritten at every start. The data folder keeps the language server's index of the
         // project and the JDK between visits.
         args: ['-configuration', '/tmp/jdtls-configuration', '-data', data],
+        // Lombok's agent is in the Java extension's folder, a path of the VM as well
+        javaAgents: usesLombok ? request.args.filter((arg) => arg.startsWith('-javaagent:')).map((arg) => arg.slice('-javaagent:'.length)) : [],
         // The site's base folder, which has the java-web.list files
         listingRoot: appPath(new URL(import.meta.env.BASE_URL, window.location.href)),
         // The JVM's own form, such as -Xmx2G

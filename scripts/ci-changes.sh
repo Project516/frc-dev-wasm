@@ -4,7 +4,7 @@
 # A changed file that no rule names runs every group, so a new folder is tested until it gets a rule.
 set -euo pipefail
 base=${1:-}
-all='["ide","ide-java","ide-debug","java","java-browser","tools","teams"]'
+all='["ide","ide-java","ide-lombok","ide-debug","java","java-browser","tools","teams"]'
 [ -n "$base" ] || { echo "groups=$all"; exit 0; }
 
 # Outside the loop, so set -e stops on a bad base instead of reporting no changes
@@ -44,8 +44,8 @@ while IFS= read -r file; do
 done <<< "$changed"
 
 groups=()
-# The IDE suites are three groups (scripts/ci-suites.sh)
-[ $ide = 1 ] && groups+=('"ide"' '"ide-java"' '"ide-debug"')
+# The IDE suites are four groups (scripts/ci-suites.sh)
+[ $ide = 1 ] && groups+=('"ide"' '"ide-java"' '"ide-lombok"' '"ide-debug"')
 [ $java = 1 ] && groups+=('"java"')
 [ $jb = 1 ] && groups+=('"java-browser"')
 [ $tools = 1 ] && groups+=('"tools"')

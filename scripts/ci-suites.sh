@@ -84,9 +84,10 @@ java_junit() { run env YEARS=2027 pnpm --filter @frc-dev-wasm/ide test:junit; }
 java_maven() { ide maven; }
 tools_wpigui() { run pnpm --filter @frc-dev-wasm/wpigui-tools test --year 2027; }
 tools_ide() { run pnpm --filter @frc-dev-wasm/sim-gui test; ide tools; }
-case "${1:?group: ide, ide-java, ide-debug, java, java-browser, tools or teams}" in
+case "${1:?group: ide, ide-java, ide-lombok, ide-debug, java, java-browser, tools or teams}" in
   ide) lanes ide_workbench ide_terminal ide_accounts ;;
   ide-java) ide java-language ;;
+  ide-lombok) ide java-lombok ;;
   ide-debug) ide java-debug ;;
   java) lanes java_shim java_git ;;
   java-browser) lanes java_projects java_junit java_maven ;;

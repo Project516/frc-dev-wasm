@@ -11,6 +11,8 @@ export interface JvmOptions {
   maxHeap?: string;
   /** java-web only: see `CheerpJInitOptions.listingRoot`. */
   listingRoot?: string;
+  /** java-web only: see `CheerpJInitOptions.javaAgents`. */
+  javaAgents?: string[];
   /** java-web only: see `CheerpJInitOptions.sharedLoopback`. */
   sharedLoopback?: boolean;
   /** java-web only: see `CheerpJInitOptions.jdwp`. */
@@ -68,6 +70,7 @@ export class Jvm {
         ...(options.javaProperties && { javaProperties: options.javaProperties }),
         ...(options.maxHeap && { maxHeap: options.maxHeap }),
         ...(options.listingRoot && { listingRoot: options.listingRoot }),
+        ...(options.javaAgents?.length && { javaAgents: options.javaAgents }),
         ...(options.sharedLoopback && { sharedLoopback: true }),
         ...(options.jdwp && { jdwp: options.jdwp }),
       });

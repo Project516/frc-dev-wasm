@@ -422,7 +422,8 @@ export function createWpilibServices(host: FrcHost): FrcServices {
           (error) => (failed(error), main())
         )
       const vendor = await (project.libraries.testCompile.length > 0 ? withTests() : main()).catch((error) => failed(error) ?? [])
-      return { assets, site: [...project.classpath, ...assets.wpilibClasspath], vendor }
+      // The processors the site serves, Lombok's among them, hold the annotations that code imports
+      return { assets, site: [...project.classpath, ...project.processors, ...assets.wpilibClasspath], vendor }
     },
 
     async simulationInfo(root) {

@@ -18,6 +18,7 @@ const JAVA_FILE = /\.java$/
 // What java-web reports as os.arch is not one that Equinox knows, so it does not pick its native-capable bundles
 const PLATFORM_PROPERTIES = ['osgi.arch=x86_64', 'osgi.os=linux', 'org.osgi.framework.processor=x86-64', 'org.osgi.framework.os.name=Linux']
 const REFRESH_DELAY_MS = 2000
+const COPY_WAIT_MS = 10_000
 const LOMBOK_JAR = /(^|\/)lombok-[^/]*\.jar$/
 
 // `--add-opens module/package=target` is a JVM option. In java-web it is a system property, as in ROBOT_JVM_PROPERTIES.
@@ -56,11 +57,16 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
   let early: WorkspaceChange[] | undefined
   const send = async (changes: WorkspaceChange[]) => (server ? server.changeFiles(changes) : void early?.push(...changes))
   // Copies into the VM not applied yet. A message to the server waits for them, since it can make the server read the files.
+  // A copy holds messages back for COPY_WAIT_MS at most, so a VM that stops taking files cannot stop the server.
   const copies = new Set<Promise<unknown>>()
   const track = (work: PromiseLike<unknown>) => {
-    const copy = Promise.resolve(work)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const late = new Promise<void>((resolve) => {
+      timer = setTimeout(() => (log(`Java language support: a file copy into the language server took over ${COPY_WAIT_MS / 1000} s\n`), resolve()), COPY_WAIT_MS)
+    })
+    const copy = Promise.race([Promise.resolve(work), late])
     copies.add(copy)
-    const done = () => copies.delete(copy)
+    const done = () => (clearTimeout(timer), copies.delete(copy))
     void copy.then(done, done)
   }
 

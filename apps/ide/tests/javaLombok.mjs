@@ -262,6 +262,7 @@ try {
   let robotProblems = await problemsOf('Robot.java')
   for (const start = Date.now(); robotProblems.length > 0 && Date.now() - start < 60_000; robotProblems = await problemsOf('Robot.java')) await page.waitForTimeout(1_000)
   console.log(`measure agent=${AGENT ? 'on' : 'off'} robot-java-problems=${robotProblems.length} ${JSON.stringify(robotProblems.slice(0, 2))}`)
+  for (const line of await page.evaluate(() => globalThis.__frcDiag ?? [])) console.log(`[diag] ${line}`)
   check('WPILib resolves in the robot class', robotProblems.length === 0, JSON.stringify(robotProblems.slice(0, 3)))
   const generated = (await problemsOf('Caller.java')).filter((row) => !/Type mismatch/.test(row))
   if (AGENT) check('the caller of the generated builder and getters has no error', generated.length === 0, JSON.stringify(generated))

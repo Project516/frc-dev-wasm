@@ -19,6 +19,8 @@ const REFRESH_DELAY_MS = 2000
 const LOMBOK_JAR = /(^|\/)lombok-[^/]*\.jar$/
 let diagBuf = ''
 const diagDecoder = new TextDecoder()
+const diagLog: string[] = ((globalThis as { __frcDiag?: string[] }).__frcDiag = [])
+const diag = (text: string) => void diagLog.push(`${new Date().toISOString().slice(11, 23)} ${text}`)
 
 // `--add-opens module/package=target` is a JVM option. In java-web it is a system property, as in ROBOT_JVM_PROPERTIES.
 const addOpens = (args: string[]) =>
@@ -70,7 +72,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
       sourcePaths: (await Promise.all(SOURCE_FOLDERS.map(async (folder) => ((await exists(folder)) ? [folder] : [])))).flat(),
       referencedLibraries: { include: [...vendor, ...libraries.site], sources }
     }
-    console.log(`[diag settings ${new Date().toISOString()}] sources=${result.sourcePaths} include=${result.referencedLibraries.include.length} ${result.referencedLibraries.include.slice(0, 40).join(' ').slice(0, 1500)}`)
+    diag(`settings sources=${result.sourcePaths} include=${result.referencedLibraries.include.length} ${result.referencedLibraries.include.map((jar) => jar.split('/').pop()).join(' ')}`)
     current = JSON.stringify(result)
     sourcePaths = result.sourcePaths
     usesLombok = libraries.site.some((jar) => LOMBOK_JAR.test(jar))
@@ -206,7 +208,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         jar: appPath(new URL(`${year}/frcdevwasm-jdtls.jar`, RUNTIME)),
         server: launcher.replace(/\/plugins\/[^/]+$/, ''),
         launcher,
-        properties: [...request.args.filter((arg) => arg.startsWith('-D')).map((arg) => arg.slice(2)), ...addOpens(request.args), ...PLATFORM_PROPERTIES],
+        properties: [...request.args.filter((arg) => arg.startsWith('-D')).map((arg) => arg.slice(2)), ...addOpens(request.args), ...PLATFORM_PROPERTIES, 'log.level=INFO'],
         // The configuration folder is rewritten at every start. The data folder keeps the language server's index of the
         // project and the JDK between visits.
         args: ['-configuration', '/tmp/jdtls-configuration', '-data', data],
@@ -236,13 +238,13 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
             }
             diagBuf = next < 0 ? '' : diagBuf.slice(next)
             if (!msg.method || !/logMessage|language\/status|eventNotification|publishDiagnostics/.test(msg.method)) continue
-            const text = `${msg.method} ${JSON.stringify(msg.params)}`
-            for (let i = 0; i < text.length && i < 4000; i += 450) console.log(`[jdtls ${i}] ${text.slice(i, i + 450)}`)
+            const params = msg.params as { uri?: string; diagnostics?: unknown[] }
+            diag(msg.method === 'textDocument/publishDiagnostics' ? `diagnostics ${params.uri?.split('/').pop()} ${params.diagnostics?.length}` : `${msg.method} ${JSON.stringify(msg.params).slice(0, 1500)}`)
           }
           request.stdout(bytes)
         },
         onOutput: (text) => {
-          for (let i = 0; i < text.length && i < 6000; i += 450) console.log(`[jdtls-err ${i}] ${text.slice(i, i + 450)}`)
+          diag(`stderr ${text.slice(0, 1500)}`)
           request.stderr(text)
         },
         onExit: exit

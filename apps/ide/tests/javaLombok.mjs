@@ -230,8 +230,9 @@ try {
   const analyzed = Date.now()
   await typeMismatchOf('Caller.java')
   check('the language server analyzes the caller of the generated members', true, seconds(analyzed))
-  await page.waitForTimeout(5_000)
-  const robotProblems = await problemsOf('Robot.java')
+  // Robot.java was open before the server started, so it is checked again once WPILib's jars reach the server
+  let robotProblems = await problemsOf('Robot.java')
+  for (const start = Date.now(); robotProblems.length > 0 && Date.now() - start < 60_000; robotProblems = await problemsOf('Robot.java')) await page.waitForTimeout(1_000)
   console.log(`measure agent=${AGENT ? 'on' : 'off'} robot-java-problems=${robotProblems.length} ${JSON.stringify(robotProblems.slice(0, 2))}`)
   check('WPILib resolves in the robot class', robotProblems.length === 0, JSON.stringify(robotProblems.slice(0, 3)))
   const generated = (await problemsOf('Caller.java')).filter((row) => !/Type mismatch/.test(row))

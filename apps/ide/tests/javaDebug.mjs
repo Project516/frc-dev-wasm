@@ -306,22 +306,31 @@ try {
     await page.locator('.editor-instance .monaco-editor').first().click()
     await goToLine(`${line}:1`)
     await page.keyboard.press('Shift+End')
-    await page.keyboard.type(text)
+    // One input event, so code completion and auto-closing cannot change the line
+    await page.keyboard.insertText(text)
     await page.keyboard.press('Control+S')
   }
   await editLine(9, '    int result = n * n + 1000;')
-  // The build of the saved file takes a moment, and a replace before it is done changes nothing, so the button is pressed
-  // again until the method runs with the new body
-  const newResult = `result = ${tick * tick + 1000}`
-  for (let attempt = 0; attempt < 12 && (await value('result')) !== newResult; attempt++) {
-    await page.waitForTimeout(3_000)
-    await hotCodeReplace.click({ timeout: 60_000 })
-    await topFrameIs('Robot.square(')
-    await page.waitForTimeout(1_000)
-    await toolbar.locator('.codicon-debug-step-over').click()
-    await variable('result').waitFor({ timeout: 60_000 })
-    for (let i = 0; i < 20 && (await value('result')) === 'result = 0'; i++) await page.waitForTimeout(250)
-  }
+  // One press right after Control+S, while the save waits for the language server's willSaveWaitUntil. The button waits
+  // for the save and the build.
+  await page.waitForTimeout(300)
+  const pressed = Date.now()
+  await hotCodeReplace.click({ timeout: 60_000 })
+  const reloaded = page.locator('.statusbar-item', { hasText: /changed class.* reloaded/ })
+  // As on the desktop, a class built by ecj can leave obsolete methods: the warning comes with the replaced class
+  const obsolete = page.locator('.notification-toast', { hasText: /Hot code replace failed - .*obsolete methods/ })
+  const noChanges = page.locator('.notification-toast', { hasText: 'Cannot find any changed classes' })
+  const outcome = await reloaded.or(obsolete).or(noChanges).first().waitFor({ timeout: 120_000 }).then(
+    async () => ((await reloaded.count()) > 0 ? 'reloaded' : (await obsolete.count()) > 0 ? 'obsolete methods' : 'no changed classes'),
+    () => 'no result'
+  )
+  if (outcome === 'obsolete methods') await obsolete.locator('.monaco-button', { hasText: /^No$/ }).first().click()
+  check('one hot code replace press after a save replaces the class', outcome === 'reloaded' || outcome === 'obsolete methods', `${outcome}, ${seconds(pressed)}`)
+  await topFrameIs('Robot.square(')
+  await page.waitForTimeout(1_000)
+  await toolbar.locator('.codicon-debug-step-over').click()
+  await variable('result').waitFor({ timeout: 60_000 })
+  for (let i = 0; i < 20 && (await value('result')) === 'result = 0'; i++) await page.waitForTimeout(250)
   check('hot code replace runs the edited method body', (await value('result')) === `result = ${tick * tick + 1000}`, `${await value('result')}, ${await frames()}`)
 
   // A data breakpoint stops the program when a field is written, which java-debug asks the VM for as field watchpoints

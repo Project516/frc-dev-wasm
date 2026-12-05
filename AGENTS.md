@@ -350,7 +350,13 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   debugger asks of a JVM: method entry events (function breakpoints, named `package.Class#method`), field watchpoints
   (data breakpoints, Break on Value Change in the Variables view), PopFrames (Restart Frame in the Call Stack) and
   RedefineClasses (hot code replace, which is on in the desktop default, `manual`: the toolbar's Hot Code Replace button
-  applies a saved edit). Only method bodies can change, since java-web adds no methods or fields. As on the desktop, the
+  applies a saved edit). The button builds the project before the replace, which the desktop extension does only with
+  autobuild off (`hot-code-replace.patch`): redefineClasses waits at most 10 seconds for the build of the saved file. It first waits for
+  a save in progress: VS Code writes the file only after the server answers willSaveWaitUntil or 1.5 seconds pass, and the
+  replace goes to the server over the debug connection, not after the save's didSave. The workbench names the files it is saving
+  (`frcDevWasmJava.pendingSaves`), since VS Code skips the will-save listeners after one that times out. The build goes
+  through `java.execute.workspaceCommand`, since the server registers its commands with the client once, sometimes
+  before it has read the debugger's. Only method bodies can change, since java-web adds no methods or fields. As on the desktop, the
   new class is ecj's build output and the running one javac's, so java-debug may report obsolete methods, and a class
   with lambdas is refused (ecj names them `lambda$0`, javac `lambda$main$0`). Each java-web agent
   feature is checked by `test:java-debug`.

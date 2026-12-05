@@ -214,12 +214,13 @@ try {
   await shell('./gradlew build', 300_000)
   await shell('test -f build/generated/sources/annotationProcessor/java/main/*/robot/AnnotatedCheckLogger.java && echo found $((6*7))', 30_000)
   check('the build writes the generated source to build/generated/sources/annotationProcessor/java/main', /found 42/.test(await shellScreen()))
-  // The shell took the panel, so the Problems view is shown again: a hidden one has no rows and would pass at once
+  // The shell took the panel, so the Problems view is shown again: a hidden one has no rows and would pass at once.
+  // The generated file itself has a warning (Epilogue always imports EpilogueLoggers), so only the error counts.
   await page.keyboard.press('Control+Shift+M')
   await page.waitForFunction(
     () => {
       const panel = document.querySelector('.markers-panel')
-      return panel instanceof HTMLElement && panel.offsetParent !== null && ![...panel.querySelectorAll('.monaco-list-row')].some((row) => /AnnotatedCheckLogger/.test(row.textContent ?? ''))
+      return panel instanceof HTMLElement && panel.offsetParent !== null && ![...panel.querySelectorAll('.monaco-list-row')].some((row) => /AnnotatedCheckLogger cannot be resolved/.test(row.textContent ?? ''))
     },
     undefined,
     { timeout: 180_000 }

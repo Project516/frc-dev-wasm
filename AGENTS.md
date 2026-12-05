@@ -327,10 +327,10 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   class path), since java-web calls its `premain` and runs its class file transformers on each class a Java class loader
   defines, Equinox's bundle loaders included. A project that adds Lombok gets the agent at the next start. The processors the site
   serves (Lombok among them, `RobotProject.processors`) are on the server's class path, so `@Getter` and its generated
-  methods resolve. The agent costs the server start and memory no more than the noise between runs
-  (`pnpm --filter @frc-dev-wasm/ide test:java-lombok`, `LOMBOK_AGENT=off` for the comparison). Eclipse's
-  `@ExtensionMethod` handler resolves each call on its own, so it does not have javac's quadratic cost
-  (`scripts/patch-lombok.mjs`): 100 and 400 calls in one method are analyzed in the same time.
+  methods resolve. The agent adds about 60 MB and 2 s to the server start, within the spread between runs
+  (`pnpm --filter @frc-dev-wasm/ide test:java-lombok` prints both, `LOMBOK_AGENT=off` for the comparison). Eclipse's
+  `@ExtensionMethod` handler does not have javac's quadratic cost (`scripts/patch-lombok.mjs`): on a Raspberry Pi 5,
+  a method with 100 calls took 11 s to analyze and one with 400 calls 17 s.
   The Debugger for Java (vscode-java-debug 0.59.0, a third extension of the package) runs with them. Its adapter is the
   `com.microsoft.java.debug.plugin` bundle in the language server (`contributes.javaExtensions`, as Project Manager's
   plugin), whose JDI is Eclipse's on the JDK's `jdk.jdi` module. The extension's `DebugAdapterServer` (a TCP port) is

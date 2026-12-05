@@ -60,6 +60,7 @@ const page = await context.newPage()
 const errors = []
 page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
 page.on('console', (m) => {
+  if (m.text().includes('[race]')) console.log(`${new Date().toISOString().slice(11, 23)} ${m.text().slice(0, 400)}`)
   if (process.env.JAVA_DEBUG) console.log(`[console ${m.type()}] ${m.text().slice(0, 500)}`)
   if (m.type() === 'error') errors.push(`console: ${m.text().slice(0, 300)}`)
 })

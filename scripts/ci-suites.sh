@@ -86,8 +86,15 @@ tools_wpigui() { run pnpm --filter @frc-dev-wasm/wpigui-tools test --year 2027; 
 tools_ide() { run pnpm --filter @frc-dev-wasm/sim-gui test; ide tools; }
 case "${1:?group: ide, ide-java, ide-lombok, ide-debug, java, java-browser, tools or teams}" in
   ide) lanes ide_workbench ide_terminal ide_accounts ;;
-  ide-java) ide java-language ;;
-  ide-lombok) ide java-lombok ;;
+  ide-java)
+    lj1() { pnpm --filter @frc-dev-wasm/ide test:java-language && echo "DIAG lj1 pass" || echo "DIAG lj1 FAIL"; }
+    lj2() { pnpm --filter @frc-dev-wasm/ide test:java-language && echo "DIAG lj2 pass" || echo "DIAG lj2 FAIL"; }
+    lanes lj1 lj2 ;;
+  ide-lombok)
+    # Temporary: 3 runs at a time on one runner, twice, without a second try
+    diag() { for i in 1 2; do echo "=== $1 run $i"; if pnpm --filter @frc-dev-wasm/ide test:java-lombok; then echo "DIAG $1/$i pass"; else echo "DIAG $1/$i FAIL"; fi; done; }
+    diag1() { diag diag1; }; diag2() { diag diag2; }; diag3() { diag diag3; }
+    lanes diag1 diag2 diag3 ;;
   ide-debug) ide java-debug ;;
   java) lanes java_shim java_git ;;
   java-browser) lanes java_projects java_junit java_maven ;;

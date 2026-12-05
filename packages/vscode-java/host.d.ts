@@ -42,6 +42,8 @@ export interface JavaHost {
   projectSettings(): Promise<JavaProjectSettings>
   // A debug adapter that talks to the debug server at this port of the language server's VM
   debugAdapter(port: number): Promise<DebugAdapter>
+  // Called before each debug session starts the debug server, a restarted session included
+  beforeDebugAttach(session: { id: string; name: string }): Promise<void>
   // Calls the listener when the project's settings change, one call at a time: each waits for the previous one's promise
   onProjectChanged(listener: () => void | Promise<void>): void
   // Has the next start of the language server delete its index of the project. The extension reloads the window after it.

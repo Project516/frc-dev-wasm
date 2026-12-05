@@ -82,8 +82,9 @@ index 99bd78c..6539e9a 100644
  import { Type } from "./javaLogger";
  import { startDebugSession } from "./languageServerPlugin";
  import { convertErrorToMessage, showErrorMessageWithTroubleshooting } from "./utility";
-@@ -13,7 +13,7 @@ export class JavaDebugAdapterDescriptorFactory implements DebugAdapterDescriptor
+@@ -13,7 +13,8 @@ export class JavaDebugAdapterDescriptorFactory implements DebugAdapterDescriptor
          try {
++            await (globalThis as any).frcDevWasmJava.beforeDebugAttach(_session);
              const debugServerPort = <number> (await startDebugSession());
              if (debugServerPort) {
 -                return new DebugAdapterServer(debugServerPort);

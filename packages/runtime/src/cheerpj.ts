@@ -11,6 +11,8 @@ export interface CheerpJInitOptions {
   maxHeap?: string;
   /** java-web only: the `/app/` folder whose `java-web.list` files, and those below it, give directory listings. */
   listingRoot?: string;
+  /** java-web only: Java agents, as `jar` or `jar=options` paths. Each runs its `premain` before `main`, in order. */
+  javaAgents?: string[];
   /** java-web only: lets VMs in other same-origin frames reach this one's listening ports on 127.0.0.1, and the other way round. */
   sharedLoopback?: boolean;
   /** java-web only: the `-agentlib:jdwp` options, such as `transport=dt_socket,server=y,suspend=y,address=5005`. */

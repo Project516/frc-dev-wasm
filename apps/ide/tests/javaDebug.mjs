@@ -1,7 +1,8 @@
 // Debug Robot Code for a WPILib 2027 TimedRobot, with the Debugger for Java (vscode-java-debug) on the Java language
 // server: a line breakpoint in a method that robotPeriodic calls stops the simulated robot program, the Variables view
-// shows a local, Step Over moves a line, the Debug Console evaluates an expression, Continue resumes and Stop ends the
-// session and the robot. Before Java language support is on, Debug Robot Code says what it needs.
+// shows a local, Step Over moves a line, the Debug Console evaluates an expression, Continue resumes, a function breakpoint
+// stops in a method, Restart runs the robot program again and Stop ends the session and the robot. Before Java language
+// support is on, Debug Robot Code says what it needs.
 // It needs the builds of test:java-language, and a java-web with the jdk.jdi module (pnpm build:java-web). It skips with
 // a message when one is missing. SMOKE_URL=<site> runs it against a deployed site. JAVA_DEBUG=1 prints the page's console.
 import { existsSync, mkdirSync } from 'node:fs'
@@ -52,7 +53,7 @@ const ROBOT = `package first.robot;
 import org.wpilib.framework.TimedRobot;
 
 public class Robot extends TimedRobot {
-  private int ticks;
+  private int aTicks;
 
   private int square(int n) {
     int result = n * n;
@@ -61,10 +62,10 @@ public class Robot extends TimedRobot {
 
   @Override
   public void robotPeriodic() {
-    ticks++;
-    int squared = square(ticks);
-    if (ticks % 50 == 0) {
-      System.out.println("tick " + ticks + " squared " + squared);
+    aTicks++;
+    int squared = square(aTicks);
+    if (aTicks % 50 == 0) {
+      System.out.println("tick " + aTicks + " squared " + squared);
     }
   }
 }
@@ -132,6 +133,14 @@ async function goToLine(line) {
 const variables = () => page.locator('.debug-pane .monaco-list-row').allInnerTexts()
 const stoppedLine = () => page.locator('.monaco-editor .debug-top-stack-frame-line').first().evaluate((el) => el.parentElement?.querySelector('.view-line')?.textContent ?? el.textContent ?? '').catch(() => '')
 const toolbar = page.locator('.debug-toolbar')
+// A context menu item takes the mouse over it before the click, as a user's mouse does
+async function chooseMenuItem(label) {
+  const item = page.locator('.context-view .action-item', { hasText: label }).first()
+  await item.waitFor({ timeout: 15_000 })
+  await item.hover()
+  await page.waitForTimeout(250)
+  await item.click({ delay: 50 })
+}
 
 try {
   await page.goto(url)
@@ -192,7 +201,7 @@ try {
   // The Variables view lists the arguments and locals of the frame, with the value of each. The first scope is open by default,
   // but a new frame can show it closed.
   const variable = (name) => page.locator('.debug-pane .monaco-list-row', { hasText: new RegExp(`^${name}\\b`) }).first()
-  const value = async (name) => (await variable(name).innerText().catch(() => '')).replace(/\s+/g, ' ').trim()
+  const value = async (name) => (await variable(name).innerText({ timeout: 1_000 }).catch(() => '')).replace(/\s+/g, ' ').trim()
   const showLocals = async () => {
     const local = page.locator('.debug-pane .monaco-list-row', { hasText: /^Local$/ }).first()
     await local.waitFor({ timeout: 60_000 })
@@ -224,7 +233,7 @@ try {
   await topFrameIs('Robot.robotPeriodic(')
   check('the Call Stack shows the frame of robotPeriodic on top', true)
 
-  // The Debug Console evaluates an expression in the stopped frame: ticks has been incremented to 1
+  // The Debug Console evaluates an expression in the stopped frame: aTicks has been incremented to 1
   // The program may still be running when the expression is sent, so it is sent again until the result shows
   const evaluate = async (expression, result) => {
     await page.locator('.panel .action-label', { hasText: 'Debug Console' }).first().click()
@@ -237,8 +246,8 @@ try {
       if (attempt >= 5) throw new Error(`the Debug Console did not evaluate ${expression} to ${result}`)
     }
   }
-  await evaluate('ticks * 10', '10')
-  check('the Debug Console evaluates ticks * 10 to 10', true)
+  await evaluate('aTicks * 10', '10')
+  check('the Debug Console evaluates aTicks * 10 to 10', true)
 
   // Step Into enters square, whose argument is the Variables view's local
   await toolbar.locator('.codicon-debug-step-into').click()
@@ -264,12 +273,97 @@ try {
   // Continue runs on to the next period, which stops at the breakpoint again with the next tick
   await toolbar.locator('.codicon-debug-continue').click()
   await topFrameIs('Robot.robotPeriodic(')
-  await evaluate('ticks', '2')
+  await evaluate('aTicks', '2')
   check('Continue resumes the program, which stops at the breakpoint again with the next tick', true)
 
-  // Disconnect, which is Stop for an attached session, ends the session and the robot program. Each JVM is a hidden frame:
-  // the compiler's, the language server's and the robot program's, which goes with the program.
+  // Each JVM is a hidden frame: the compiler's, the language server's and the robot program's, which goes with the program
   const jvms = () => page.evaluate(() => document.querySelectorAll('iframe[aria-hidden="true"]').length)
+  // A function breakpoint stops the program when the method is entered, which java-debug asks the VM for as method entry events
+  const breakpointsHeader = page.locator('.pane-header', { hasText: /^Breakpoints/ }).first()
+  await breakpointsHeader.hover()
+  await breakpointsHeader.locator('.action-label[aria-label*="Function Breakpoint"]').click({ timeout: 15_000 })
+  await page.locator('.debug-pane input:focus').waitFor({ timeout: 15_000 })
+  await page.keyboard.type('first.robot.Robot#square')
+  await page.keyboard.press('Enter')
+  await page.locator('.debug-pane .monaco-list-row', { hasText: 'first.robot.Robot#square' }).first().waitFor({ timeout: 30_000 })
+  // The breakpoint reaches the VM a moment after it is added, so a Continue before that stops at the line breakpoint again
+  // in the next period. Each period calls square, so the function breakpoint stops the program once it is in.
+  for (let attempt = 0; attempt < 30 && !(await frames()).startsWith('Robot.square('); attempt++) {
+    // A running program shows Pause instead of Continue
+    if ((await toolbar.locator('.codicon-debug-continue').count()) > 0) await toolbar.locator('.codicon-debug-continue').click()
+    await page.waitForTimeout(1_500)
+  }
+  await topFrameIs('Robot.square(')
+  await showLocals()
+  await variable('n').waitFor({ timeout: 60_000 })
+  const tick = Number(/^n = (\d+)$/.exec(await value('n'))?.[1])
+  check('a function breakpoint stops the program in the method', tick >= 2 && /PAUSED ON FUNCTION BREAKPOINT/i.test(await panes()), `${await value('n')}, ${await frames()}`)
+
+  // Hot code replace applies an edited method body to the running program: the toolbar button redefines the class, java-debug
+  // pops the frame of the method and enters it again, and the new code runs
+  const hotCodeReplace = toolbar.locator('.action-label[aria-label*="Hot Code Replace"]')
+  const editLine = async (line, text) => {
+    await page.locator('.editor-instance .monaco-editor').first().click()
+    await goToLine(`${line}:1`)
+    await page.keyboard.press('Shift+End')
+    await page.keyboard.type(text)
+    await page.keyboard.press('Control+S')
+  }
+  await editLine(9, '    int result = n * n + 1000;')
+  // The build of the saved file takes a moment, and a replace before it is done changes nothing, so the button is pressed
+  // again until the method runs with the new body
+  const newResult = `result = ${tick * tick + 1000}`
+  for (let attempt = 0; attempt < 12 && (await value('result')) !== newResult; attempt++) {
+    await page.waitForTimeout(3_000)
+    await hotCodeReplace.click({ timeout: 60_000 })
+    await topFrameIs('Robot.square(')
+    await page.waitForTimeout(1_000)
+    await toolbar.locator('.codicon-debug-step-over').click()
+    await variable('result').waitFor({ timeout: 60_000 })
+    for (let i = 0; i < 20 && (await value('result')) === 'result = 0'; i++) await page.waitForTimeout(250)
+  }
+  check('hot code replace runs the edited method body', (await value('result')) === `result = ${tick * tick + 1000}`, `${await value('result')}, ${await frames()}`)
+
+  // A data breakpoint stops the program when a field is written, which java-debug asks the VM for as field watchpoints
+  await variable('this').click()
+  // The fields of the robot are sorted by name, and aTicks is the first
+  await variable('aTicks').waitFor({ timeout: 60_000 })
+  await variable('aTicks').click({ button: 'right' })
+  await chooseMenuItem('Break on Value Change')
+  const dataRow = page.locator('.debug-pane .monaco-list-row', { has: page.locator('.codicon-debug-breakpoint-data') }).first()
+  await dataRow.waitFor({ timeout: 30_000 })
+  await toolbar.locator('.codicon-debug-continue').click()
+  await topFrameIs('Robot.robotPeriodic(')
+  check('a data breakpoint stops the program when the field is written', /PAUSED ON DATA BREAKPOINT/i.test(await panes()), await frames())
+  await page.screenshot({ path: join(results, 'java-debug-data.png') })
+  await toolbar.locator('.codicon-debug-step-over').click()
+  await evaluate('aTicks', String(tick + 1))
+  check('the Debug Console shows the new value of the field after the write', true)
+  await dataRow.click({ button: 'right' })
+  await chooseMenuItem(/^Remove .*Breakpoint/)
+  await dataRow.waitFor({ state: 'detached', timeout: 15_000 })
+
+  // Restart Frame pops the frame of robotPeriodic and enters it again, so the program is back at the first line of the method
+  await showFrames()
+  await page.locator('.debug-pane .monaco-list-row', { hasText: /^Robot\.robotPeriodic\(/ }).first().click({ button: 'right' })
+  await chooseMenuItem('Restart Frame')
+  let restarted = ''
+  for (let i = 0; i < 40 && !/^Robot\.robotPeriodic\(\) Robot\.java 15:/.test(restarted); i++) {
+    await page.waitForTimeout(500)
+    restarted = await frames()
+  }
+  check('Restart Frame returns to the first line of the method', /^Robot\.robotPeriodic\(\) Robot\.java 15:/.test(restarted), restarted)
+
+  // Restart stops the robot program and runs Debug Robot Code again: the new program starts at tick 1, and the function
+  // breakpoint, which the workbench sets again, stops it in square on the way
+  const programs = await jvms()
+  await toolbar.locator('.codicon-debug-restart').click()
+  await topFrameIs('Robot.robotPeriodic(')
+  await evaluate('aTicks + 1000', '1001')
+  check('Restart runs the robot program again, from its first tick', true, `${programs} JVMs before, ${await jvms()} after`)
+  check('Restart starts one robot program, not two', (await jvms()) === programs, `${programs} before, ${await jvms()} after`)
+
+  // Disconnect, which is Stop for an attached session, ends the session and the robot program
   const before = await jvms()
   await toolbar.locator('.codicon-debug-disconnect').click()
   await toolbar.waitFor({ state: 'hidden', timeout: 60_000 })

@@ -62,7 +62,11 @@ What the browser IDE does not do yet, or does differently from the desktop WPILi
   Change on a field in the Variables view), Restart Frame and the toolbar's Restart, which stops the robot program and
   starts it again, work.
 - Hot code replace works as on the desktop: save the edit and press Hot Code Replace in the debug toolbar. Only a
-  method body can change, since the browser JVM adds no methods or fields: for those, use Restart.
+  method body can change, since the browser JVM adds no methods or fields: for those, use Restart. The language
+  server builds the saved file first, which takes a few seconds here, and a replace before that build ends changes
+  nothing. As on the desktop, the replaced class comes from the language server's compiler (ecj) and the running one
+  from javac, so the debugger can warn that the JVM contains obsolete methods while the new code runs, and a class
+  with lambdas cannot be replaced, since ecj and javac name lambda methods differently.
 
 ## Speed
 

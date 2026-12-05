@@ -1,5 +1,4 @@
-// The driver station and joystick messages of each WPILib season, under Node. fixtures/ds-2026.json is what the
-// 2026 driver station sent for the same steps before the 2027 protocol existed. Usage: node test/protocol.mjs
+// The driver station and joystick messages, under Node. Usage: node test/protocol.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,34 +14,19 @@ const hal2027 = fs
   .filter(Boolean)
   .map((line) => JSON.parse(line));
 
-function driverStation(year) {
+function driverStation() {
   const sent = [];
   // Paused, so the match clock has no timer
-  const ds = new DriverStation((data) => sent.push(data), signal(true), () => protocolFor(year));
+  const ds = new DriverStation((data) => sent.push(data), signal(true));
   return { ds, sent };
 }
 
-test('2026: the driver station sends what it did before', () => {
-  const { ds, sent } = driverStation('2026');
-  for (const mode of ['teleop', 'autonomous', 'test', 'disabled', 'teleop', 'disconnected']) ds.setMode(mode);
-  ds.setFms(true);
-  ds.setStation('blue2');
-  ds.setMatchTime(15);
-  ds.setGameData('abc');
-  ds.resend();
-  ds.receive({ '>enabled': true, '>autonomous': true, '>ds': true });
-  sent.push({ mode: ds.mode.value });
-  ds.receive({ '>test': true, '>autonomous': false });
-  sent.push({ mode: ds.mode.value });
-  assert.deepEqual(sent, JSON.parse(fs.readFileSync(path.join(here, 'fixtures/ds-2026.json'), 'utf8')));
+test('an unknown year uses the 2027 limits', () => {
+  assert.equal(protocolFor('2099'), protocolFor('2027'));
 });
 
-test('an unknown year uses the 2026 keys', () => {
-  assert.equal(protocolFor('2099'), protocolFor('2026'));
-});
-
-test('2027: modes go out as >robotMode', () => {
-  const { ds, sent } = driverStation('2027');
+test('modes go out as >robotMode', () => {
+  const { ds, sent } = driverStation();
   ds.setMode('teleop');
   assert.deepEqual(sent[0], {
     '>enabled': true,
@@ -67,8 +51,8 @@ test('2027: modes go out as >robotMode', () => {
   for (const data of sent) assert.ok(!('>autonomous' in data) && !('>test' in data));
 });
 
-test('2027: the robot mode of a message sets the mode', () => {
-  const { ds } = driverStation('2027');
+test('the robot mode of a message sets the mode', () => {
+  const { ds } = driverStation();
   const robot = hal2027.find((m) => m.type === 'DriverStation' && '>robotMode' in m.data);
   ds.receive(robot.data);
   assert.equal(ds.mode.value, 'teleop');
@@ -82,8 +66,8 @@ test('2027: the robot mode of a message sets the mode', () => {
   assert.equal(ds.mode.value, 'disabled');
 });
 
-test('2027: op modes are picked for the robot mode, with ids above 2^53 kept exact', () => {
-  const { ds, sent } = driverStation('2027');
+test('op modes are picked for the robot mode, with ids above 2^53 kept exact', () => {
+  const { ds, sent } = driverStation();
   const teleop = String((2n << 56n) | 0x00fedcba98765432n);
   const auto = String((1n << 56n) | 0x00123456789abcden);
   ds.receive({
@@ -113,14 +97,6 @@ test('2027: op modes are picked for the robot mode, with ids above 2^53 kept exa
   assert.deepEqual([ds.opModes.value, ds.opMode.value, ds.programState.value], [[], '0', '0']);
 });
 
-test('2026: op mode messages are not sent', () => {
-  const { ds, sent } = driverStation('2026');
-  ds.setMode('teleop');
-  ds.setMode('autonomous');
-  ds.resend();
-  for (const data of sent) assert.ok(!('>opmode' in data));
-});
-
 test('POV angles become the bits of POVDirection', () => {
   const bits = [-1, 0, 45, 90, 135, 180, 225, 270, 315].map(povBits);
   assert.deepEqual(bits, [0x00, 0x01, 0x03, 0x02, 0x06, 0x04, 0x0c, 0x08, 0x09]);
@@ -129,11 +105,8 @@ test('POV angles become the bits of POVDirection', () => {
   assert.deepEqual(stick.data['>povs'], [povBits(45)]);
 });
 
-test('joystick inputs: 2026 keeps angles, 2027 sends bitmasks and up to 64 buttons', () => {
+test('joystick inputs: bitmask POVs and up to 64 buttons', () => {
   const data = { axes: [0.5], buttons: Array.from({ length: 70 }, (_, i) => i % 2 === 0), povs: [-1, 90, 315] };
-  const old = joystickInputs(protocolFor('2026'), data);
-  assert.deepEqual(old['>povs'], [-1, 90, 315]);
-  assert.equal(old['>buttons'].length, 32);
   const next = joystickInputs(protocolFor('2027'), data);
   assert.deepEqual(next['>povs'], [0, 2, 9]);
   assert.equal(next['>buttons'].length, 64);

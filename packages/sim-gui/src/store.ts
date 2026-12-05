@@ -23,7 +23,7 @@ export class SimStore {
   readonly devices = signal<ReadonlyMap<string, Device>>(new Map());
   readonly status = signal<SimStatus>('stopped');
   readonly paused = signal(false);
-  /** Message keys of the project's WPILib year, read again when a robot program starts. */
+  /** Joystick limits of the project's WPILib year, read again when a robot program starts. */
   readonly protocol: Signal<Protocol>;
   /** Joystick LED colors (0xRRGGBB) the robot program set, by slot. */
   readonly joystickLeds = signal<number[]>([]);
@@ -41,7 +41,6 @@ export class SimStore {
     this.ds = new DriverStation(
       (data) => host.send({ type: 'DriverStation', device: '', data }),
       this.paused,
-      () => this.protocol.peek(),
     );
     this.joysticks = new Joysticks(
       this.ds,

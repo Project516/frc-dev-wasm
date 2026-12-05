@@ -65,8 +65,8 @@ try {
   await until(async () => (await sent()).some((m) => m.type === 'DriverStation'), 'DriverStation message sent');
   const ds = (await sent()).filter((m) => m.type === 'DriverStation' && '>enabled' in m.data).at(-1);
   check(
-    'teleop sends enabled, ds, new_data',
-    ds?.data['>enabled'] === true && ds.data['>ds'] === true && ds.data['>autonomous'] === false && ds.data['>test'] === false && ds.data['>new_data'] === true,
+    'teleop sends enabled, ds, robotMode, new_data',
+    ds?.data['>enabled'] === true && ds.data['>ds'] === true && ds.data['>robotMode'] === 2 && ds.data['>new_data'] === true,
     JSON.stringify(ds?.data),
   );
   check('teleop button pressed', (await teleop.getAttribute('aria-pressed')) === 'true');
@@ -209,7 +209,7 @@ try {
   const pad = (await padMessage()).data;
   check('gamepad axes use the Xbox order', JSON.stringify(pad['>axes']) === JSON.stringify([0.5, -0.25, 0, 0.8, 0.1, 0.2]), JSON.stringify(pad['>axes']));
   check('gamepad buttons use the Xbox order', pad['>buttons'].length === 10 && pad['>buttons'][0] === true && pad['>buttons'][1] === false);
-  check('gamepad d-pad becomes a POV', JSON.stringify(pad['>povs']) === '[0]', JSON.stringify(pad['>povs']));
+  check('gamepad d-pad becomes a POV bitmask', JSON.stringify(pad['>povs']) === '[1]', JSON.stringify(pad['>povs']));
   await gui.getByLabel('Map gamepad').uncheck();
   await until(async () => (await padMessage())?.data['>axes']?.length === 4, 'unmapped gamepad sends raw layout');
   check('unmapped gamepad has raw buttons and no POV', (await padMessage()).data['>buttons'].length === 17 && (await padMessage()).data['>povs'].length === 0);

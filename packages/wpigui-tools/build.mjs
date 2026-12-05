@@ -4,7 +4,7 @@
 //
 // Builds the tools of each season in `--year` (default: the seasons the site serves).
 // Output goes to apps/ide/public/runtime/<year>/tools/<app>/. Everything else
-// lives in .cache/wpigui-tools (2027: .cache/2027/wpigui-tools): a patched copy of
+// lives in .cache/<year>/wpigui-tools: a patched copy of
 // the allwpilib sources, generated files and object files. Rerunning only
 // recompiles what changed.
 import { execFileSync, spawn } from 'node:child_process';
@@ -38,7 +38,7 @@ async function useYear(year) {
   SRC = path.join(BUILD, 'src');
   GEN = path.join(BUILD, 'gen');
   OBJ = path.join(BUILD, 'obj');
-  GLUE = year === '2026' ? path.join(PKG, 'src') : path.join(PKG, 'src', year);
+  GLUE = path.join(PKG, 'src', year);
   OUT = path.join(ROOT, 'apps', 'ide', 'public', 'runtime', year, 'tools');
 }
 

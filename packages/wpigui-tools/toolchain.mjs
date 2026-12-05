@@ -8,11 +8,8 @@ export const CACHE = path.join(ROOT, '.cache');
 
 export const EMSDK_VERSION = '6.0.10';
 
-// The allwpilib tag of each season, and where its work files go in .cache. The
-// 2026 files stay where they were: WPILib's logging macros put source paths
-// into the binaries, and that keeps its build the same as before.
+// The allwpilib tag of each season, and where its work files go in .cache.
 export const SEASONS = {
-  2026: { tag: 'v2026.2.1', work: '' },
   2027: { tag: 'v2027.0.0-alpha-8', work: '2027' },
 };
 

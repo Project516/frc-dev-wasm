@@ -2,7 +2,7 @@
 
 The robot JVM and the page exchange JSON messages through two native methods
 on `dev.project516.frcdevwasm.bridge.Bridge` (`packages/java/bridge`). The runtime package
-implements them in JS through CheerpJ's `natives` option.
+implements them in JS through the JVM's `natives` option.
 
 ```java
 public static native void send(String json);  // Java to page
@@ -20,7 +20,7 @@ Every message is an object `{"type": string, "device": string, "data": object}`.
 
 HAL device messages use the WPILib simulation WebSocket format unchanged:
 `allwpilib/simulation/halsim_ws_core/doc/hardware_ws_api.md` at tag
-`v2026.2.1`. Types include `PWM`, `DIO`, `AI`, `Encoder`, `DriverStation`,
+`v2026.2.1`, with the changes of WPILib 2027 in the next section. Types include `PWM`, `DIO`, `AI`, `Encoder`, `DriverStation`,
 `Joystick`, `SimDevice`, `CTREPCM`, `REVPH`, `PowerDistribution`, `RoboRIO`.
 
 halsim_ws has no REV PH or power distribution devices. Those are ours, in the
@@ -41,17 +41,15 @@ same style as `CTREPCM` and `Solenoid`: `REVPH` (`<init`, `>on`, `<config`,
 Examples:
 
 ```json
-{"type": "PWM", "device": "0", "data": {"<init": true, "<speed": 0.5}}
+{"type": "PWM", "device": "0", "data": {"<init": true, "<raw": 1500}}
 {"type": "DriverStation", "device": "", "data": {">enabled": true, ">new_data": true}}
 {"type": "Joystick", "device": "0", "data": {">axes": [0, -0.5], ">buttons": [false, true], ">povs": [-1]}}
 ```
 
-## HAL devices in WPILib 2027
+## Changes in WPILib 2027
 
-The 2027 shim follows halsim_ws_core at `v2027.0.0-alpha-8`, so some keys differ.
-The page picks the keys by the robot project's year (`SimHost.year()`). The
-classic Sim GUI keeps the differences in `packages/sim-gui/src/protocol.ts`.
-Everything not listed here is as in 2026.
+The shim follows halsim_ws_core at `v2027.0.0-alpha-8`, which changes these keys of
+the format above. Everything not listed here is unchanged.
 
 - Removed devices: `Accel`, `AO` and `Relay`.
 - `PWM`: `<init`, `<raw` (pulse width in microseconds, 0 when disabled) and
@@ -70,15 +68,15 @@ Everything not listed here is as in 2026.
   without their start, to every output, so a client cannot tell outputs apart.)
 - `RoboRIO`: `>vin_voltage`, `>3v3_voltage`, `>3v3_current`, `>3v3_active` and
   `>3v3_faults` only.
-- `PowerDistribution`, `PDChannel`, `REVPH` and `REVPHSolenoid` are ours, as in
-  2026.
+- `PowerDistribution`, `PDChannel`, `REVPH` and `REVPHSolenoid` are ours, as
+  above.
 - `DriverStation`: `>robotMode` replaces `>autonomous` and `>test`. It is 0
   unknown, 1 autonomous, 2 teleoperated and 3 utility (test), as upstream's
   `WSProvider_DriverStation` sends and applies it. (From alpha-8 upstream also
   sends `>autonomous` and `>test` for older consumers such as the Romi server,
   and ignores them as input. The shim sends neither.) `>new_data` is also sent to
   the page. Upstream has no op mode keys, so ours extend it (the Sim GUI mirror
-  and the classic GUI use them, 2027 only):
+  and the classic GUI use them):
   - `>opmode` is the selected op mode id as a decimal string, `"0"` for none. It
     sets the op mode bits of the control word, and a change on the robot side is
     sent back like the other `>` keys. A string that is not a number is ignored.
@@ -142,54 +140,6 @@ Page to Java, as if a remote NT client published the value:
 - Java sends only changed values. After `hello`, it resends every announce and
   the latest value of each topic.
 
-## NetworkTables client
-
-A JVM that only reads and writes NetworkTables, such as SmartDashboard, is a
-client of the page's NT4 server. It uses the same four message types as the
-robot's mirror, with different roles: the JVM sends the topics it publishes, and
-the page sends every topic on the server.
-
-Java to page:
-
-```json
-{"type": "nt.hello", "device": "", "data": {"identity": "SmartDashboard"}}
-{"type": "nt.announce", "device": "", "data": {"id": 3, "name": "/SmartDashboard/x", "type": "double", "properties": {}}}
-{"type": "nt.value", "device": "", "data": {"id": 3, "ts": 0, "value": 1.5}}
-{"type": "nt.properties", "device": "", "data": {"name": "/SmartDashboard/x", "properties": {"persistent": true}}}
-{"type": "nt.unannounce", "device": "", "data": {"id": 3, "name": "/SmartDashboard/x"}}
-{"type": "nt.bye", "device": "", "data": {}}
-```
-
-- `nt.hello` opens a connection to the server, subscribed to every topic, and
-  `nt.bye` closes it. The server removes the topics the JVM published.
-- `nt.announce` publishes a topic and `nt.unannounce` unpublishes it. `id` is
-  chosen by the JVM. `nt.value` sets a value of a published topic. `ts` 0 means
-  the server's clock.
-
-Page to Java:
-
-```json
-{"type": "nt.connected", "device": "", "data": {}}
-{"type": "nt.announce", "device": "", "data": {"id": 12, "name": "/SmartDashboard/y", "type": "int", "properties": {}}}
-{"type": "nt.value", "device": "", "data": {"id": 12, "ts": 1520000, "value": 4}}
-```
-
-- `nt.connected` answers `nt.hello`. The announces and values of the topics
-  already on the server follow it, then every change.
-- The page's server serves only while a robot program runs. Until then the page
-  keeps trying, and when the program stops it sends `nt.disconnected`. The JVM
-  announces its topics again after the next `nt.connected`.
-- The server sends values at the period of the JVM's subscription, which has no `periodic`
-  option, so 100 ms as NT4 specifies, with every change in between (`all`).
-- `id` is the server's id of the topic, which differs from the id the JVM
-  chose. The values of the JVM's own topics are not sent back.
-- Types and values are as in the robot's mirror.
-
-SmartDashboard's ntcore is the 2020 NetworkTables 3 API, so its shim
-(`packages/java/smartdashboard`) gives each remote topic the nearest NT3 type:
-`int` and `float` read as `double`, `json` as `string`, and every other
-raw-backed type as `raw`. A topic is visible once it has a value.
-
 ## Console
 
 Java redirects `System.out` and `System.err` through the bridge:
@@ -212,7 +162,7 @@ so when the program exits.
 {"type": "datalog.file", "device": "", "data": {"path": "/files/frcdevwasm/robot/logs/FRC_1.wpilog"}}
 ```
 
-When the program moves the log to another directory (`DataLogBackgroundWriter.setDir`, 2027), Java
+When the program moves the log to another directory (`DataLogBackgroundWriter.setDir`), Java
 sends the message again with the new path. The page copies only logs under the
 robot's working directory into the project, so a log moved out of it is not
 copied.

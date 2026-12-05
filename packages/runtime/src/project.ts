@@ -10,7 +10,6 @@ import { appPath } from './app-path.ts';
 import { selectLibraries, type Libraries } from './libraries.ts';
 import { FILE_CONCURRENCY, limiter } from './limit.ts';
 import { CENTRAL, assertSafeCoordinate, loadVendorIndex, type VendorIndex, type VendorRequirement } from './vendor.ts';
-import { WPILIB_YEARS } from './years.ts';
 
 /** Read access to a project folder. Paths are relative to the project root and use `/`. */
 export interface ProjectFiles {
@@ -24,11 +23,11 @@ export interface RobotProject {
   mainClass: string;
   /** Java sources and resources, keyed by path relative to the source root. */
   sources: Record<string, Uint8Array>;
-  /** CheerpJ paths of jars the site serves, such as the WPILib vendordeps. */
+  /** JVM paths of jars the site serves, such as the WPILib vendordeps. */
   classpath: string[];
   /** Vendor jars to download. See `VendorLibraries`. */
   vendor: VendorRequirement[];
-  /** CheerpJ paths of annotation processor jars that the site serves. */
+  /** JVM paths of annotation processor jars that the site serves. */
   processors: string[];
   /** Maven dependencies from the dependencies block of build.gradle, apart from what WPILib and the vendordeps provide. */
   libraries: Libraries;
@@ -51,7 +50,6 @@ interface VendorDep {
 
 // The processors `wpi.java.deps.wpilibAnnotations()` adds, by season (GradleRIO's WPIJavaDepsExtension)
 const WPILIB_ANNOTATIONS: Record<string, string[]> = {
-  '2026': ['edu.wpi.first.epilogue:epilogue-processor-java', 'edu.wpi.first.epilogue:epilogue-runtime-java'],
   '2027': [
     'io.avaje:avaje-jsonb-generator',
     'org.wpilib.epilogue:epilogue-processor-java',
@@ -115,8 +113,6 @@ export async function isRobotProject(files: ProjectFiles): Promise<boolean> {
 export interface ProjectYear {
   /** The season whose runtime builds and runs the project. */
   year: string;
-  /** Set when a project older than every season the site serves builds with the oldest one. */
-  warning?: string;
 }
 
 /** The WPILib season of a robot project, from its build.gradle. Undefined when it has no GradleRIO plugin. */
@@ -124,8 +120,6 @@ export async function projectYear(files: ProjectFiles): Promise<ProjectYear | un
   const gradle = await files.read('build.gradle');
   const year = gradle && gradleRioYear(decoder.decode(gradle));
   if (!year) return undefined;
-  const oldest = WPILIB_YEARS[0];
-  if (Number(year) < Number(oldest)) return { year: oldest, warning: `build.gradle uses GradleRIO ${year}, so the project builds with WPILib ${oldest}` };
   return { year };
 }
 

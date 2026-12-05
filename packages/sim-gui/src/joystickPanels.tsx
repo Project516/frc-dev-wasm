@@ -149,7 +149,7 @@ function KeyboardSettings({ index }: { index: number }) {
 }
 
 function SlotView({ slot, joy, data }: { slot: number; joy: SystemJoystick | undefined; data: JoyData }) {
-  const { joysticks, protocol, joystickLeds } = useStore();
+  const { joysticks, joystickLeds } = useStore();
   const leds = joystickLeds.value[slot] ?? 0;
   const ledColor = `#${(leds & 0xffffff).toString(16).padStart(6, '0')}`;
   const [over, setOver] = useState(false);
@@ -208,13 +208,11 @@ function SlotView({ slot, joy, data }: { slot: number; joy: SystemJoystick | und
               <span class="value">{v}</span>
             </div>
           ))}
-          {protocol.value.joystickLeds ? (
-            <div class="axis">
-              <span>LEDs</span>
-              <span class="swatch" style={{ background: ledColor, width: '100%', border: '1px solid var(--sg-border)' }} role="img" aria-label={`Joystick ${slot} LED color ${ledColor}`} />
-              <span class="value">{ledColor.slice(1)}</span>
-            </div>
-          ) : null}
+          <div class="axis">
+            <span>LEDs</span>
+            <span class="swatch" style={{ background: ledColor, width: '100%', border: '1px solid var(--sg-border)' }} role="img" aria-label={`Joystick ${slot} LED color ${ledColor}`} />
+            <span class="value">{ledColor.slice(1)}</span>
+          </div>
           <div class="buttons" role="group" aria-label={`Joystick ${slot} buttons`}>
             {data.buttons.map((down, i) => (
               <span class={`btn-led${down ? ' on' : ''}`} role="img" aria-label={`Button ${i + 1} ${down ? 'pressed' : 'released'}`}>

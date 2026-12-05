@@ -1,5 +1,5 @@
 // Loads the built Sim GUI (halsim_gui) next to a simulated TimedRobot in a real
-// CheerpJ JVM. Clicks Teleoperated and checks that the robot sees it, maps the
+// java-web JVM. Clicks Teleoperated and checks that the robot sees it, maps the
 // keyboard joystick to joystick 0 and checks that an axis reaches the robot, and
 // checks that the PWM value the robot sets arrives in the GUI. Needs
 // `pnpm build:simgui`, `pnpm fetch-deps` and `pnpm build:java` first. Coordinates
@@ -9,16 +9,13 @@ import { startHarness, year } from './harness.mjs';
 const t = await startHarness();
 const { page, check } = t;
 
-// Window positions in the default layout. In 2026 clicking Teleoperated enables the robot. In
-// 2027 it selects the mode and the Enable button below it enables the robot.
-const [TELEOP, ENABLE, HARDWARE_MENU, PWM_OUTPUTS, KEYBOARD_0, JOYSTICK_0] =
-  year === '2027'
-    ? [[41, 91], [27, 171], [127, 8], [150, 149], [50, 511], [287, 505]]
-    : [[48, 104], undefined, [156, 9], [160, 139], [40, 502], [300, 502]];
+// Window positions in the default layout. Clicking Teleoperated selects the mode and the Enable
+// button below it enables the robot.
+const [TELEOP, ENABLE, HARDWARE_MENU, PWM_OUTPUTS, KEYBOARD_0, JOYSTICK_0] = [[41, 91], [27, 171], [127, 8], [150, 149], [50, 511], [287, 505]];
 // The value in the PWM Outputs window: its title bar changes color with the focus.
-const PWM_WINDOW = year === '2027' ? { x: 912, y: 45, width: 130, height: 28 } : { x: 905, y: 20, width: 115, height: 100 };
+const PWM_WINDOW = { x: 912, y: 45, width: 130, height: 28 };
 // A dark window that the fit check moves near the far corner of a larger layout.
-const FAR_WINDOW = year === '2027' ? '###Display' : '###FMS';
+const FAR_WINDOW = '###Display';
 
 const sim = (frame) => frame.evaluate(() => JSON.parse(Module.ccall('frc_sim_state', 'string', [], [])));
 const robotConsole = () => page.evaluate(() => window.simTest.console);
@@ -100,15 +97,15 @@ try {
     const idle = await page.screenshot({ clip: PWM_WINDOW });
 
     await t.act(TELEOP);
-    if (ENABLE) await t.act(ENABLE);
+    await t.act(ENABLE);
     await t.shot('simgui-2-teleop');
     const state = await sim(gui);
     check('Teleoperated enables the GUI robot', state.ds && state.enabled && !state.autonomous && !state.test, JSON.stringify(state));
     check('the GUI connects to the robot NetworkTables', state.nt);
     check('the robot program sees isTeleopEnabled', await until(async () => (await robotConsole()).includes('SIMGUI teleop enabled=true')));
 
-    // The 2026 robot sets a speed, the 2027 one a pulse width in microseconds.
-    const [pwmValue, pwmTolerance] = year === '2027' ? [1750, 1] : [0.5, 0.01];
+    // The robot sets a pulse width in microseconds.
+    const [pwmValue, pwmTolerance] = [1750, 1];
     const pwm = await until(async () => Math.abs(((await sim(gui)).pwm['0'] ?? 0) - pwmValue) < pwmTolerance);
     check('the PWM value the robot sets reaches the GUI', pwm, JSON.stringify((await sim(gui)).pwm));
     await page.waitForTimeout(1000);

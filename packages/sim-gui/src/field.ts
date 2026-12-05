@@ -1,21 +1,12 @@
 import type { NtValue } from '@frc-dev-wasm/runtime';
 import type { NtModel } from './nt.ts';
 
-const FIELD_JAR = 'runtime/2026/wpilib/fieldImages.jar';
-const FIELD_JSON = '2026-rebuilt.json';
-const FIELD_PNG = '2026-field.png';
-const METERS_PER_FOOT = 0.3048;
+/** Glass's field size in meters when no field image is picked, which is its default. */
+export const FIELD_LENGTH = 17.5483;
+export const FIELD_WIDTH = 8.0519;
 
 export const ROBOT_LENGTH = 0.8204;
 export const ROBOT_WIDTH = 0.6858;
-
-export interface FieldImage {
-  image: ImageBitmap;
-  /** Field origin (bottom left corner of the playing field) in image pixels. */
-  originX: number;
-  originY: number;
-  pixelsPerMeter: number;
-}
 
 export interface Pose {
   x: number;
@@ -26,46 +17,6 @@ export interface Pose {
 export interface FieldObject {
   name: string;
   poses: Pose[];
-}
-
-interface FieldConfig {
-  'field-corners': { 'top-left': [number, number]; 'bottom-right': [number, number] };
-  'field-size': [number, number];
-  'field-unit': string;
-}
-
-let cached: Promise<FieldImage> | undefined;
-
-/** Fetches the field image once. The jar is large, so this only runs when a Field2d is shown. */
-export function loadField(): Promise<FieldImage> {
-  cached ??= load().catch((error) => {
-    cached = undefined;
-    throw error;
-  });
-  return cached;
-}
-
-async function load(): Promise<FieldImage> {
-  const response = await fetch(new URL(FIELD_JAR, document.baseURI));
-  if (!response.ok) throw new Error(`Field images unavailable (${response.status}). Run pnpm fetch-deps.`);
-  const { unzipSync } = await import('fflate');
-  const files = unzipSync(new Uint8Array(await response.arrayBuffer()), {
-    filter: (file) => file.name.endsWith(`/${FIELD_JSON}`) || file.name.endsWith(`/${FIELD_PNG}`),
-  });
-  const find = (suffix: string) => Object.entries(files).find(([name]) => name.endsWith(suffix))?.[1];
-  const json = find(FIELD_JSON);
-  const png = find(FIELD_PNG);
-  if (!json || !png) throw new Error('Field images jar has no 2026 field');
-  const config = JSON.parse(new TextDecoder().decode(json)) as FieldConfig;
-  const unit = config['field-unit'] === 'foot' ? METERS_PER_FOOT : 1;
-  const [left, top] = config['field-corners']['top-left'];
-  const [right, bottom] = config['field-corners']['bottom-right'];
-  return {
-    image: await createImageBitmap(new Blob([png as Uint8Array<ArrayBuffer>], { type: 'image/png' })),
-    originX: left,
-    originY: bottom,
-    pixelsPerMeter: (right - left) / (config['field-size'][0] * unit),
-  };
 }
 
 const POSE_BYTES = 24;

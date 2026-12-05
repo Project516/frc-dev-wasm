@@ -6,7 +6,6 @@ import { Bar, Check, Led, NumInput, Panel, TextInput } from './ui.tsx';
 const num = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined);
 const byDevice = (a: Device, b: Device) => a.device.localeCompare(b.device, undefined, { numeric: true });
 // The period halsim reports for an encoder that is not moving.
-const STOPPED_PERIOD = Number.MAX_VALUE;
 const BROWNOUT_VOLTS = 6.75;
 // Pulse width bar range, and the output period in ms of each scale PWM.setOutputPeriod sends.
 const PWM_MAX_MICROSECONDS = 2500;
@@ -34,23 +33,6 @@ function useInputs() {
 }
 
 function Pwm({ d }: { d: Device }) {
-  if (!useStore().protocol.value.pwmSpeed) return <PwmPulse d={d} />;
-  const speed = num(d.data['<speed']);
-  const position = num(d.data['<position']);
-  const servo = !speed && !!position;
-  const value = servo ? position : (speed ?? 0);
-  return (
-    <div class="row">
-      <span>PWM[{d.device}]</span>
-      <span class="meter">
-        <Bar value={value} min={servo ? 0 : -1} max={1} label={`PWM ${d.device}`} />
-        <span class="value">{value.toFixed(3)}</span>
-      </span>
-    </div>
-  );
-}
-
-function PwmPulse({ d }: { d: Device }) {
   const raw = num(d.data['<raw']) ?? 0;
   const period = PWM_PERIOD_MS[num(d.data['<output_period']) ?? -1];
   return (
@@ -120,10 +102,8 @@ function Analog({ d }: { d: Device }) {
 
 function Encoder({ d }: { d: Device }) {
   const setInputs = useInputs();
-  const { encoderPeriod } = useStore().protocol.value;
   const count = num(d.data['>count']) ?? 0;
-  const period = num(d.data['>period']) ?? STOPPED_PERIOD;
-  const rate = encoderPeriod ? (period > 0 && period < 1e300 ? 1 / period : 0) : (num(d.data['>rate']) ?? 0);
+  const rate = num(d.data['>rate']) ?? 0;
   const name = `Encoder[${d.data['<channel_a'] ?? '?'},${d.data['<channel_b'] ?? '?'}]`;
   return (
     <fieldset>
@@ -133,13 +113,11 @@ function Encoder({ d }: { d: Device }) {
         <NumInput label={`${name} count`} value={count} step={1} onCommit={(n) => setInputs('Encoder', d.device, { '>count': Math.round(n) })} />
       </div>
       <div class="row">
-        <span>{encoderPeriod ? 'Rate (pulses/s)' : 'Rate (distance/s)'}</span>
+        <span>Rate (distance/s)</span>
         <NumInput
           label={`${name} rate`}
           value={rate}
-          onCommit={(n) =>
-            setInputs('Encoder', d.device, encoderPeriod ? { '>period': n === 0 ? STOPPED_PERIOD : 1 / Math.abs(n) } : { '>rate': n })
-          }
+          onCommit={(n) => setInputs('Encoder', d.device, { '>rate': n })}
         />
       </div>
     </fieldset>
@@ -246,7 +224,6 @@ function SolenoidModule({ module, channels }: { module: string; channels: Device
 
 function RoboRio({ d }: { d: Device }) {
   const setInputs = useInputs();
-  const { userButton } = useStore().protocol.value;
   const volts = num(d.data['>vin_voltage']) ?? 12;
   const brownout = volts < BROWNOUT_VOLTS;
   return (
@@ -273,15 +250,9 @@ function RoboRio({ d }: { d: Device }) {
           <span class="value">{brownout ? 'Browned out' : 'OK'}</span>
         </span>
       </div>
-      {userButton ? (
-        <div class="row">
-          <span>User button</span>
-          <Check checked={d.data['>fpga_button'] === true} label={d.data['>fpga_button'] === true ? 'Pressed' : 'Released'} onChange={(v) => setInputs('RoboRIO', d.device, { '>fpga_button': v })} />
-        </div>
-      ) : null}
       <details>
         <summary>Rails</summary>
-        <Rows d={d} skip={['>vin_voltage', '>fpga_button']} />
+        <Rows d={d} skip={['>vin_voltage']} />
       </details>
     </>
   );
@@ -291,10 +262,8 @@ const LED_HEIGHT = 14;
 
 function LedStrip({ d }: { d: Device }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const { ledRunning } = useStore().protocol.value;
   const data = d.data['<data'];
   const length = num(d.data['<length']) ?? (Array.isArray(data) ? data.length : 0);
-  const running = !ledRunning || d.data['<running'] === true;
   useEffect(() => {
     const el = canvas.current;
     const ctx = el?.getContext('2d');
@@ -313,7 +282,7 @@ function LedStrip({ d }: { d: Device }) {
       ctx.fillRect(i * step, 0, Math.max(step - (step > 4 ? 1 : 0), 1), LED_HEIGHT);
     }
   }, [data, length]);
-  const label = `LED strip ${d.device}, ${length} LEDs${running ? '' : ', not running'}`;
+  const label = `LED strip ${d.device}, ${length} LEDs`;
   return (
     <div class="strip">
       <span>

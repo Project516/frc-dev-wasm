@@ -62,6 +62,7 @@ async function pick(page, label) {
 // `year`, answers the season question (asked when the site serves more than one); another season's
 // extension loads after a reload.
 async function openCreator(page, year) {
+  if (WPILIB_YEARS.length < 2) year = undefined
   for (const start = Date.now(); Date.now() - start < 90_000; ) {
     await runCommand(page, 'WPILib: Create a new project')
     if (year) await pick(page, `WPILib ${year}`)
@@ -74,48 +75,37 @@ async function openCreator(page, year) {
 }
 
 // Creates a project in /workspace with the WPILib project creator and opens it, which reloads the page.
-// `base` is a template (Command Robot) or, with `example`, an example. `year` picks the season (the default
+// `base` is a template (Command v2 Robot) or, with `example`, an example. `year` picks the season (the default
 // one when the site serves more than one). `onOpened` is called when the new project is open, before its first build.
 export async function createProject(page, { name, base, team = 1234, example = false, year = WPILIB_YEARS.length > 1 ? DEFAULT_YEAR : undefined, onOpened }) {
   const creator = await openCreator(page, year)
   // VS Code rewrites a loaded iframe with document.write, so Playwright's load state can
   // describe the empty page. Wait for this document, whose load event attaches the handlers.
   await creator.waitForFunction(() => document.readyState === 'complete')
-  // 2027's creator is a four step wizard with selects, 2026's asks through quick picks
-  const wizard = (await creator.locator('#language-select').count()) > 0
-  if (wizard) {
-    // On a busy page a click can still land before the handlers are attached and do nothing, so the card is clicked
-    // until it enables Next
-    const card = creator.locator(`.selection-card[data-value="${example ? 'Example' : 'Template'}"]`)
-    for (let attempt = 0; ; attempt++) {
-      await card.click()
-      try {
-        await creator.waitForFunction(() => document.getElementById('next-to-step-2')?.disabled === false, undefined, { timeout: 5_000 })
-        break
-      } catch (error) {
-        if (attempt >= 11) throw error
-      }
+  // On a busy page a click can still land before the handlers are attached and do nothing, so the card is clicked
+  // until it enables Next
+  const card = creator.locator(`.selection-card[data-value="${example ? 'Example' : 'Template'}"]`)
+  for (let attempt = 0; ; attempt++) {
+    await card.click()
+    try {
+      await creator.waitForFunction(() => document.getElementById('next-to-step-2')?.disabled === false, undefined, { timeout: 5_000 })
+      break
+    } catch (error) {
+      if (attempt >= 11) throw error
     }
-    await creator.locator('#next-to-step-2').click()
-    await creator.locator('#language-select').selectOption('java')
-    await creator.locator('#base-select').selectOption(base)
-    await creator.locator('#next-to-step-3').click()
-  } else {
-    await creator.locator('#projectType').click()
-    // Each choice asks for the next one right away
-    await pick(page, example ? 'Example' : 'Template')
-    await pick(page, 'java')
-    await page.locator('.quick-input-widget input').fill(base)
-    await pick(page, base)
   }
+  await creator.locator('#next-to-step-2').click()
+  await creator.locator('#language-select').selectOption('java')
+  await creator.locator('#base-select').selectOption(base)
+  await creator.locator('#next-to-step-3').click()
   await creator.locator('#projectSelectButton').click()
   // The folder dialog starts in the browser workspace, not in the open project
   await page.waitForFunction(() => document.querySelector('.quick-input-widget input')?.value === '/workspace/', undefined, { timeout: 15_000 })
   await page.locator('.quick-input-widget .monaco-button', { hasText: 'Select Folder' }).click()
   await creator.locator('#projectName').fill(name)
   await creator.locator('#teamNumber').fill(String(team))
-  await creator.locator('#desktopCB').check({ force: wizard })
-  if (wizard) await creator.locator('#next-to-step-4').click()
+  await creator.locator('#desktopCB').check({ force: true })
+  await creator.locator('#next-to-step-4').click()
   await creator.locator('#generateProject').click()
   await page.locator('.monaco-dialog-box .monaco-button', { hasText: 'Yes (Current Window)' }).click({ timeout: 60_000 })
   await page.locator('.explorer-viewlet .monaco-list-row', { hasText: 'build.gradle' }).first().waitFor({ timeout: 120_000 })
@@ -159,27 +149,21 @@ export async function simulate(page, { gui, pickerTimeout = 300_000, pick = true
   await page.keyboard.press('Enter')
 }
 
-// Selects Teleoperated in the 2026 Sim GUI's Robot State window, by clicking down its entries until the
-// mode changes to it. The GUI draws smaller when the browser's screen is smaller than its default window,
-// so the row's position depends on the browser.
+// A saved Sim GUI window size that is smaller than the panel, so the GUI keeps its default positions
+export const SIM_GUI_LAYOUT = '{"MainWindow":{"GLOBAL":{"width":"1000","height":"400","maximized":"0","userScale":"2","style":"0","fps":"60"}}}'
+
+// Selects Teleoperated in the Sim GUI's Robot State window and presses Enable, at the positions the GUI has with
+// SIM_GUI_LAYOUT in the project's simgui-window.json. Returns the GUI's state once the robot is enabled.
 export async function enableTeleoperated(page, frameHandle, gui) {
   const box = await frameHandle.boundingBox()
-  const mode = async () => {
-    const s = await gui.evaluate(() => JSON.parse(Module.ccall('frc_sim_state', 'string', [], [])))
-    return { ...s, key: [s.ds, s.enabled, s.autonomous, s.test].join() }
+  for (const [x, y] of [[41, 91], [27, 171]]) {
+    await page.mouse.click(box.x + x, box.y + y)
+    await page.waitForTimeout(500)
   }
-  let state = await mode()
-  for (let y = 64; y <= 124; y += 8) {
-    const before = state.key
-    await page.mouse.click(box.x + 48, box.y + y)
-    // A click on the row already selected changes nothing, so this ends by timeout there
-    for (const start = Date.now(); Date.now() - start < 5_000 && state.key === before; ) {
-      await page.waitForTimeout(100)
-      state = await mode()
-    }
-    if (state.ds && state.enabled && !state.autonomous && !state.test) break
-  }
-  return state
+  const state = () => gui.evaluate(() => JSON.parse(Module.ccall('frc_sim_state', 'string', [], [])))
+  let current = await state()
+  for (const start = Date.now(); Date.now() - start < 20_000 && !current.enabled; current = await state()) await page.waitForTimeout(250)
+  return current
 }
 
 // WPILib: Build Robot Code, until its task terminal (a new one, not an earlier build's) has finished

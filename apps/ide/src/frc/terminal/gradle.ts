@@ -8,22 +8,10 @@ const RESET = '\x1b[0m'
 
 const BUILD_TASKS = new Set(['build', 'assemble', 'classes', 'compileJava', 'check'])
 
-interface ExternalSimTask {
-  // The library folder under build/jni, and the file under build/sim, that the task writes
-  flavor: string
-  file: string
-  // What 2027 adds: the Gradle task that runs the program and its debug port
-  run?: { taskPath: string; debugPort: number }
-}
-
-// GradleRIO's tasks that build and describe the simulation for the WPILib extension: two in 2026, one in 2027
-const EXTERNAL_SIM_TASKS: Record<string, ExternalSimTask> = {
-  simulateExternalJavaRelease: { flavor: 'release', file: 'release_java.json' },
-  simulateExternalJavaDebug: { flavor: 'debug', file: 'debug_java.json' },
-  simulateExternalJava: { flavor: 'release', file: 'java.json', run: { taskPath: ':run', debugPort: 5005 } }
-}
-// GradleRIO 2027 runs the robot with `run` and fails `simulateJava`
-const RUN_TASK_YEARS = new Set(['2027'])
+// What GradleRIO's simulateExternalJava task writes for the WPILib extension: the library folder under build/jni,
+// the file under build/sim, and the Gradle task that runs the program with its debug port
+const EXTERNAL_SIM_TASK = 'simulateExternalJava'
+const EXTERNAL_SIM = { flavor: 'release', file: 'java.json', run: { taskPath: ':run', debugPort: 5005 } }
 const UNAVAILABLE: Record<string, string> = {
   deploy: 'Deploying needs a connection to a roboRIO, which a web page cannot open.'
 }
@@ -31,10 +19,8 @@ const UNAVAILABLE: Record<string, string> = {
 const TASK_LIST = `Supported tasks:
   build                        Compile the robot code (also: assemble, classes, compileJava, check)
   test                         Build, then run the JUnit tests of src/test (also: --tests <pattern>)
-  simulateJava                 Build, then run the robot program in simulation (2026). Ctrl+C stops it.
-  run                          Build, then run the robot program in simulation (2027). Ctrl+C stops it.
-  simulateExternalJavaRelease  Build, and write build/sim/release_java.json for the WPILib extension (2026)
-  simulateExternalJava         Build, and write build/sim/java.json for the WPILib extension (2027)
+  run                          Build, then run the robot program in simulation. Ctrl+C stops it.
+  simulateExternalJava         Build, and write build/sim/java.json for the WPILib extension
   clean                        Delete the build folder
   tasks                        Show this list
 `
@@ -54,7 +40,7 @@ export async function gradlew(args: string[], io: Io, ctx: GradleContext): Promi
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]
     if (arg === '--version' || arg === '-v') {
-      io.stdout.write('Gradle tasks in the browser terminal: build and simulateJava (run in 2027) run the WPILib build and simulation.\n')
+      io.stdout.write('Gradle tasks in the browser terminal: build and run run the WPILib build and simulation.\n')
       return 0
     }
     if (arg === '-PhwSim') {
@@ -70,13 +56,11 @@ export async function gradlew(args: string[], io: Io, ctx: GradleContext): Promi
     io.stdout.write(`${BOLD}Gradle in the browser terminal${RESET}\n\nUsage: ./gradlew <task>...\n\n${TASK_LIST}`)
     return 0
   }
-  const runTask = tasks.some((t) => t === 'simulateJava' || t === 'run') && RUN_TASK_YEARS.has(await ctx.services.runtimeYear())
-  const simulateTask = runTask ? 'run' : 'simulateJava'
-  const unsupported = tasks.filter((t) => !BUILD_TASKS.has(t) && !(t in EXTERNAL_SIM_TASKS) && t !== simulateTask && t !== 'clean' && t !== 'test')
-  if (runTask && tasks.includes('simulateJava')) {
+  if (tasks.includes('simulateJava')) {
     io.stderr.write(`FAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':simulateJava'.\n> The simulateJava task has been removed. Use run instead.\n\nBUILD FAILED\n`)
     return 1
   }
+  const unsupported = tasks.filter((t) => !BUILD_TASKS.has(t) && t !== EXTERNAL_SIM_TASK && t !== 'run' && t !== 'clean' && t !== 'test')
   if (unsupported.length > 0) {
     const task = unsupported[0]
     io.stderr.write(`Task '${task}' is not supported in the browser.${UNAVAILABLE[task] ? ` ${UNAVAILABLE[task]}` : ''}\n\n${TASK_LIST}`)
@@ -95,12 +79,12 @@ export async function gradlew(args: string[], io: Io, ctx: GradleContext): Promi
         await ctx.api.workspace.fs.delete(ctx.api.Uri.file(join(ctx.root, 'build')), { recursive: true, useTrash: false }).then(undefined, () => undefined)
       } else if (task === 'test') {
         if (!(await ctx.services.test({ root: ctx.root, write, tests: filters, signal: ctx.signal }))) return ctx.signal.aborted ? 130 : 1
-      } else if (task === simulateTask) {
+      } else if (task === 'run') {
         return await simulate(ctx, write)
-      } else if (task in EXTERNAL_SIM_TASKS) {
+      } else if (task === EXTERNAL_SIM_TASK) {
         if (!(await ctx.services.build({ root: ctx.root, write }))) return ctx.signal.aborted ? 130 : 1
         write(`\n> Task :${task}\n`)
-        await writeSimulationFile(ctx, EXTERNAL_SIM_TASKS[task])
+        await writeSimulationFile(ctx)
       } else if (!(await ctx.services.build({ root: ctx.root, write }))) return ctx.signal.aborted ? 130 : 1
       ctx.signal.throwIfAborted()
     }
@@ -128,7 +112,8 @@ async function simulate(ctx: GradleContext, write: (text: string) => void): Prom
 }
 
 // What GradleRIO's JavaExternalSimulationTask writes: one entry per jar, extension libraries by path
-async function writeSimulationFile(ctx: GradleContext, { flavor, file, run }: ExternalSimTask): Promise<void> {
+async function writeSimulationFile(ctx: GradleContext): Promise<void> {
+  const { flavor, file, run } = EXTERNAL_SIM
   const info = await ctx.services.simulationInfo(ctx.root)
   const libraryDir = join(ctx.root, `build/jni/${flavor}`)
   const simInfo = [

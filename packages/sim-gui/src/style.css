@@ -262,10 +262,6 @@ ul {
   color: var(--sg-muted);
 }
 
-.error {
-  color: var(--sg-error);
-}
-
 .tag {
   padding: 0 4px;
   border: 1px solid var(--sg-border);

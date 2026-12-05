@@ -1,16 +1,18 @@
 // Acceptance test: clone a team project that declares maven dependencies in build.gradle (by default one that uses
 // AdvantageKit's @AutoLog processor), build it, and start the simulation. It needs a build (pnpm build) and spends
 // 3 of the 60 unauthenticated GitHub API requests per hour on the clone.
-// MAVEN_REPO=<clone url> picks the project. MAVEN_HAR=<file> records the clone traffic and replays it afterwards.
+// MAVEN_REPO=<clone url> and MAVEN_SHA=<commit> pick the project. MAVEN_HAR=<file> records the clone traffic and replays it afterwards.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
-import { buildCode, runCommand as runWpilibCommand, simulate } from './wpilib.mjs'
+import { buildCode, runCommand as runWpilibCommand, shell, simulate } from './wpilib.mjs'
 import { preview } from 'vite'
 import { quickInputReady } from './quickInput.mjs'
 
-const REPO = process.env.MAVEN_REPO ?? 'https://github.com/hammerheads5000/2026Rebuilt'
+const REPO = process.env.MAVEN_REPO ?? 'https://github.com/Team488/FRCRobotTemplate'
+// The commit teams.mjs pins: later ones get SeriouslyCommonLib from an ivy repository, which the IDE does not read
+const SHA = process.env.MAVEN_SHA ?? (process.env.MAVEN_REPO ? undefined : '521e6102326856da47e0d6ab90fbae77c61e9620')
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const results = join(root, 'test-results')
@@ -82,13 +84,19 @@ try {
   await buildGradleRow.waitFor({ timeout: 60_000 })
   await page.locator('.statusbar-item', { hasText: 'WPILib' }).first().waitFor({ timeout: 30_000 })
   check('project clones through Git: Clone', true)
+  if (SHA) {
+    const head = await shell(page, `git checkout -q --detach ${SHA} && git rev-parse HEAD`)
+    check(`project is at ${SHA}`, head.includes(SHA), head.slice(-300))
+  }
 
   await buildCode(page, 900_000)
   const buildLog = await terminalText()
   writeFileSync(join(results, 'maven-build.log'), buildLog)
   const built = buildLog.includes('BUILD SUCCESSFUL')
   check('project builds', built, built ? '' : `${buildLog.slice(-1500)}\nProblems: ${(await problems()).slice(0, 10).join(' | ')}`)
-  check('build reports no warnings', !/warning:/.test(buildLog), buildLog.split('\n').filter((l) => /warning:/.test(l)).join(' | '))
+  // A 2027 project on an older alpha, and unused test configurations, warn on every build
+  const warnings = buildLog.split('\n').filter((l) => /warning:/.test(l) && !/Pre-releases change their API|build\.gradle: test\w+ \S+ is not used$/.test(l))
+  check('build reports no other warnings', warnings.length === 0, warnings.join(' | '))
   if (!built) throw new Error('build failed')
 
   await simulate(page, { gui: true })

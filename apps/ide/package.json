@@ -16,9 +16,6 @@
     "test:github-link": "node tests/githubLink.mjs",
     "test:gh": "node tests/gh.mjs",
     "test:terminal": "node tests/coreutils.mjs && node tests/snapshot.mjs && node tests/shell.mjs && node tests/fileops.mjs && node tests/ghcli.mjs && node tests/terminal.mjs",
-    "test:robotbuilder": "node tests/robotbuilder.mjs",
-    "test:smartdashboard": "node tests/smartdashboard.mjs",
-    "test:spectrum": "node tests/spectrum.mjs",
     "test:maven": "node tests/maven.mjs",
     "test:tools": "node tests/tools.mjs",
     "test:copilot": "node tests/copilotApi.mjs && node tests/wpilibDocs.mjs && node tests/copilot.mjs",
@@ -27,7 +24,6 @@
     "test:java-debug": "node tests/dap.mjs && node tests/javaDebug.mjs",
     "test:junit": "node tests/junit.mjs",
     "test:junit-team": "node tests/junitTeam.mjs",
-    "test:teams2026": "node tests/teams.mjs 2026",
     "test:teams2027": "node tests/teams.mjs 2027"
   },
   "dependencies": {

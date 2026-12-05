@@ -5,12 +5,12 @@ browser. A VS Code workbench edits a WPILib project, javac compiles it, and the
 robot program runs in simulation, all client-side. No backend server: the app
 is a static site.
 
-Target: Java, WPILib 2026 (2026.2.1) and 2027 side by side. 2026 is the default
-season. 2027 is offered as an alpha (`seasonChoice` in `apps/ide/src/frc/wpilibYear.ts` labels
-any pre-release season from its manifest). A new project picks its year, and an existing one runs
-with the year of its GradleRIO plugin. Only the newest pre-release of a season is served: a project on
-another one builds with it, with a warning that names both versions. 2026 support is removed once 2027 is stable. C++
-comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
+Target: Java, WPILib 2027, offered as an alpha (`seasonChoice` in `apps/ide/src/frc/wpilibYear.ts` labels
+any pre-release season from its manifest). WPILib 2026 projects are not supported. The code keeps seasons
+apart (`WPILIB_YEARS`, `runtime/<year>/`), so a later season can be served beside it: a new project picks its
+year, and an existing one runs with the year of its GradleRIO plugin. Only the newest pre-release of a season
+is served: a project on another one builds with it, with a warning that names both versions. C++ comes later.
+Java runs on java-web (Java 25).
 
 ## Direction
 
@@ -25,10 +25,8 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   doubt, match what GradleRIO and the WPILib VS Code extension do.
 - Fidelity to the real WPILib Java API over convenience. User code compiles
   against the unmodified WPILib jars. Only JNI classes are replaced.
-- Static and self-hostable. Everything except the CheerpJ runtime and vendor
-  libraries is served from this site. The CheerpJ community license only
-  allows loading it from its CDN, so the app needs a network connection for
-  that file. We may not redistribute vendor jars (CTRE, REV and others), so
+- Static and self-hostable. Everything except vendor libraries is served from
+  this site. We may not redistribute vendor jars (CTRE, REV and others), so
   the user's browser downloads them from the vendor and transforms them on the
   device.
 - Feels like opening VS Code. The page loads straight into the standard
@@ -45,20 +43,17 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
 
 - `apps/ide`: the static site. A Vite app on `@codingame/monaco-vscode-api`
   (VS Code workbench). It hosts a built-in FRC extension that runs in the main
-  page (extension host kind `LocalProcess`), so it can talk to CheerpJ
+  page (extension host kind `LocalProcess`), so it can talk to the JVMs
   directly.
-- `packages/runtime`: TypeScript host for CheerpJ and java-web. Each season picks its JVM
-  (`JAVA_WEB_YEARS` in `years.ts`, `RuntimeAssets.jvmLoader`): `Jvm.create` loads CheerpJ's
-  loader for 2026 and `runtime/java-web/java-web.js` for 2027, both defining the same globals.
-  Swing tools stay on CheerpJ 4.3 (2026 only). It runs the compile JVM,
-  the robot JVM and Java Swing tools (`SwingApp`), implements the bridge
+- `packages/runtime`: TypeScript host for java-web. `Jvm.create` loads
+  `runtime/java-web/java-web.js` (`RuntimeAssets.jvmLoader`), which defines CheerpJ's globals
+  (`cheerpj.ts`). It runs the compile JVM and the robot JVM, implements the bridge
   natives, and exposes NetworkTables to dashboards. Like a robot's own server, the
   IDE's NT4 server serves only while a robot program runs: it refuses connections
   before, and drops them when the program stops, so dashboards show disconnected
   and reconnect on the next run. It sends a client's values at the smallest `periodic` of its subscriptions
   (default 100 ms, at least 20 ms), keeping every value for an `all` subscription. The Sim GUI's client
-  (`simgui`) gets every flush, since desktop halsim_gui reads the robot's own instance. `Nt4JvmClient` connects a
-  Swing tool's NetworkTables client (SmartDashboard) to the same NT4 server. DataLogs a robot program
+  (`simgui`) gets every flush, since desktop halsim_gui reads the robot's own instance. DataLogs a robot program
   writes are copied into the project's `logs/` folder when it exits.
   `vendor.ts` (`VendorLibraries`) gets vendor jars: the site does not serve
   them. For each `javaDependency` of a project's vendordeps the browser
@@ -104,7 +99,7 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   use the proxy, and a custom repository the proxy does not list works only
   when it sends CORS headers itself.
   `./gradlew test` (and Test Robot Code) builds the robot code, compiles `src/test/java` against it
-  (`CompileOptions.classes`), and runs JUnit in a JVM of its own (`tester.ts`, the season's JVM) whose
+  (`CompileOptions.classes`), and runs JUnit in a JVM of its own (`tester.ts`) whose
   classpath is the shim, the tests, the robot code, the project's runtime jars and the
   `testRuntime` ones, then WPILib and the `frcdevwasm-junit.jar` driver. The shim stands in for the
   native HAL that GradleRIO's `configureTestTasks` puts on the test JVM's library path. `testing.ts` picks the jars:
@@ -117,20 +112,18 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
 - `packages/sim-gui`: the earlier hand-written Preact replacement for the
   WPILib Sim GUI, kept as `wpilib.simGui: "classic"` until the WebAssembly
   build below has proven itself. Seasons in `WASM_SIM_YEARS` (`apps/ide/src/frc/simView.ts`)
-  get the WebAssembly build, the others the classic GUI. Both seasons are in it. The classic
-  GUI picks the HAL message keys by the project's year
-  (`SimHost.year()`, `src/protocol.ts`; keys in `docs/bridge-protocol.md`).
-- `packages/java`: Java code that runs inside CheerpJ.
-  - `shim/`: pure-Java replacements for every WPILib JNI class (`HAL`,
-    `*JNI`, `NetworkTablesJNI`, ...). It is placed ahead of the WPILib jars on
-    the classpath, so the real WPILib classes call Java instead of native code.
-  - `shim-2027/`: the same for WPILib 2027 (`org.wpilib.*` classes, Java 25). Its
+  get the WebAssembly build, the others the classic GUI. HAL message keys are in
+  `src/protocol.ts` and `docs/bridge-protocol.md`.
+- `packages/java`: Java code that runs inside the browser JVM.
+  - `shim-2027/`: pure-Java replacements for every WPILib 2027 JNI class (`HAL`,
+    `*JNI`, `NetworkTablesJNI`, ...; `org.wpilib.*` classes, Java 25). It is placed ahead of the WPILib
+    jars on the classpath, so the real WPILib classes call Java instead of native code. Its
     `shim/vendor/` has Impl classes for Phoenix 6 (the JNI release 26.50 and the
     java.lang.foreign release 26.70, which share the simulated devices in `ctre/phoenix6/sim`)
     and AdvantageKit's conduit. Every other 2027 vendor native is stubbed. Its tests are
     `shim-2027/test/java` (shim) and `test-2027/src` (HAL, and Phoenix 6 and AdvantageKit on the
     shim jar).
-  - `shim/.../shim/vendor/`: hand-written replacements for vendor library
+  - `shim-2027/.../shim/vendor/`: hand-written replacements for vendor library
     natives, named `shim.vendor.<vendor>.<package>.<Class>Impl` (the vendor
     package without its `com.`/`org.` prefix). They are compiled against the
     vendor jars and shipped in the shim jar.
@@ -143,21 +136,20 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
     and the methods that create downcall handles return null, since java-web has no
     library to look symbols up in. Calls that load native libraries are removed, and
     `HttpClient.newHttpClient()` and `newBuilder()` are pointed at a client that
-    fails requests, because CheerpJ has no sockets. It runs in the browser on
+    fails requests, because the browser JVM has no network sockets. It runs in the browser on
     jars the user downloaded: `VendorTransform` is the entry point, and the
     tools jar carries ASM and `impls.txt`, the list of Impl methods that the
     build writes from the shim classes. The build also runs it over the
     downloaded jars under `.cache/<year>/vendor-transformed` for the desktop tests.
   - `opencv/`: the natives of WPILib's OpenCV jar (`opencv-java`, on every robot classpath), in
-    Java, for both seasons. It is what PhotonVision's simulation (`PhotonCameraSim`) needs: Mats in
+    Java. It is what PhotonVision's simulation (`PhotonCameraSim`) needs: Mats in
     arrays (submat, row and col are copies), `projectPoints`, `undistortPoints`,
     `solvePnPGeneric` (a pose from a homography or DLT, refined on the reprojection error, with a
     second pose for IPPE flags), `boundingRect`, `minAreaRect`, `convexHull`, `contourArea`,
     `reduce`, `add`, `subtract`, `multiply`, `divide`, and `cvtColor` between gray, BGR and RGB. Every other native returns its default, so drawing and filtering calls do
     nothing. `build:java` runs `NativeStubber` over the jar as downloaded (kept in
     `.cache/<year>/opencv/`) and writes the result over `runtime/<year>/lib/opencv-java-*.jar`.
-  - `tools/`: the compile driver that wraps javac, and `SwingHost`, which runs
-    a Swing app and lists and unpacks its files.
+  - `tools/`: the compile driver that wraps javac.
   - `junit/`: `TestRunner`, the JUnit Platform launcher that `./gradlew test` runs in its own JVM. It
     prints what Gradle's console prints with the logging GradleRIO sets (every result, test output,
     failures with their stack down to the test class, `N tests completed, M failed`). It compiles against
@@ -165,11 +157,6 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
     dependencies. Built into `runtime/<year>/frcdevwasm-junit.jar`.
   - `bridge/`: `Bridge`, the message channel between Java and the page. See
     `docs/bridge-protocol.md`.
-  - `smartdashboard/`: SmartDashboard bundles the NetworkTables 3 API of
-    2020, so it gets its own replacements for `NetworkTablesJNI` and
-    `WPIUtilJNI` instead of the shim's. `NtClient` is its entry table and
-    talks to the page's NT4 server over the Bridge (`nt.hello` and the
-    messages in "NetworkTables client" of `docs/bridge-protocol.md`).
 - `packages/wpigui-tools`: WPILib's ImGui tools (Glass, OutlineViewer,
   DataLogTool, SysId, and `simgui`, the real `halsim_gui` Sim GUI) built from allwpilib C++ to WebAssembly with Emscripten,
   no threads, once per season into `runtime/<year>/tools/`. Shared libraries (wpiutil,
@@ -177,12 +164,10 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   entry per app in `targets/<year>.mjs`. Upstream changes are small patches in
   `patches/<year>/`, applied to a copy of the sources. Where a tool would start a
   thread, a patch runs the work on the main thread, in slices for log reading.
-  Our own sources are in `src/` for 2026 and `src/2027/` for 2027 (`src/shell/` is
-  shared). 2026 is allwpilib v2026.2.1 on GLFW (the emscripten port, WebGL2 through
-  imgui's OpenGL3 backend). 2027 is v2027.0.0-alpha-8 on SDL3 (the emscripten port) with
-  its 2D renderer: wpigui's own code is patched, there is no SDL GPU in a browser. 2027
-  has a new JSON library, nanopb and upb protobuf, and nanosecond HAL time.
-  - File access: `portable-file-dialogs` is replaced by `src/wpigui`'s version,
+  Our own sources are in `src/<year>/` (`src/shell/` is shared by the seasons). 2027 is
+  allwpilib v2027.0.0-alpha-8 on SDL3 (the emscripten port) with its 2D renderer: wpigui's
+  own code is patched, there is no SDL GPU in a browser.
+  - File access: `portable-file-dialogs` is replaced by `src/<year>/wpigui`'s version,
     which sends a `pick` message to `window.parent`. `src/shell/files.js` holds
     the protocol. The workspace shows up in MEMFS under `/ws` (workspace path
     `/workspace/a.wpilog` is `/ws/workspace/a.wpilog`). Files a tool writes
@@ -205,7 +190,7 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
     (a connected gamepad counts as input), because the robot JVM shares its thread
     and presenting the canvas is the expensive part. While the IDE hides the tab (`data-hidden` on the
     frame, set in `apps/ide/src/frc/toolView.ts`) the frames and the driver station run as before, but the
-    canvas is drawn only 4 times a second. In 2027 the Teleoperated entry only
+    canvas is drawn only 4 times a second. The Teleoperated entry only
     selects the mode and the Enable button enables the robot, once the program has started
     (the Mirror sets it). Op modes are mirrored through three DriverStation keys of ours
     (`>opmode`, `<opmode_options`, `<program_state`, see `docs/bridge-protocol.md`), so the OpMode
@@ -270,7 +255,7 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   `runtime/<year>/vscode-wpilib/` and bundled for the browser: its TypeScript at the
   release tag with small `patches/<year>/`, and the resources (templates, examples, webview
   pages) of the released vsix. Node's modules are `shims/` (`fs` serves the extension's
-  own folder from the site, which also answers the few synchronous calls; 2027 adds
+  own folder from the site, which also answers the few synchronous calls, and
   `fs/promises`, a promise `glob` and the global `fetch`, which goes through the IDE's
   proxy), and the modules that start processes are `replacements/<year>/`. A window loads
   the extension of the open project's season (`gradleRioYear`; the default season without
@@ -282,11 +267,10 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   command lines run in the FRC Shell in a task terminal, as VS Code runs shell tasks,
   simulate runs the robot JVM with the HAL extensions picked (the Sim GUI for
   `halsim_gui`) on the jar that its Gradle task just built, without a second build, and
-  Start Tool lists the IDE's tools. `./gradlew simulateExternalJavaRelease` (2026) writes `build/sim/release_java.json`, and
-  `simulateExternalJava` (2027) writes `build/sim/java.json` with `taskPath` and `debugPort`,
+  Start Tool lists the IDE's tools. `./gradlew simulateExternalJava` writes `build/sim/java.json` with `taskPath` and `debugPort`,
   as GradleRIO does.
   `Test Robot Code` and `./gradlew test` run JUnit tests (below).
-  There is no C++, deploy or RioLog. Debug Robot Code (2027) is the Java debugger on the simulation, not a
+  There is no C++, deploy or RioLog. Debug Robot Code is the Java debugger on the simulation, not a
   deploy: it asks for Java language support first (below), then `host.simulate` with `debug` starts the robot
   JVM with the JDWP agent held until a debugger attaches, and attaches the debugger to it
   (`apps/ide/src/java/debugSession.ts`, a `debug.patch`). Simulate Robot Code stays a plain run. It contributes the WPILib
@@ -297,9 +281,8 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
 - `packages/vscode-java`: the Java extensions the WPILib 2027 installer bundles, running for real: Language Support for
   Java (Red Hat's vscode-java 1.55.0, with the Eclipse JDT language server) and Project Manager for Java
   (vscode-java-dependency 0.27.6). `build.mjs` builds each into `runtime/vscode-java/<name>/`: its sources at the release
-  tag with `patches/<name>/`, Node's modules as `shims/`, and the vsix's server, schemas and webview pages. Only for
-  seasons on java-web, since JDT LS needs Java 21. Off by default (`wpilib.javaLanguageSupport`): `apps/ide/src/java/`
-  asks when a 2027 project's first `.java` file opens, then registers both extensions after the workbench restores, at
+  tag with `patches/<name>/`, Node's modules as `shims/`, and the vsix's server, schemas and webview pages. Off by default (`wpilib.javaLanguageSupport`): `apps/ide/src/java/`
+  asks when a robot project's first `.java` file opens, then registers both extensions after the workbench restores, at
   the paths where java-web finds their files too, so the bundle paths Project Manager gives the server need no mapping.
   The `child_process` shim runs vscode-java's `java` command through `frcDevWasmJava` (`host.d.ts`, `host.ts`) in
   `JdtlsServer` (`packages/runtime/src/jdtls.ts`): a java-web VM in its own frame that runs `Launcher`
@@ -355,7 +338,7 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   its own client.
   Two read-only tools, `wpilib_api` and `wpilib_docs` (`wpilibDocs.ts`), give the model the open project's
   season (`season.ts`, the default season without a project): the javadoc class page or member of
-  github.wpilib.org (`release` for 2026, `beta` for 2027, found through javadoc's search indexes and its
+  github.wpilib.org (`beta` for 2027, found through javadoc's search indexes and its
   modules) and frc-docs pages found through Sphinx's `searchindex.js` (`stable` and `latest`). Both sites
   allow CORS, so the page fetches them directly without the proxy, and each index loads once per session.
 - `packages/java-web`: `build.mjs` builds java-web (github.com/Project516/java-web, AGPL-3.0, a JVM in TypeScript
@@ -366,11 +349,10 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   and `jdk/`: `image.jar` (java.base and the JDK image's index, 31 MB) and one `<module>.jar` per other module, all
   read with HTTP Range (`.jar` so hosts such as GitHub Pages do not compress them, since they apply Range to the
   compressed bytes), `app.pack` (what a typical program reads beyond boot, loaded on first use), `javac.pack` (javac
-  loads it on first use) and the OpenJDK license notices, shared by the seasons that use it. `jdk.localedata.jar`
+  loads it on first use) and the OpenJDK license notices, shared by the seasons. `jdk.localedata.jar`
   (26 MB) stays out: the IDE does not turn on java-web's `localeData`, so other locales format as English, and the
   language server's JDK indexer reads the rest of the image without it. A browser
-  fetches only the parts of the modules a program uses. It skips unless a season
-  of `WPILIB_YEARS` runs on it (`--force` builds anyway). `check-dist.sh` refuses a dist without it.
+  fetches only the parts of the modules a program uses. `check-dist.sh` refuses a dist without it.
   `pnpm --filter @frc-dev-wasm/java-web test` (`test/frc.mjs`) runs the 2027 HAL and shim tests on java-web under
   Node with `runNode` from the built `dist/node.js` and checks that as many run as on HotSpot, that javac compiles WPILib's
   templates to the same bytes, and that a TimedRobot (`test/robot`) keeps its loop time. It needs
@@ -407,35 +389,28 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
 
 ## Glossary
 
-- **CheerpJ**: a JVM that runs in the browser (WebAssembly and JS). Loaded
-  from `https://cjrtnc.leaningtech.com/5.0/loader.js`, and Swing apps from 4.3,
-  since they do not open on 5.0. Its Java 17 runtime includes `jdk.compiler`, as does
-  java-web's, so the site serves no javac. It runs no finalizers or Cleaners, and clears weak
-  references only sometimes and never enqueues them, so shim code cannot rely on
-  them to free anything. Its `Arrays.equals` and `Arrays.mismatch` on `double[]`
-  give wrong results when the first elements match (4.3 and 5.0), so shim code
-  compares double arrays itself.
-- **Shim**: the jar of replacement JNI classes in `packages/java/shim`.
-- **Year**: a WPILib season, such as 2026. Each has its own runtime folder
+- **Shim**: the jar of replacement JNI classes in `packages/java/shim-2027`.
+- **Year**: a WPILib season, such as 2027. Each has its own runtime folder
   (`runtime/<year>/`), shim and tools jars, JDK and vendor index. A project's
   year is the year its GradleRIO plugin version starts with (`gradleRioYear`).
 - **Java packages**: our own Java code lives under `dev.project516.frcdevwasm`.
   Shim implementations follow `dev.project516.frcdevwasm.shim.<package>.<Class>Impl`,
-  where `<package>` is the WPILib package without `edu.wpi.first.` (2026) or `org.wpilib.` (2027).
+  where `<package>` is the WPILib package without `org.wpilib.`.
 - **Bridge**: the two native methods (`Bridge.send`, `Bridge.receive`) that
   the runtime implements in JS. Everything Java tells the page, and the page
   tells Java, goes through them as JSON.
-- **Sim GUI**: the simulation window that the desktop tools open with
-  `simulateJava`. Here it is a panel in the workbench, by default `halsim_gui`
+- **Sim GUI**: the simulation window that the desktop tools open when they
+  simulate. Here it is a panel in the workbench, by default `halsim_gui`
   compiled to WebAssembly. It closes when the robot program ends, as the desktop
   window does. A layout saved in a bigger window is drawn scaled down to fit the
   panel.
 - **HAL mirror**: the real HAL simulation, compiled into the Sim GUI. The
   robot's halsim_ws messages are applied to it, and the inputs the GUI changes
   go back as messages. The Java shim stays the authority.
-- **java-web**: the browser JVM of WPILib 2027 (Java 25), a separate project. It offers
-  CheerpJ's API (`cheerpjInit`, `cheerpjRunLibrary`, natives), so `Jvm` drives both.
-- **Robot JVM / compile JVM**: separate CheerpJ or java-web instances (by year), each in its own
+- **java-web**: the browser JVM (Java 25), a separate project. It offers the API of CheerpJ, another
+  browser JVM (`cheerpjInit`, `cheerpjRunLibrary`, natives), which is why `Jvm` and `cheerpj.ts` use those
+  names. Its runtime includes `jdk.compiler`, so the site serves no javac.
+- **Robot JVM / compile JVM**: separate java-web instances, each in its own
   same-origin iframe. Stopping a robot program means removing its iframe.
 - **FRC Shell**: the terminal profile (`wpilib.shell`) in the workbench. A bash
   shell (just-bash) in TypeScript, not a program in the robot JVM.
@@ -451,7 +426,7 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   browser cannot write to it from the page. Opening one saves its path
   in `localStorage` (`frc-dev-wasm.folder`) and reloads, the same way Open Folder
   does for folders on disk (`apps/ide/src/workspace.ts`, `frc/projects.ts`).
-- **CheerpJ mounts**: `/app/` is the site root (read only), `/str/` is a flat
+- **JVM mounts**: `/app/` is the site root (read only), `/str/` is a flat
   JS-to-Java file area (no directories), `/files/` is persistent IndexedDB
   storage.
 
@@ -462,8 +437,7 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   build uses it (path in `.cache/<year>/java-home`).
 - `pnpm build:terminal` needs a C linker on the host (gcc or clang; Rust build scripts link
   with it). It compiles 2 crates at a time; `TERMINAL_JOBS=N` changes that.
-- 2026 Java code targets Java 17 (`--release 17`) because CheerpJ runs Java 17.
-  2027 targets Java 25 (`--release 25`), as WPILib 2027 and its JDK do.
+- Java code targets Java 25 (`--release 25`), as WPILib 2027 and its JDK do.
 - A new WPILib release: `node scripts/diff-natives.mjs <old-jar-dir> <new-jar-dir>` lists the native
   methods that its jars add or remove, so the shim can follow. `node packages/java/build.mjs --year <y>`
   then prints how many natives have an Impl.
@@ -479,8 +453,7 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   after another. Suites that run at the same time must not share files or fixed ports. The `teams` group (real team projects) reports without failing the run, and a team suite that fails runs again with only the repos that failed.
   The `ci` job passes only when the checks and every suite group passed or were skipped. Master requires it, and Renovate
   merges its non-major updates once it passes, so a pull request whose CI run never started cannot merge.
-  The suites test 2027 and the IDE: those of 2026 alone (RobotBuilder, SmartDashboard, `packages/runtime`'s
-  `test`, `test:teams2026`, `test:spectrum`, `test:junit-team`, the 2026 halves of `test:junit` and the tools) run by hand.
+  `packages/runtime`'s browser `test` and `test:junit-team` run by hand.
   Only master and the weekly scheduled run save the build cache, and restoring it each week keeps GitHub from
   evicting it. `scripts/ci-changes.sh` picks the groups from the changed files: a pull request
   that changes only docs or the proxy builds nothing, and a file no rule names runs every group. CI reaches the proxy at
@@ -491,26 +464,21 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   the R2 bucket behind `frcdev-nightly.project516.dev`, the nightly, which calls itself `X.Y.Z-nightly`
   in Help: About (`FRC_DEV_CHANNEL`). Secrets live in the `cloudflare`
   environment, which only master can use.
-- CheerpJ needs HTTP Range support from the server. Vite's dev and preview
+- java-web needs HTTP Range support from the server. Vite's dev and preview
   servers have it; `python -m http.server` does not.
-- On a CheerpJ classpath a directory entry needs a trailing slash, and a
-  directory under `/app/` does not work at all. Use jars.
+- Classpaths hold jars, not directories.
 - Tests: Java shim and HAL tests run on the desktop JDK of each year
   (`pnpm --filter @frc-dev-wasm/java test`, `--year 2027` for one season). Browser tests use
   `playwright-core` with a Chromium that is already installed; do not download
-  browsers in scripts. `pnpm --filter @frc-dev-wasm/ide test:spectrum` clones
-  a real team project (Spectrum3847/2026-Spectrum) at a pinned commit (`SHA` in `tests/spectrum.mjs`), builds
-  and simulates it (3 GitHub API requests per run). `SPECTRUM_HAR=<file>` records the clone
-  once and replays it afterwards. `pnpm --filter @frc-dev-wasm/ide test:tools` runs
-  DataLogTool in the IDE against the browser workspace. `pnpm --filter @frc-dev-wasm/ide test:smartdashboard` opens
-  SmartDashboard against a simulated robot.
+  browsers in scripts. `pnpm --filter @frc-dev-wasm/ide test:tools` runs
+  DataLogTool in the IDE against the browser workspace.
   `pnpm --filter @frc-dev-wasm/runtime test:vendor` tests vendor jar downloads
   under Node with a fake network. `pnpm --filter @frc-dev-wasm/ide test:copilot`
   runs the Copilot client under Node and chats in the IDE against a mocked Copilot API.
   `pnpm --filter @frc-dev-wasm/ide test:2027` creates, builds and
   simulates 2027 projects on java-web; it skips unless the builds
   (`fetch-deps`, `build:java`, `build:vscode-wpilib`, `build:java-web`, `pnpm build`) exist.
-  `pnpm --filter @frc-dev-wasm/ide test:teams2026` and `test:teams2027` clone real team projects of
+  `pnpm --filter @frc-dev-wasm/ide test:teams2027` clones real team projects of
   that season at pinned commits (`tests/teams.mjs`) and report each stage (clone, pin, vendor download and
   transform, build, simulate start, robot loop) on its own. Known gaps print as expected failures;
   `TEAMS_STRICT=1` makes them fail the run. `TEAMS_HAR=<folder>` records and replays the network traffic,
@@ -546,7 +514,7 @@ A pull request description follows `.github/pull_request_template.md`.
 `pnpm build:glass` (or `build:outlineviewer`, `build:datalogtool`, `build:sysid`,
 `build:simgui`,
 `build:wpigui-tools` for all) installs emsdk 6.0.10 into `.cache/emsdk-6.0.10`, fetches the
-allwpilib sources of each season (2026 into `.cache/`, 2027 into `.cache/2027/`), and builds into
+allwpilib sources of each season into `.cache/<year>/`, and builds into
 `apps/ide/public/runtime/<year>/tools/<tool>/`. `--year Y` (repeatable) picks seasons,
 the default is every season the site serves. The first build takes a long time; later
 ones only recompile what changed. Pass `--jobs N` to change the default of 2
@@ -557,8 +525,7 @@ without one.
 A patch must be in plain unified format (`---`/`+++` lines, no `diff --git` or `index`
 lines): `git apply` skips a patch with git headers without an error when the work tree is
 inside a repository. `pnpm --filter @frc-dev-wasm/wpigui-tools test` loads each season's build in headless
-Chromium against a simulated robot (`test --year 2027` for one season; 2027 starts the
-2027 shim robot on java-web). Both use a lot of memory, so run them one at a time.
+Chromium against a simulated robot, the shim robot on java-web (`test --year <y>` for one season). Both use a lot of memory, so run them one at a time.
 
 ### Git
 
@@ -581,8 +548,7 @@ tests the season choice and hand-off under Node. `SMOKE_CPU_THROTTLE=10` slows t
 `test:smoke` tenfold, as a low-end computer does, to bring out races between the workbench, webviews
 and the extension host. One such race: when a pick closes, VS Code hands focus back to the webview
 that opened it, with a message that can arrive after the next pick has opened. That pick loses
-focus and closes. The 2026 project creator asks three picks in a row, so its picks set
-`ignoreFocusOut` (`patches/2026/browser.patch`).
+focus and closes. A webview that asks several picks in a row must set `ignoreFocusOut` on them.
 
 ### Terminal
 

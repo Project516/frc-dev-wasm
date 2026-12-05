@@ -15,7 +15,7 @@ export interface RobotSessionOptions {
   /** The compiled robot program. */
   jar: Uint8Array;
   mainClass?: string;
-  /** CheerpJ paths of extra jars, such as vendor libraries. */
+  /** JVM paths of extra jars, such as vendor libraries. */
   classpath?: string[];
   /** Vendor jars from `VendorLibraries.resolve`. */
   vendorJars?: VendorJar[];
@@ -26,7 +26,7 @@ export interface RobotSessionOptions {
   onMessages?: (messages: BridgeMessage[]) => void;
   /** Receives the DataLog files the program wrote, once it has exited. Paths are relative to the program's working directory, such as `logs/FRC_1.wpilog`. */
   onLogFiles?: (files: { path: string; data: Uint8Array }[]) => void | Promise<void>;
-  /** Output CheerpJ prints itself, such as class loading errors. Normal output arrives as `console` messages. */
+  /** Output the JVM prints itself, such as class loading errors. Normal output arrives as `console` messages. */
   onOutput?: (text: string) => void;
   onExit?: (code: number) => void;
 }

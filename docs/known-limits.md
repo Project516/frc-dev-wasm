@@ -21,21 +21,21 @@ What the browser IDE does not do yet, or does differently from the desktop WPILi
 
 ## Network
 
-- The 2026 Java runtime (CheerpJ) loads from its own CDN, so the page needs a connection when it starts.
 - Vendor libraries (CTRE, REV and others) download from the vendors the first time a project needs them, then come
   from the browser's cache. Without a connection, import the jars with **WPILib: Import Vendor Jars from Disk**.
 
 ## Building
 
+- WPILib 2026 projects (GradleRIO 2026) do not build or simulate. The site supports WPILib 2027 only.
 - Gradle does not run. The IDE reads `build.gradle` and does what GradleRIO would for building and simulating:
-  dependencies, repositories, annotation processors, the gversion plugin and `./gradlew build` and `simulateJava` (`run` in 2027).
+  dependencies, repositories, annotation processors, the gversion plugin and `./gradlew build` and `run`.
   Other plugins and custom tasks (Spotless and the like) are skipped, and the build prints a warning for lines it
   cannot read.
 - `./gradlew test` and Test Robot Code run JUnit 4, 5 and 6 tests. Mockito does not work yet: Mockito 5 needs an instrumentation
-  agent that neither JVM has, and Mockito 4 fails on a CheerpJ gap in 2026. `build` and `check` do not run the tests,
+  agent that the browser JVM does not have. `build` and `check` do not run the tests,
   and no HTML report or `build/test-results` is written.
-- No C++, deploy to a robot or RioLog. Java debugging works for WPILib 2027 simulation only: see Java debugger below.
-- A WPILib 2027 project builds with the newest 2027 alpha the site serves, even when `build.gradle` names an older
+- No C++, deploy to a robot or RioLog. Java debugging works for simulation only: see Java debugger below.
+- A project builds with the newest 2027 alpha the site serves, even when `build.gradle` names an older
   one. The build warns when the versions differ.
 
 ## Simulation
@@ -46,15 +46,11 @@ What the browser IDE does not do yet, or does differently from the desktop WPILi
   behaviour is approximated. See [vendor-sim.md](vendor-sim.md).
 - OpenCV runs without its native library: what PhotonVision's camera simulation needs (matrices, projection, pose
   estimation, contours) is computed, and drawing, filtering and camera frames do nothing.
-- 2026: CheerpJ runs no finalizers or Cleaners, so an OpenCV Mat is never freed. A zero-filled Mat gets memory only
-  when something writes to it, so PhotonVision's blank camera frames cost nothing, but every other Mat stays allocated.
-- 2026: `Arrays.equals` and `Arrays.mismatch` on `double[]` give wrong results or throw when the first elements match
-  (a CheerpJ bug), so robot code that relies on them can see two different arrays as equal.
-- 2027: REVLib devices are not simulated.
+- REVLib devices are not simulated.
 
 ## Java debugger
 
-- WPILib 2027 only, and only for the simulation: **WPILib: Debug Robot Code** runs the robot program in simulation and
+- Only for the simulation: **WPILib: Debug Robot Code** runs the robot program in simulation and
   attaches Debugger for Java to it. Line breakpoints, stepping, the call stack, variables, watch and the Debug Console
   work. Debug Robot Code needs Java language support, which uses over a gigabyte of memory, and asks before it turns
   it on. A window that started before Java language support was on reloads once first.
@@ -70,5 +66,4 @@ What the browser IDE does not do yet, or does differently from the desktop WPILi
   each method call in a class that uses it, and the browser JVM is slow at that. The site serves a lombok jar with
   upstream's fix for the worst of it (projectlombok/lombok#4103, not released yet). A team project that uses
   `@ExtensionMethod` in 8 files builds in about 200 seconds with it, and took 840 to 950 seconds without.
-- 2027 compiles on java-web are slower and use more memory than 2026 ones: a large team project takes close to a
-  minute and more than 1 GB on a laptop.
+- A large team project takes close to a minute to compile and uses more than 1 GB on a laptop.

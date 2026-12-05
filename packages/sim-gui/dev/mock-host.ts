@@ -69,7 +69,7 @@ export class MockHost implements SimHost {
   }
 
   year(): string {
-    return '2026';
+    return '2027';
   }
 
   onStatus(listener: (status: SimStatus) => void): () => void {
@@ -127,21 +127,21 @@ export class MockHost implements SimHost {
 
   private populate(): void {
     const add = (type: string, device: string, data: Data) => this.keep({ type, device, data });
-    add('PWM', '0', { '<init': true, '<speed': 0 });
-    add('PWM', '1', { '<init': true, '<speed': 0 });
-    add('PWM', '2', { '<init': true, '<position': 0.25 });
+    add('PWM', '0', { '<init': true, '<raw': 1500, '<output_period': 3 });
+    add('PWM', '1', { '<init': true, '<raw': 1500, '<output_period': 3 });
+    add('PWM', '2', { '<init': true, '<raw': 1500, '<output_period': 1 });
     add('DIO', '0', { '<init': true, '<input': true, '<>value': false });
     add('DIO', '1', { '<init': true, '<input': false, '<>value': false });
     add('AI', '0', { '<init': true, '>voltage': 2.5 });
-    add('Encoder', '0', { '<init': true, '<channel_a': 2, '<channel_b': 3, '>count': 0, '>period': Number.MAX_VALUE });
+    add('Encoder', '0', { '<init': true, '<channel_a': 2, '<channel_b': 3, '>count': 0, '>rate': 0 });
     add('Relay', '0', { '<init_fwd': true, '<init_rev': true, '<fwd': false, '<rev': false });
     for (let i = 0; i < 4; i++) add('Solenoid', `0,${i}`, { '<init': true, '<output': false });
     add('CTREPCM', '0', { '<init': true, '>on': false, '<closed_loop': true, '>pressure_switch': true, '>current': 0 });
-    add('RoboRIO', '', { '>fpga_button': false, '>vin_voltage': 12.4, '>vin_current': 1.2, '>6v_voltage': 6, '>6v_current': 0, '>6v_active': true, '>6v_faults': 0 });
-    add('AddressableLED', '0', { '<init': true, '<length': 30, '<running': true, '<output_port': 5, '<data': [] });
+    add('RoboRIO', '', { '>vin_voltage': 12.4, '>vin_current': 1.2, '>6v_voltage': 6, '>6v_current': 0, '>6v_active': true, '>6v_faults': 0 });
+    add('AddressableLED', '0', { '<init': true, '<length': 30, '<output_port': 5, '<data': [] });
     add('Gyro', 'ADXRS450[0]', { '<init': true, '>connected': true, '>angle_x': 0, '>rate_x': 0 });
     add('SimDevice', 'Elevator[1]', { '<>position': 0.1, '>limitSwitch': false, '<voltage': 0, '<>name': 'lift' });
-    add('DriverStation', '', { '>ds': false, '>enabled': false, '>autonomous': false, '>test': false });
+    add('DriverStation', '', { '>ds': false, '>enabled': false, '>robotMode': 2 });
 
     this.setTopic('/SmartDashboard/Field/.type', 'string', 'Field2d');
     this.setTopic('/SmartDashboard/Field/Robot', 'double[]', [2, 4, 0]);
@@ -195,13 +195,13 @@ export class MockHost implements SimHost {
     const ds = this.devices.get('DriverStation/')?.data ?? {};
     const enabled = ds['>enabled'] === true;
     const messages: BridgeMessage[] = [
-      { type: 'PWM', device: '0', data: { '<speed': enabled ? wave : 0 } },
-      { type: 'PWM', device: '1', data: { '<speed': enabled ? -wave * 0.5 : 0 } },
+      { type: 'PWM', device: '0', data: { '<raw': enabled ? Math.round(1500 + wave * 1000) : 1500 } },
+      { type: 'PWM', device: '1', data: { '<raw': enabled ? Math.round(1500 - wave * 500) : 1500 } },
       { type: 'DIO', device: '1', data: { '<>value': wave > 0 } },
       { type: 'Relay', device: '0', data: { '<fwd': wave > 0.3, '<rev': wave < -0.3 } },
       { type: 'Solenoid', device: '0,1', data: { '<output': wave > 0 } },
       { type: 'Gyro', device: 'ADXRS450[0]', data: { '>angle_x': (t * 20) % 360, '>rate_x': 20 } },
-      { type: 'Encoder', device: '0', data: { '>count': Math.round(t * 100), '>period': 0.01 } },
+      { type: 'Encoder', device: '0', data: { '>count': Math.round(t * 100), '>rate': 100 } },
     ];
     if (this.tick % 5 === 0) {
       const colors = Array.from({ length: 30 }, (_, i) => {

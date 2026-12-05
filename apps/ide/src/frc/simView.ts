@@ -9,13 +9,13 @@ function simPage(kind: SimGuiKind, year: string): string {
 }
 
 // Seasons whose WebAssembly Sim GUI is used; the others get the classic GUI
-export const WASM_SIM_YEARS: readonly string[] = ['2026', '2027']
+export const WASM_SIM_YEARS: readonly string[] = ['2027']
 
 let current: FrameInput | undefined
 
 class SimGuiInput extends FrameInput {
   constructor(kind: SimGuiKind, year: string) {
-    super(`simgui-${kind}`, 'Simulation GUI', false)
+    super(`simgui-${kind}`, 'Simulation GUI')
     this.frame.src = simPage(kind, year)
   }
 

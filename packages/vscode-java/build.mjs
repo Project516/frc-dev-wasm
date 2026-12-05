@@ -1,15 +1,13 @@
 // Builds Red Hat's Language Support for Java (with the Eclipse JDT language server) and Project Manager for Java
 // for the browser into apps/ide/public/runtime/vscode-java/<name>/: their sources at the release tag with
 // patches/<name>/ applied, bundled with Node's modules replaced by shims/, plus the resources of the released
-// vsix (the language server, schemas, snippets, webview pages). Skips unless a season of WPILIB_YEARS runs on
-// java-web, since the language server needs Java 21 and CheerpJ is Java 17; `--force` builds anyway.
+// vsix (the language server, schemas, snippets, webview pages).
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { unzipSync } from 'fflate'
 import { rolldown } from 'rolldown'
-import { JAVA_WEB_YEARS, WPILIB_YEARS } from '../runtime/src/years.ts'
 
 // The release of each extension: its repository and the commit of its tag, and the vsix to take resources from
 // with its sha256. `keep` picks the vsix files that the browser needs.
@@ -78,11 +76,6 @@ const HERE = import.meta.dirname
 const ROOT = path.resolve(HERE, '..', '..')
 const WORK = path.join(ROOT, '.cache', 'vscode-java')
 const OUT = path.join(ROOT, 'apps', 'ide', 'public', 'runtime', 'vscode-java')
-
-if (!process.argv.includes('--force') && !WPILIB_YEARS.some((year) => JAVA_WEB_YEARS.includes(year))) {
-  console.log('no season in WPILIB_YEARS runs on java-web, skipping (--force builds it)')
-  process.exit(0)
-}
 
 // The sources at the release commit with patches/<name>/ applied
 function sources(name, repo) {

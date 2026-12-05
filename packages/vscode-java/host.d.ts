@@ -51,4 +51,6 @@ export interface JavaHost {
   // Called before a message that makes the server read this file (a URI): the server gets the message once the file's
   // copy in its VM is current
   refreshFile(uri: string): void
+  // The documents (URIs) the workbench is saving now: a save waits for will-save listeners before it writes the file
+  pendingSaves(): string[]
 }

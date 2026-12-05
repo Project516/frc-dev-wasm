@@ -1,46 +1,37 @@
 diff --git a/src/extension.ts b/src/extension.ts
-index a47af96..fca6ded 100644
+index 02a01ed..501d5aa 100644
 --- a/src/extension.ts
 +++ b/src/extension.ts
-@@ -73,6 +73,7 @@ function initializeExtension(_operationId: string, context: vscode.ExtensionCont
-     context.subscriptions.push(instrumentOperationAsVsCodeCommand("java.debug.debugFromProjectView", async (node: any) => {
-         await runJavaProject(node, false);
-     }));
-+    diag(`activate, extensions ${vscode.extensions.all.map((e) => e.id).filter((id) => /java/.test(id)).join(',')}`);
-     initializeHotCodeReplace(context);
-     trackSaves(context);
-     initializeCodeLensProvider(context);
-@@ -209,12 +210,14 @@ function specifyProgramArguments(context: vscode.ExtensionContext): Thenable<str
- 
+@@ -210,12 +210,14 @@ function specifyProgramArguments(context: vscode.ExtensionContext): Thenable<str
  // Documents being saved. A save writes the file once the willSaveWaitUntil participants are done, which can take their
- // 1.5 second timeout when the language server is busy.
+ // 1.5 second timeout when the language server is busy. VS Code skips the will-save listeners after one that times out,
+ // so the workbench's own list of saves in progress (frcDevWasmJava.pendingSaves) is added at the press.
 +const diag = (text: string) => console.log(`[diag ${(performance.now() / 1000).toFixed(2)}] java-debug ${text}`);
  const saving: Set<string> = new Set();
  let onSaved: Array<() => void> = [];
  
  function trackSaves(context: vscode.ExtensionContext) {
 -    context.subscriptions.push(vscode.workspace.onWillSaveTextDocument((event) => saving.add(event.document.uri.toString())));
-+    context.subscriptions.push(vscode.workspace.onWillSaveTextDocument((event) => (diag(`onWillSave ${event.document.uri.toString()} reason ${event.reason}`), saving.add(event.document.uri.toString()))));
++    context.subscriptions.push(vscode.workspace.onWillSaveTextDocument((event) => (diag(`onWillSave ${event.document.uri.toString()}`), saving.add(event.document.uri.toString()))));
      context.subscriptions.push(vscode.workspace.onDidSaveTextDocument((document) => {
 +        diag(`onDidSave ${document.uri.toString()}`);
          saving.delete(document.uri.toString());
          if (saving.size === 0) {
              onSaved.forEach((resolve) => resolve());
-@@ -258,12 +261,15 @@ async function applyHCR(hcrStatusBar: NotificationBar) {
-     // language server in the browser can take longer for. The build request goes after the didSave of a save in progress.
+@@ -264,12 +266,15 @@ async function applyHCR(hcrStatusBar: NotificationBar) {
+     // before it has read the debugger's, so vscode.java.buildWorkspace may not be a client command.
      try {
          hcrStatusBar.show("$(sync~spin)Compiling...");
-+        diag(`applyHCR saving=${JSON.stringify([...saving])} workbench pending=${JSON.stringify((globalThis as any).frcDevWasmDiagPending?.())} dirty=${JSON.stringify(vscode.workspace.textDocuments.filter((d) => d.isDirty).map((d) => d.uri.toString()))}`);
++        diag(`applyHCR saving=${JSON.stringify([...saving])} workbench pending=${JSON.stringify((globalThis as any).frcDevWasmJava?.pendingSaves?.())}`);
          await savesDone(10 * 1000);
--        await commands.executeJavaExtensionCommand(commands.JAVA_BUILD_WORKSPACE, JSON.stringify({
 +        diag("savesDone resolved");
-+        const built = await commands.executeJavaExtensionCommand(commands.JAVA_BUILD_WORKSPACE, JSON.stringify({
+         await commands.executeJavaLanguageServerCommand(commands.JAVA_BUILD_WORKSPACE, JSON.stringify({
              isFullBuild: false
          }));
-+        diag(`build returned ${JSON.stringify(built)}`);
++        diag("build returned");
      } catch (err) {
 -        // do nothing.
-+        diag(`build failed ${String(err)} ${(err as any)?.stack} code=${(err as any)?.code}`);
++        diag(`build failed ${String(err)}`);
      }
  
      hcrStatusBar.show("$(sync~spin)Applying code changes...");

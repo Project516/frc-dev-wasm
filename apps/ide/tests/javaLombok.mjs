@@ -203,15 +203,15 @@ try {
   await waitForWorkbench()
 
   const gradle = await readWorkspace(`workspace/${NAME}/build.gradle`)
-  // LOMBOK_DEPS=off leaves the project without Lombok's jar, to see whether the jar on the class path matters
-  if (process.env.LOMBOK_DEPS !== 'off') await writeWorkspace(`workspace/${NAME}/build.gradle`, gradle.replace('dependencies {', `dependencies {\n    compileOnly '${LOMBOK}'\n    annotationProcessor '${LOMBOK}'`))
+  await writeWorkspace(`workspace/${NAME}/build.gradle`, gradle.replace('dependencies {', `dependencies {\n    compileOnly '${LOMBOK}'\n    annotationProcessor '${LOMBOK}'`))
   // The workbench reads the project's settings when it loads
   if (!AGENT) await writeWorkspace(`workspace/${NAME}/.vscode/settings.json`, '{ "java.jdt.ls.lombokSupport.enabled": false }\n')
-  await page.reload()
-  await waitForWorkbench()
+  // Written before the reload, so Quick Open lists them
   await writeWorkspace(`${SOURCES}/Person.java`, PERSON)
   await writeWorkspace(`${SOURCES}/Caller.java`, USES_PERSON)
   await writeWorkspace(`${SOURCES}/Ext.java`, EXT)
+  await page.reload()
+  await waitForWorkbench()
   await openFile('Robot.java')
   const prompt = page.locator('.notification-toast', { hasText: 'Java language support' })
   await prompt.waitFor({ timeout: 60_000 })

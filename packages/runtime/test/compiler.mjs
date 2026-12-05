@@ -76,7 +76,7 @@ test('the classes are emptied when javac throws', async () => {
 });
 
 for (const [year, group] of [['2026', 'edu.wpi.first'], ['2027', 'org.wpilib']]) {
-  test(`${year}: warm-up compiles a class that uses WPILib through the queue`, async () => {
+  test(`${year}: warm-up compiles a class that uses WPILib when no build came first`, async () => {
     const fake = fakeJvm();
     const compiler = compilerWith(fake, year);
     const sources = [];
@@ -85,12 +85,19 @@ for (const [year, group] of [['2026', 'edu.wpi.first'], ['2027', 'org.wpilib']])
       sources.push(...Object.values(entries));
       return run(entries, options);
     };
+    await compiler.warmUp();
+    assert.equal(fake.calls.length, 1);
+    assert.ok(sources.some((source) => source.includes(`${group}.math.geometry.Rotation2d`)), String(sources));
+  });
+
+  test(`${year}: warm-up skips its compile once a build is queued or done`, async () => {
+    const fake = fakeJvm();
+    const compiler = compilerWith(fake, year);
     const warm = compiler.warmUp();
     const build = compiler.compile({ 'Robot.java': 'class Robot {}' });
     await Promise.all([warm, build]);
-    assert.equal(fake.calls.length, 2);
-    assert.ok(sources.some((source) => source.includes(`${group}.math.geometry.Rotation2d`)), String(sources));
-    assert.ok(sources.includes('class Robot {}'));
-    assert.equal(fake.overlapped(), false, 'the warm-up and the build never run together');
+    await compiler.warmUp();
+    assert.equal(fake.calls.length, 1, 'only the build compiled');
+    assert.equal(fake.overlapped(), false);
   });
 }

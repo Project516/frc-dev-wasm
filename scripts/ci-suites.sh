@@ -70,6 +70,7 @@ ide_terminal() { ide terminal; }
 ide_accounts() { ide cache; ide gh; ide copilot; }
 # Both build the 2027 shim, so they run in one lane
 java_shim() {
+  run pnpm --filter @frc-dev-wasm/java test --year 2026
   run pnpm --filter @frc-dev-wasm/java test --year 2027
   run pnpm --filter @frc-dev-wasm/java-web test
 }

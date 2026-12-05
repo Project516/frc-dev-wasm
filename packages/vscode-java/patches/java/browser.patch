@@ -1,5 +1,5 @@
 diff --git a/src/extension.ts b/src/extension.ts
-index 7cbed65..3624f5f 100644
+index 7cbed65..85068e9 100644
 --- a/src/extension.ts
 +++ b/src/extension.ts
 @@ -9,7 +9,7 @@ import * as path from 'path';
@@ -44,11 +44,11 @@ index 7cbed65..3624f5f 100644
 +			// What the client did with the server's diagnostics, for a test that finds none
 +			(globalThis as any).frcDevWasmJava.clientDiagnostics = async () => {
 +				const client = standardClient.getClient() as any;
-+				const queue = client?._diagnosticQueueState;
 +				const request = client ? await Promise.race([
 +					client.sendRequest(ExecuteCommandRequest.type, { command: Commands.GET_ALL_JAVA_PROJECTS, arguments: [] }).then(() => 'answered', (error) => `failed: ${error}`),
 +					new Promise((resolve) => setTimeout(() => resolve('no answer in 15 s'), 15000))
 +				]) : 'no client';
++				const queue = client?._diagnosticQueueState;
 +				return {
 +					state: client?.state,
 +					collection: client?.diagnostics !== undefined,

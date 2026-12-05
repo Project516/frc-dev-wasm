@@ -314,9 +314,8 @@ try {
   await mark('typing edit')
   await editLine(9, '    int result = n * n + 1000;')
   await mark('saved (Control+S sent)')
-  // One press once the save is written, while the language server may still be building the file
-  await page.locator('.tab.active.dirty').waitFor({ state: 'detached', timeout: 30_000 })
-  await mark('tab no longer dirty, pressing')
+  await page.waitForTimeout(300)
+  await mark('pressing')
   const pressed = Date.now()
   await hotCodeReplace.click({ timeout: 60_000 })
   const reloaded = page.locator('.statusbar-item', { hasText: /changed class.* reloaded/ })

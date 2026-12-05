@@ -286,7 +286,10 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   `simulateExternalJava` (2027) writes `build/sim/java.json` with `taskPath` and `debugPort`,
   as GradleRIO does.
   `Test Robot Code` and `./gradlew test` run JUnit tests (below).
-  There is no C++, deploy, debugging or RioLog. It contributes the WPILib
+  There is no C++, deploy or RioLog. Debug Robot Code (2027) is the Java debugger on the simulation, not a
+  deploy: it asks for Java language support first (below), then `host.simulate` with `debug` starts the robot
+  JVM with the JDWP agent held until a debugger attaches, and attaches the debugger to it
+  (`apps/ide/src/java/debugSession.ts`, a `debug.patch`). Simulate Robot Code stays a plain run. It contributes the WPILib
   commands, project creator and vendor dependency view; the IDE's own extension keeps
   the browser-only commands, and has its earlier versions of the others for when the
   extension is not built. Its commands need the `isWorkspaceTrusted` context key, which
@@ -301,7 +304,7 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   The `child_process` shim runs vscode-java's `java` command through `frcDevWasmJava` (`host.d.ts`, `host.ts`) in
   `JdtlsServer` (`packages/runtime/src/jdtls.ts`): a java-web VM in its own frame that runs `Launcher`
   (`packages/java/jdtls`, `frcdevwasm-jdtls.jar`), which starts Equinox with LSP over `System.in`
-  (`javaWebWriteStdin`) and a native for `System.out`. The `java` arguments become system properties; `-configuration`
+  (`javaWebWriteStdin`) and a native for `System.out`. The `java` arguments become system properties (`-D` options, and `--add-opens` as `jdk.module.addopens.N`); `-configuration`
   is in `/tmp` and `-data`, JDT LS's index, in `/files/frcdevwasm/jdtls/` per project. Every folder of the server has a
   `java-web.list`, since Equinox finds bundles by listing, and so does the site root (a plugin in `vite.config.ts`: java-web
   reads listings only below the `listingRoot` the host passes, the site's base folder, and only where that folder has one). A server must answer 404 for a missing file, which `vite preview`
@@ -318,6 +321,38 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   `frcDevWasmJava.cleanWorkspace` (a patch): the host sets a flag in `localStorage`, and the next start deletes the
   project's `-data` folder in the first batch of files, before the server starts.
   `pnpm --filter @frc-dev-wasm/ide test:java-language` tests it.
+  Lombok runs in the server as on the desktop: vscode-java puts `-javaagent:<the vsix's lombok/ jar>` (Lombok 1.18.39-4050)
+  in the server's arguments while `java.jdt.ls.lombokSupport.enabled` is on, its default. The host (`host.ts`) passes
+  it to the server's VM as `javaAgents` (`JvmOptions`, `cheerpjInit`) only when the project has Lombok (a jar on its
+  class path), since java-web calls its `premain` and runs its class file transformers on each class a Java class loader
+  defines, Equinox's bundle loaders included. A project that adds Lombok gets the agent at the next start. The processors the site
+  serves (Lombok among them, `RobotProject.processors`) are on the server's class path, so `@Getter` and its generated
+  methods resolve. The agent adds about 60 MB and 2 s to the server start, within the spread between runs
+  (`pnpm --filter @frc-dev-wasm/ide test:java-lombok` prints both, `LOMBOK_AGENT=off` for the comparison). Eclipse's
+  `@ExtensionMethod` handler does not have javac's quadratic cost (`scripts/patch-lombok.mjs`): on a Raspberry Pi 5,
+  a method with 100 calls took 11 s to analyze and one with 400 calls 17 s.
+  The Debugger for Java (vscode-java-debug 0.59.0, a third extension of the package) runs with them. Its adapter is the
+  `com.microsoft.java.debug.plugin` bundle in the language server (`contributes.javaExtensions`, as Project Manager's
+  plugin), whose JDI is Eclipse's on the JDK's `jdk.jdi` module. The extension's `DebugAdapterServer` (a TCP port) is
+  a patch to an inline adapter: `frcDevWasmJava.debugAdapter(port)` (`apps/ide/src/java/dap.ts`) frames the protocol
+  over `javaWebConnect` into the language server's VM. That VM and the robot VM have `sharedLoopback`, so the adapter
+  reaches the robot's JDWP port (`ROBOT_DEBUG_PORT`, 5005, which `java.json` names too) on 127.0.0.1. The robot's VM
+  gets the JDWP agent only for a debugged run (`RobotSessionOptions.debugPort`, `suspend=y`), so a plain simulation is
+  unchanged. The workbench's debug services (`@codingame/monaco-vscode-debug-service-override`, about 76 kB gzipped) load
+  only in a window that started after Java language support was on (`java/debugEnabled.ts`, localStorage), like
+  Copilot's, and Debug Robot Code asks to reload once when the window lacks them. Breakpoints in Java files are allowed by
+  the IDE's own extension, so they can be set before Java language support runs. Stop is Disconnect for an attached
+  session, and the end of the session stops the robot. The toolbar's Restart ends the session and attaches a new one,
+  which asks the host (`frcDevWasmJava.beforeDebugAttach`, a patch to the adapter factory) first: from the second
+  attach on, `debugSession.ts` stops the robot program and starts it again. java-web's debug agent does what the
+  debugger asks of a JVM: method entry events (function breakpoints, named `package.Class#method`), field watchpoints
+  (data breakpoints, Break on Value Change in the Variables view), PopFrames (Restart Frame in the Call Stack) and
+  RedefineClasses (hot code replace, which is on in the desktop default, `manual`: the toolbar's Hot Code Replace button
+  applies a saved edit). Only method bodies can change, since java-web adds no methods or fields. As on the desktop, the
+  new class is ecj's build output and the running one javac's, so java-debug may report obsolete methods, and a class
+  with lambdas is refused (ecj names them `lambda$0`, javac `lambda$main$0`). Each java-web agent
+  feature is checked by `test:java-debug`.
+  `pnpm --filter @frc-dev-wasm/ide test:java-debug` tests it.
 - `apps/ide/src/copilot/`: GitHub Copilot in VS Code's own Chat view. Chat is opt-in
   (`enabled.ts`, localStorage `frc-dev-wasm.copilot`): its services (`services.ts`: chat, MCP,
   notebook) are imported before the workbench starts only when it is on, since they add about a
@@ -381,7 +416,7 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   and serves the result as `bundled/lombok-<version>-patched.jar`. On a lombok bump `fetch-deps` fails until the patch
   is made again for the new version, or, when the release has the fix, the step is removed. `pnpm build:java` (also
   `--year`) then writes the shim jar, the tools jar and `vendor/transform.json`
-  there. Shared files (tools, git, terminal, extensions) stay in `runtime/`.
+  there, and skips a season whose inputs and outputs are those of its last build (`.cache/<year>/java-build.json`). Shared files (tools, git, terminal, extensions) stay in `runtime/`.
   Outputs go to `.cache/` and `apps/ide/public/runtime/`, both ignored by git.
 - `scripts/build-terminal.mjs`: builds uutils coreutils for `wasm32-wasip1` into
   `apps/ide/public/runtime/terminal/coreutils.wasm`. Separate from `fetch-deps`
@@ -455,8 +490,10 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   changed is rebuilt. It runs `scripts/check-dist.sh` first, which refuses a dist without every
   separately built part. `.github/workflows/deploy-proxy.yml` deploys the proxy Worker when its code changes.
 - CI: `.github/workflows/ci.yml` runs the type checks and Node-only tests, and on each pull request (and a
-  manual run) the suites in parallel groups (`scripts/ci-suites.sh ide|java|java-browser|tools|teams`), each job
-  running `pnpm build:all` with the same cache first. The `teams` group (real team projects) reports without failing the run, and a team suite that fails runs again with only the repos that failed.
+  manual run) the suites in parallel groups (`scripts/ci-suites.sh ide|ide-java|ide-lombok|ide-debug|java|java-browser|tools|teams`), each job
+  running `pnpm build:all` with the same cache first. On CI (`CI` set) a group's lanes, its suites split into a few
+  lists of about the same length, run at the same time, each lane's output printed when it ends; elsewhere they run one
+  after another. Suites that run at the same time must not share files or fixed ports. The `teams` group (real team projects) reports without failing the run, and a team suite that fails runs again with only the repos that failed.
   The `ci` job passes only when the checks and every suite group passed or were skipped. Master requires it, and Renovate
   merges its non-major updates once it passes, so a pull request whose CI run never started cannot merge.
   The suites test 2027 and the IDE: those of 2026 alone (RobotBuilder, SmartDashboard, `packages/runtime`'s
@@ -494,7 +531,7 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   that season at pinned commits (`tests/teams.mjs`) and report each stage (clone, pin, vendor download and
   transform, build, simulate start, robot loop) on its own. Known gaps print as expected failures;
   `TEAMS_STRICT=1` makes them fail the run. `TEAMS_HAR=<folder>` records and replays the network traffic,
-  `TEAMS_REPOS=<names>` picks repos by name (comma separated).
+  `TEAMS_REPOS=<names>` picks repos by name (comma separated), `TEAMS_JOBS=<n>` runs n repos at a time (3 on CI).
   `pnpm --filter @frc-dev-wasm/ide test:junit` creates a project of each season, adds a passing and a failing
   JUnit test, and runs `./gradlew test` and Test Robot Code. `test:junit-team` clones a real project with tests
   (`JUNIT_REPO`) and runs `./gradlew test` on it. `node test/run.mjs junit` in `packages/runtime` (with

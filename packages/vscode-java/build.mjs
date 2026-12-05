@@ -21,7 +21,7 @@ const EXTENSIONS = {
     vsix: 'https://github.com/redhat-developer/vscode-java/releases/download/v1.55.0/vscode-java-1.55.0-995.vsix',
     vsixSha256: '011639c3ee347b9591895bfc77d8cf28f836c053d0a49ae4a83efe9dc473a603',
     // The language server for Linux, the webview pages (their bundles are built from React), the schema and the
-    // documents the commands show. Not the Node bundle, the other platforms' configuration or Lombok's agent.
+    // documents the commands show, and Lombok's agent. Not the Node bundle or the other platforms' configuration.
     keep: [
       /^package\.nls\.json$/,
       /^LICENSE\.txt$/,
@@ -34,7 +34,8 @@ const EXTENSIONS = {
       /^webview-resources\//,
       /^dist\/(dashboard|changeSignature)\.(js|css)$/,
       /^server\/plugins\//,
-      /^server\/config_linux\//
+      /^server\/config_linux\//,
+      /^lombok\//
     ],
     // Settings of the browser: the language server runs in java-web's JDK over stdio, the classpath comes from the
     // IDE and not from Gradle or Maven, which need processes
@@ -44,7 +45,6 @@ const EXTENSIONS = {
       'java.import.gradle.enabled': false,
       'java.import.maven.enabled': false,
       'java.configuration.updateBuildConfiguration': 'disabled',
-      'java.jdt.ls.lombokSupport.enabled': false,
       'java.jdt.ls.androidSupport.enabled': 'off',
       'java.sharedIndexes.enabled': 'off',
       'java.project.importHint': false,
@@ -59,6 +59,16 @@ const EXTENSIONS = {
     vsix: 'https://open-vsx.org/api/vscjava/vscode-java-dependency/0.27.6/file/vscjava.vscode-java-dependency-0.27.6.vsix',
     vsixSha256: '51772b9c945b796a7fee46529466f12f16b51648d12ec12e7699a4d94dc36a4a',
     keep: [/^package\.nls\.json$/, /^LICENSE\.txt$/, /^logo\.png$/, /^icons\//, /^images\//, /^resources\//, /^templates\//, /^javaConfig\.json$/, /^server\//],
+    settings: {}
+  },
+  'java-debug': {
+    version: '0.59.0',
+    repo: 'https://github.com/microsoft/vscode-java-debug.git',
+    commit: '158abb70504a277e036c08ff3faca58654099acb',
+    vsix: 'https://open-vsx.org/api/vscjava/vscode-java-debug/0.59.0/file/vscjava.vscode-java-debug-0.59.0.vsix',
+    vsixSha256: '87627e24dbb5b01137decc0265f043cb08adad22af3c195f1ba39898dafb1588',
+    // The debug adapter is a bundle of the language server. Not the no-config scripts, which start programs.
+    keep: [/^package\.nls\.json$/, /^LICENSE\.txt$/, /^logo\.png$/, /^server\//],
     settings: {}
   }
 }
@@ -132,6 +142,10 @@ async function bundle(name, src, out) {
     'vscode-tas-client': shim('tas-client.js'),
     // A package of its own for the one function that lodash has
     'lodash.findindex': dep('lodash/findIndex.js'),
+    // The debugger imports the converters from where vscode-languageclient 6 had them
+    'vscode-languageclient/lib/codeConverter': dep('vscode-languageclient/lib/common/codeConverter.js'),
+    'vscode-languageclient/lib/protocolConverter': dep('vscode-languageclient/lib/common/protocolConverter.js'),
+    uuid: shim('uuid.js'),
     perf_hooks: shim('perf-hooks.js'),
     util: gitShim('small.js'),
     timers: gitShim('timers.js'),

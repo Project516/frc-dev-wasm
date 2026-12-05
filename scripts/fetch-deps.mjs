@@ -159,7 +159,7 @@ class Missing extends Error {}
 // proxy at its own address, CI_PROXY_URL.
 const PROXY = `${process.env.CI_PROXY_URL?.replace(/\/$/, '') || 'https://frc-proxy.project516.dev'}/maven/`;
 
-async function get(url, read, init) {
+async function get(url, read, init, attempts = 3) {
   for (let attempt = 1; ; attempt++) {
     try {
       const res = await fetch(url, init);
@@ -168,14 +168,14 @@ async function get(url, read, init) {
       throw res.status < 500 && res.status !== 429 ? new Missing(error) : new Error(error);
     } catch (err) {
       if (err instanceof Missing) throw err;
-      if (attempt < 3) {
+      if (attempt < attempts) {
         await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
         continue;
       }
       if (url.startsWith(PROXY) || !url.startsWith('https://')) throw err;
       console.warn(`${url}: ${err.cause?.code ?? err.message}, trying the proxy`);
       // The proxy answers 403 for a repository it does not list; that is the server's failure, not a missing file
-      return get(PROXY + url.slice('https://'.length), read, { headers: { origin: 'http://localhost' } }).catch((proxied) => {
+      return get(PROXY + url.slice('https://'.length), read, { headers: { origin: 'http://localhost' } }, attempts).catch((proxied) => {
         // A 403 means the proxy does not list this repository, so only the server's failure counts
         if (proxied instanceof Missing && proxied.message.endsWith(': 403')) throw err;
         if (proxied instanceof Missing) throw proxied;
@@ -262,15 +262,17 @@ async function mirror(season, dep, repos, index) {
       if (err instanceof Missing) continue;
       throw err;
     }
-    // A vendor repository can host a jar without its pom, so try the others for the pom.
-    let pom;
-    for (const source of [repo, ...repos.filter((r) => r !== repo)]) {
+    // A vendor repository can host a jar without its pom, so try the others for the pom. Releases do not change, so it is kept.
+    const pomFile = path.join(season.vendorRaw, rel.replace(/\.jar$/, '.pom'));
+    let pom = fs.existsSync(pomFile) ? fs.readFileSync(pomFile, 'utf8') : undefined;
+    for (const source of pom ? [] : [repo, ...repos.filter((r) => r !== repo)]) {
       const text = await get(mavenUrl({ ...dep, repo: source, ext: 'pom' }), (res) => res.text()).catch((err) => {
         if (err instanceof Missing) return '';
         throw err;
       });
       if (text.includes('<project')) {
         pom = text;
+        fs.writeFileSync(pomFile, text);
         break;
       }
     }
@@ -331,10 +333,12 @@ async function vendordepList(season) {
     const current = newest.get(item.json.uuid);
     if (!current || compareVersions(item.json.version, current.json.version) > 0) newest.set(item.json.uuid, item);
   }
-  for (const item of [...newest.values()]) {
+  // A library's newer release is optional, so a vendor server that does not answer gets one try, and all are asked at once
+  const candidates = [...newest.values()].filter((item) => item.json.jsonUrl);
+  const answers = await Promise.all(candidates.map((item) => get(item.json.jsonUrl, (res) => res.json(), undefined, 1).catch(() => undefined)));
+  for (const [i, item] of candidates.entries()) {
     const { json } = item;
-    if (!json.jsonUrl) continue;
-    const upstream = await fetchJson(json.jsonUrl).catch(() => undefined);
+    const upstream = answers[i];
     const isRelease = !upstream?.version.includes('-');
     if (upstream?.uuid === json.uuid && (upstream.frcYear ?? upstream.wpilibYear) === (json.frcYear ?? json.wpilibYear) && isRelease && compareVersions(upstream.version, json.version) > 0) {
       const added = { ...item, json: upstream, file: item.file.replace(json.version, upstream.version) };

@@ -154,6 +154,12 @@ try {
   const diagnosed = await waitForDiagnostic(turnedOn)
   check('the Problems view shows the type error of a new file', true, `${diagnosed} after turning it on`)
   check('the type error comes from the Java language server', (await problems()).some((row) => /Type mismatch: cannot convert from String to int/.test(row)), JSON.stringify(await problems()))
+  // Robot.java was open before the server started, so it can be checked before WPILib's jars reach the server. It is
+  // checked again when they arrive.
+  const robotClean = await page
+    .waitForFunction(() => ![...document.querySelectorAll('.markers-panel .monaco-list-row')].some((row) => (row.textContent ?? '').startsWith('Robot.java')), undefined, { timeout: 60_000 })
+    .then(() => true, () => false)
+  check('Robot.java, open since before the server started, has no errors', robotClean, robotClean ? '' : JSON.stringify(await problems()))
 
   // Completion of a WPILib class, which is on the project's classpath
   await page.locator('.editor-instance .monaco-editor').first().click()

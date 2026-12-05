@@ -422,7 +422,8 @@ export function createWpilibServices(host: FrcHost): FrcServices {
           (error) => (failed(error), main())
         )
       const vendor = await (project.libraries.testCompile.length > 0 ? withTests() : main()).catch((error) => failed(error) ?? [])
-      return { assets, site: [...project.classpath, ...assets.wpilibClasspath], vendor }
+      // The processors the site serves, Lombok's among them, hold the annotations that code imports
+      return { assets, site: [...project.classpath, ...project.processors, ...assets.wpilibClasspath], vendor }
     },
 
     async simulationInfo(root) {
@@ -472,6 +473,7 @@ export function createWpilibServices(host: FrcHost): FrcServices {
           classpath: built.project.classpath,
           vendorJars: built.runtimeJars,
           deploy: built.project.deploy,
+          debugPort: options.debugPort,
           onMessages: (messages) => {
             if (status === 'starting') setStatus('running')
             onRobotMessages(messages)
@@ -498,6 +500,13 @@ export function createWpilibServices(host: FrcHost): FrcServices {
         setStatus('stopped')
         end()
         throw error
+      }
+      if (options.debugPort !== undefined) {
+        // The program holds its main thread until the debugger attaches
+        await robot?.debuggerReady.catch(async (error: unknown) => {
+          await stop()
+          throw error
+        })
       }
       return true
     },

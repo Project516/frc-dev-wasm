@@ -28,11 +28,22 @@ export interface JavaServer {
   kill(): void
 }
 
+// What the debugger extension hands to VS Code as an inline debug adapter
+export interface DebugAdapter {
+  onDidSendMessage(listener: (message: unknown) => unknown): { dispose(): void }
+  handleMessage(message: unknown): void
+  dispose(): void
+}
+
 export interface JavaHost {
-  extensions: Record<'java' | 'java-dependency', JavaExtensionFiles>
+  extensions: Record<'java' | 'java-dependency' | 'java-debug', JavaExtensionFiles>
   // Starts the language server in a JVM of its own
   start(request: JavaServerRequest): Promise<JavaServer>
   projectSettings(): Promise<JavaProjectSettings>
+  // A debug adapter that talks to the debug server at this port of the language server's VM
+  debugAdapter(port: number): Promise<DebugAdapter>
+  // Called before each debug session starts the debug server, a restarted session included
+  beforeDebugAttach(session: { id: string; name: string }): Promise<void>
   // Calls the listener when the project's settings change, one call at a time: each waits for the previous one's promise
   onProjectChanged(listener: () => void | Promise<void>): void
   // Has the next start of the language server delete its index of the project. The extension reloads the window after it.

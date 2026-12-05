@@ -62,13 +62,13 @@ function buildSeason(year) {
     if (files.length === 0) return;
     const argFile = `${out}.args`;
     fs.writeFileSync(argFile, files.map((f) => `"${f}"`).join('\n'));
-    // Inline concatenation: CheerpJ runs an invokedynamic string concat 15 times slower than a StringBuilder.
+    // Inline concatenation: an invokedynamic concat site links on first use, about 0.2 ms a site on java-web.
     const args = ['-J-Xmx512m', '--release', season.release, '-XDstringConcat=inline', '-encoding', 'UTF-8', '-g', '-nowarn', '-proc:none', '-d', out];
     if (classpath.length) args.push('-classpath', classpath.join(path.delimiter));
     run(tool('javac'), [...args, `@${argFile}`]);
     for (const f of fs.readdirSync(out, { recursive: true })) {
       if (f.endsWith('.class') && fs.readFileSync(path.join(out, f)).includes('makeConcatWithConstants')) {
-        throw new Error(`${f} concatenates strings through invokedynamic, which is slow on CheerpJ`);
+        throw new Error(`${f} concatenates strings through invokedynamic, which is slow to start on java-web`);
       }
     }
   }
@@ -133,6 +133,43 @@ function buildSeason(year) {
 
   fs.mkdirSync(BUILD, { recursive: true });
 
+  // As Gradle's up-to-date check does, a build without --test is skipped when its inputs and outputs are those of the
+  // last one. fetch-deps deletes transform.json, so it is written again from the stamp.
+  const opencvJars = fs.readdirSync(path.join(RUNTIME, 'lib')).filter((f) => /^opencv-java-.*\.jar$/.test(f)).map((f) => path.join(RUNTIME, 'lib', f));
+  const outputs = [shimJar, toolsJar, junitJar, ...(season.jdtls ? [jdtlsJar] : []), ...(hasSmartDashboard ? [smartDashboardShimJar] : []), ...opencvJars];
+  // In .cache, which CI restores
+  const stampFile = path.join(CACHE, 'java-build.json');
+  const hashFiles = (files) => {
+    const hash = createHash('sha256');
+    for (const file of files) hash.update(`${path.relative(ROOT, file)}\0`).update(fs.existsSync(file) ? fs.readFileSync(file) : '\0missing\0');
+    return hash.digest('hex');
+  };
+  const sources = fs.readdirSync(HERE, { recursive: true })
+    .filter((f) => !/^(build|node_modules)([\\/]|$)/.test(f) && fs.statSync(path.join(HERE, f)).isFile())
+    .sort()
+    .map((f) => path.join(HERE, f));
+  const vendorJars = fs.existsSync(path.join(VENDOR_RAW, 'index.json'))
+    ? Object.values(JSON.parse(fs.readFileSync(path.join(VENDOR_RAW, 'index.json'), 'utf8')).maven).map(({ jar: rel }) => path.join(VENDOR_RAW, rel)).sort()
+    : [];
+  // The stub is always made from the jar as downloaded, kept under .cache
+  const opencvOriginals = opencvJars.map((f) => path.join(CACHE, 'opencv', path.basename(f)));
+  opencvJars.forEach((f, i) => {
+    if (fs.existsSync(opencvOriginals[i])) return;
+    fs.mkdirSync(path.dirname(opencvOriginals[i]), { recursive: true });
+    fs.copyFileSync(f, opencvOriginals[i]);
+  });
+  const inputs = [...sources, path.join(RUNTIME, 'manifest.json'), ...wpilib.filter((f) => !opencvJars.includes(f)), ...sourceJars, ...junitJars, asmJar,
+    path.join(VENDOR_RAW, 'index.json'), ...vendorJars, ...opencvOriginals, ...(hasSmartDashboard ? [smartDashboardJar] : [])];
+  const inputKey = createHash('sha256').update(JDK).update(hashFiles(inputs)).digest('hex');
+  const stamp = fs.existsSync(stampFile) ? JSON.parse(fs.readFileSync(stampFile, 'utf8')) : {};
+  if (!onlyTests && stamp.inputs === inputKey && stamp.outputs === hashFiles(outputs)) {
+    fs.mkdirSync(path.join(RUNTIME, 'vendor'), { recursive: true });
+    fs.writeFileSync(path.join(RUNTIME, 'vendor', 'transform.json'), `${JSON.stringify({ version: stamp.transform })}\n`);
+    console.log(`WPILib ${year}: shim and tools jars up to date`);
+    return;
+  }
+  fs.rmSync(stampFile, { force: true });
+
   // Impl classes first: the generator links natives only to Impl methods that exist.
   javac(dirs.impl, [path.join(HERE, 'bridge', 'src'), path.join(HERE, season.shim)], wpilib, [], VENDOR_SHIM);
 
@@ -183,6 +220,8 @@ function buildSeason(year) {
     jar(smartDashboardShimJar, dirs.smartdashboard);
     console.log(`built ${path.relative(ROOT, smartDashboardShimJar)}`);
   }
+  const { version: transform } = JSON.parse(fs.readFileSync(path.join(RUNTIME, 'vendor', 'transform.json'), 'utf8'));
+  fs.writeFileSync(stampFile, `${JSON.stringify({ inputs: inputKey, outputs: hashFiles(outputs), transform })}\n`);
 
   // Compiles the vendor shim classes against the vendor jars that fetch-deps downloaded, and the
   // transform that makes a vendor jar run without native code. The site does not serve vendor jars:
@@ -226,23 +265,15 @@ function buildSeason(year) {
 
   // WPILib's OpenCV jar is on the robot classpath and its natives need a library that neither JVM has. The jar
   // is redistributable, so the site serves it stubbed like the vendor jars: natives call Impl classes or return
-  // defaults. It is always rebuilt from the jar as downloaded, kept under .cache.
+  // defaults.
   function stubOpenCv() {
-    const lib = path.join(RUNTIME, 'lib');
-    for (const name of fs.readdirSync(lib).filter((f) => /^opencv-java-.*\.jar$/.test(f))) {
-      const original = path.join(CACHE, 'opencv', name);
-      if (!fs.existsSync(original)) {
-        fs.mkdirSync(path.dirname(original), { recursive: true });
-        fs.copyFileSync(path.join(lib, name), original);
-      }
-      run(tool('java'), [
-        '-cp', [dirs.vendorTool, asmJar].join(path.delimiter),
-        'dev.project516.frcdevwasm.vendor.NativeStubber',
-        '--impl', dirs.vendorImpl,
-        '--report', path.join(BUILD, 'opencv-natives-report.txt'),
-        original, path.join(lib, name),
-      ]);
-    }
+    opencvJars.forEach((jar, i) => run(tool('java'), [
+      '-cp', [dirs.vendorTool, asmJar].join(path.delimiter),
+      'dev.project516.frcdevwasm.vendor.NativeStubber',
+      '--impl', dirs.vendorImpl,
+      '--report', path.join(BUILD, 'opencv-natives-report.txt'),
+      opencvOriginals[i], jar,
+    ]));
   }
 
   // What the site does in the browser, for the desktop tests: every downloaded jar, transformed under .cache.

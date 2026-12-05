@@ -25,7 +25,7 @@ final class StackTraces {
     }
   }
 
-  // " at BasicTest.java:18", from the first frame in the test class. Without line numbers (CheerpJ has none) the method.
+  // " at BasicTest.java:18", from the first frame in the test class, or its method when the frame has no line number.
   private static String where(Throwable t, String testClass) {
     for (StackTraceElement frame : t.getStackTrace()) {
       String name = frame.getClassName();

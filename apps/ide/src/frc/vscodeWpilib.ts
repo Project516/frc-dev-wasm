@@ -11,6 +11,8 @@ import { URI } from '@codingame/monaco-vscode-api/vscode/vs/base/common/uri'
 import type * as vscode from 'vscode'
 import type { TerminalGit } from '../git/controller'
 import { readFolderFile, workspaceFolder } from '../workspace'
+import { prepareRobotDebug, startRobotDebug } from '../java/debugSession'
+import { plainText } from '../plainText'
 import type { FrcHost, FrcServices } from './services'
 import { extensionYear, seasonChoices, startCreator, takeHandoff, type Seasons } from './wpilibYear'
 
@@ -128,11 +130,19 @@ export function registerVscodeWpilib({ year, base, manifest, files, openCreator 
       for (const { task } of picked ?? []) task.terminal.dispose()
       return picked?.length ?? 0
     },
-    async simulate({ cwd, extensions }) {
+    async simulate({ cwd, extensions, debug }) {
       host.showTerminal()
       const gui = extensions.some((lib) => /(^|\/)(lib)?halsim_gui(\.\w+)?$/.test(lib))
-      if (!(await services.simulate({ root: cwd, gui, reuseBuild: true }))) throw new Error('The robot program did not start. See the WPILib terminal.')
+      try {
+        if (debug) return await startRobotDebug(api, services, { root: cwd, gui })
+        if (!(await services.simulate({ root: cwd, gui, reuseBuild: true }))) throw new Error('The robot program did not start. See the WPILib terminal.')
+      } catch (error) {
+        // The WPILib extension reports any failure here as an unknown error, so the reason is shown first
+        void api.window.showErrorMessage(plainText(error instanceof Error ? error.message : String(error)))
+        throw error
+      }
     },
+    prepareDebugging: prepareRobotDebug,
     tools: services.tools.map((tool) => tool.label),
     async startTool(name) {
       const tool = services.tools.find((t) => t.label === name)

@@ -1,0 +1,94 @@
+diff --git a/src/extension.ts b/src/extension.ts
+index e3a75eb..2968057 100644
+--- a/src/extension.ts
++++ b/src/extension.ts
+@@ -13,12 +13,10 @@ import { HCR_EVENT, JAVA_LANGID, TELEMETRY_EVENT, USER_NOTIFICATION_EVENT } from
+ import { NotificationBar } from "./customWidget";
+ import { initializeCodeLensProvider, startDebugging } from "./debugCodeLensProvider";
+ import { initExpService } from "./experimentationService";
+-import { registerNoConfigDebug } from "./noConfigDebugInit";
+ import { handleHotCodeReplaceCustomEvent, initializeHotCodeReplace, NO_BUTTON, YES_BUTTON } from "./hotCodeReplace";
+ import { JavaDebugAdapterDescriptorFactory } from "./javaDebugAdapterDescriptorFactory";
+ import { JavaInlineValuesProvider } from "./JavaInlineValueProvider";
+ import { logJavaException, logJavaInfo } from "./javaLogger";
+-import { registerLanguageModelTool, registerDebugSessionTools } from "./languageModelTool";
+ import { IMainClassOption, IMainMethod, resolveMainMethod } from "./languageServerPlugin";
+ import { mainClassPicker  } from "./mainClassPicker";
+ import { pickJavaProcess } from "./processPicker";
+@@ -29,22 +27,11 @@ import { initializeThreadOperations } from "./threadOperations";
+ import * as utility from "./utility";
+ import { registerBreakpointCommands } from "./breakpointCommands";
+ import { registerVariableMenuCommands } from "./variableMenu";
+-import { promisify } from "util";
+ 
+ export async function activate(context: vscode.ExtensionContext): Promise<any> {
+     await initializeFromJsonFile(context.asAbsolutePath("./package.json"));
+     await initExpService(context);
+ 
+-    // Register No-Config Debug functionality
+-    const noConfigDisposable = await registerNoConfigDebug(
+-        context.environmentVariableCollection,
+-        context.extensionPath
+-    );
+-    context.subscriptions.push(noConfigDisposable);
+-
+-    // Register Language Model Tools after Java Language Server is ready
+-    registerLanguageModelToolsWhenReady(context);
+-
+     return instrumentOperation("activation", initializeExtension)(context);
+ }
+ 
+@@ -102,29 +89,7 @@ export async function deactivate() {
+     await disposeTelemetryWrapper();
+ }
+ 
+-const delay = promisify(setTimeout);
+-
+-/**
+- * Register Language Model Tools after Java Language Server is ready.
+- * The debug tools depend on JDT.LS for compilation, classpath resolution,
+- * and executing debug server commands.
+- */
+-async function registerLanguageModelToolsWhenReady(context: vscode.ExtensionContext): Promise<void> {
+-    // Check if Language Model API is available
+-    if (!vscode.lm || typeof vscode.lm.registerTool !== 'function') {
+-        return;
+-    }
+-
+-    const javaExt = vscode.extensions.getExtension("redhat.java");
+-    if (!javaExt) {
+-        return;
+-    }
+-
+-    // Register Language Model Tools for AI-assisted debugging
+-    registerLanguageModelTool(context);
+-    const debugToolsDisposables = registerDebugSessionTools(context);
+-    context.subscriptions.push(...debugToolsDisposables);
+-}
++const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+ 
+ async function subscribeToJavaExtensionEvents(): Promise<void> {
+     const javaExt = vscode.extensions.getExtension("redhat.java");
+diff --git a/src/javaDebugAdapterDescriptorFactory.ts b/src/javaDebugAdapterDescriptorFactory.ts
+index 99bd78c..6539e9a 100644
+--- a/src/javaDebugAdapterDescriptorFactory.ts
++++ b/src/javaDebugAdapterDescriptorFactory.ts
+@@ -1,7 +1,7 @@
+ // Copyright (c) Microsoft Corporation. All rights reserved.
+ // Licensed under the MIT license.
+ 
+-import { DebugAdapterDescriptor, DebugAdapterDescriptorFactory, DebugAdapterExecutable, DebugAdapterServer, DebugSession } from "vscode";
++import { DebugAdapterDescriptor, DebugAdapterDescriptorFactory, DebugAdapterExecutable, DebugAdapterInlineImplementation, DebugSession } from "vscode";
+ import { Type } from "./javaLogger";
+ import { startDebugSession } from "./languageServerPlugin";
+ import { convertErrorToMessage, showErrorMessageWithTroubleshooting } from "./utility";
+@@ -13,7 +13,8 @@ export class JavaDebugAdapterDescriptorFactory implements DebugAdapterDescriptor
+         try {
++            await (globalThis as any).frcDevWasmJava.beforeDebugAttach(_session);
+             const debugServerPort = <number> (await startDebugSession());
+             if (debugServerPort) {
+-                return new DebugAdapterServer(debugServerPort);
++                return new DebugAdapterInlineImplementation(await (globalThis as any).frcDevWasmJava.debugAdapter(debugServerPort));
+             } else {
+                 // Information for diagnostic:
+                 // tslint:disable-next-line:no-console

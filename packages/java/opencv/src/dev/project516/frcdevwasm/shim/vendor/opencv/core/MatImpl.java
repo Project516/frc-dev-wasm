@@ -33,8 +33,8 @@ public final class MatImpl {
     private ByteBuffer buffer;
 
     /**
-     * The bytes that Mats sharing data have in common. The array is made on first write: CheerpJ runs no
-     * finalizers, so a Mat is never deleted there, and a zero Mat that nothing writes then costs no memory.
+     * The bytes that Mats sharing data have in common. The array is made on first write, so a zero Mat that
+     * nothing writes, such as a blank camera frame, takes no memory and conversions of it skip the pixels.
      */
     private static final class Store {
       final int length;

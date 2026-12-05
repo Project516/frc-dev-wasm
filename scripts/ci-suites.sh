@@ -82,13 +82,18 @@ java_git() {
 java_projects() { ide 2027; }
 java_junit() { run env YEARS=2027 pnpm --filter @frc-dev-wasm/ide test:junit; }
 java_maven() { ide maven; }
+# Diagnostic: each lane runs the debugger suite twice, without retries
+debug_twice() { for i in 1 2; do echo "=== java-debug $1 run $i"; pnpm --filter @frc-dev-wasm/ide test:java-debug || failed+=("java-debug $1 $i"); done; }
+debug_a() { debug_twice a; }
+debug_b() { debug_twice b; }
+debug_c() { debug_twice c; }
 tools_wpigui() { run pnpm --filter @frc-dev-wasm/wpigui-tools test --year 2027; }
 tools_ide() { run pnpm --filter @frc-dev-wasm/sim-gui test; ide tools; }
 case "${1:?group: ide, ide-java, ide-lombok, ide-debug, java, java-browser, tools or teams}" in
   ide) lanes ide_workbench ide_terminal ide_accounts ;;
   ide-java) ide java-language ;;
   ide-lombok) ide java-lombok ;;
-  ide-debug) ide java-debug ;;
+  ide-debug) lanes debug_a debug_b debug_c ;;
   java) lanes java_shim java_git ;;
   java-browser) lanes java_projects java_junit java_maven ;;
   tools) lanes tools_wpigui tools_ide ;;

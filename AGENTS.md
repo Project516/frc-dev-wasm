@@ -312,7 +312,9 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   invisible one, with `java.project.sourcePaths` and `referencedLibraries` from the host (a `getJavaConfig` patch):
   the WPILib jars under `/app/` with the sources jars `fetch-deps` serves, and the vendor jars of `VendorLibraries`,
   written to the VM's `/str/`. The VM keeps the project's `.java` files at their workbench path: a copy at start, then
-  the file watcher's changes through the native `Launcher.files`. `onProjectChanged` sends new settings when
+  the file watcher's changes through the native `Launcher.files`. A message to the server waits until the copies started before it
+  are in the VM, and vscode-java names the file of each didOpen, didSave and watched-file event first (`refreshFile`), so the
+  server never reads a file before its copy. `onProjectChanged` sends new settings when
   build.gradle or a vendordep changes. The fs shim answers for `/jdk`, which `java.jdt.ls.java.home` defaults to.
   The server runs no annotation processors. A build writes what they generate (the `.java` files of the compile's jar) to
   `build/generated/sources/annotationProcessor/java/main` as Gradle does (`apps/ide/src/frc/generatedSources.ts`), and the

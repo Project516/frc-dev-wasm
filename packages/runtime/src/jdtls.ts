@@ -55,6 +55,9 @@ export class JdtlsServer {
   private readonly decoder = new TextDecoder();
   private pending: string[] = [];
   private waiting?: (batch: string) => void;
+  // Callers of changeFiles, for the batches not yet taken and the batch the launcher is applying
+  private unapplied: (() => void)[] = [];
+  private applying: (() => void)[] = [];
 
   private constructor(private jvm?: Jvm) {}
 
@@ -110,18 +113,28 @@ export class JdtlsServer {
     this.jvm?.writeFile(path, data);
   }
 
-  /** Brings the VM's copy of the project's files up to date. */
-  changeFiles(changes: WorkspaceChange[]): void {
-    if (changes.length === 0) return;
+  /** Brings the VM's copy of the project's files up to date. Resolves once the VM has them, or has ended. */
+  changeFiles(changes: WorkspaceChange[]): Promise<void> {
+    if (changes.length === 0 || !this.jvm) return Promise.resolve();
     const batch = encode(changes);
-    if (this.waiting) {
-      const resolve = this.waiting;
-      this.waiting = undefined;
-      resolve(batch);
-    } else this.pending.push(batch);
+    return new Promise((applied) => {
+      if (this.waiting) {
+        const resolve = this.waiting;
+        this.waiting = undefined;
+        this.applying.push(applied);
+        resolve(batch);
+      } else {
+        this.unapplied.push(applied);
+        this.pending.push(batch);
+      }
+    });
   }
 
   private nextBatch(): Promise<string> {
+    // The launcher asks for the next batch once it has applied the last one
+    for (const applied of this.applying) applied();
+    this.applying = this.unapplied;
+    this.unapplied = [];
     if (this.pending.length > 0) {
       const batch = this.pending.join('');
       this.pending = [];
@@ -133,5 +146,8 @@ export class JdtlsServer {
   kill(): void {
     this.jvm?.dispose();
     this.jvm = undefined;
+    for (const applied of [...this.applying, ...this.unapplied]) applied();
+    this.applying = [];
+    this.unapplied = [];
   }
 }

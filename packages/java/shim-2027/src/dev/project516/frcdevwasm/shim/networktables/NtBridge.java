@@ -88,11 +88,39 @@ public final class NtBridge {
       return;
     }
     synchronized (FLUSH) {
+      long now = System.nanoTime();
+      if (diagLast != 0) {
+        long gap = (now - diagLast) / 1_000_000;
+        diagDrains++;
+        if (gap > 20) {
+          diagSlow++;
+        }
+        diagMax = Math.max(diagMax, gap);
+      }
+      diagLast = now;
+      if (diagStart == 0) {
+        diagStart = now;
+      } else if (now - diagStart >= 5_000_000_000L) {
+        System.err.println("[ntdiag] drains " + diagDrains + " over20ms " + diagSlow + " maxMs " + diagMax
+            + " merged " + NtInstance.DIAG_MERGED + " lostLoop " + NtInstance.DIAG_LOST);
+        diagStart = now;
+        diagDrains = 0;
+        diagSlow = 0;
+        diagMax = 0;
+        NtInstance.DIAG_MERGED = 0;
+        NtInstance.DIAG_LOST = 0;
+      }
       for (String m : ii.bridgeDrain()) {
         out.accept(m);
       }
     }
   }
+
+  private static long diagLast;
+  private static long diagStart;
+  private static long diagDrains;
+  private static long diagSlow;
+  private static long diagMax;
 
   /** Uses the simulation clock as the NetworkTables clock. */
   public static void useHalClock() {

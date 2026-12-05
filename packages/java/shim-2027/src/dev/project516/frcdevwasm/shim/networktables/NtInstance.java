@@ -655,6 +655,8 @@ final class NtInstance {
   private boolean serverTimeValid;
 
   // bridge mirror
+  static long DIAG_MERGED;
+  static long DIAG_LOST;
   private boolean bridgeActive;
   private boolean bridgeSetting;
   private static final String VALUE_MESSAGE_HEAD = "{\"type\":\"nt.value\",\"device\":\"\",\"data\":{\"id\":";
@@ -1348,6 +1350,12 @@ final class NtInstance {
       }
     }
     if (bridgeActive && !isDuplicate && !bridgeSetting) {
+      if (t.bridgeDirty) {
+        DIAG_MERGED++;
+        if (value.time - t.bridgeValue.time >= 10_000) {
+          DIAG_LOST++;
+        }
+      }
       t.bridgeValue = value;
       if (!t.bridgeDirty) {
         t.bridgeDirty = true;

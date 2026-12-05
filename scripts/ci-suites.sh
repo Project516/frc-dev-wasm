@@ -98,7 +98,10 @@ case "${1:?group: ide, ide-java, ide-lombok, ide-debug, java, java-browser, tool
     if [ -n "$har" ]; then mkdir -p "$har/teams" || exit 1; fi
     # On CI the repos run at the same time, each in a browser of its own
     [ -z "${CI:-}" ] || export TEAMS_JOBS=${TEAMS_JOBS:-3}
-    team_suite 2027
+    for i in 1 2 3 4; do
+      echo "AB run $i"
+      TEAMS_JOBS=1 TEAMS_REPOS=488,zixi pnpm --filter @frc-dev-wasm/ide test:teams2027 || failed+=("run $i")
+    done
     ;;
   *) echo "unknown group $1" >&2; exit 2 ;;
 esac

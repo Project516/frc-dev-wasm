@@ -3,6 +3,8 @@
 import { JdtlsServer, appPath, vendorJarPath, type RuntimeAssets, type VendorJar, type WorkspaceChange } from '@frc-dev-wasm/runtime'
 import type { JavaHost, JavaProjectSettings, JavaServerRequest } from '@frc-dev-wasm/vscode-java/host'
 import type * as vscode from 'vscode'
+import { ITextFileService, StandaloneServices } from '@codingame/monaco-vscode-api/services'
+import { TextFileEditorModelState } from '@codingame/monaco-vscode-api/vscode/vs/workbench/services/textfile/common/textfiles'
 import { GENERATED_SOURCES } from '../frc/generatedSources'
 import { connectAdapter } from './dap'
 import { beforeRobotAttach } from './debugSession'
@@ -204,6 +206,11 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
       // A file that cannot be read was deleted, and the watcher deletes it in the VM
       track(api.workspace.fs.readFile(file).then((data) => send([{ path: file.path, data }]), () => undefined))
     },
+
+    pendingSaves: () =>
+      StandaloneServices.get(ITextFileService)
+        .files.models.filter((model) => model.hasState(TextFileEditorModelState.PENDING_SAVE))
+        .map((model) => model.resource.toString()),
 
     beforeDebugAttach: beforeRobotAttach,
 

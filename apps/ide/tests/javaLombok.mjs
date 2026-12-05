@@ -267,9 +267,10 @@ try {
 
   // @ExtensionMethod: a method with many calls to an extension method, in two sizes
   for (const count of EXTENSION_CALLS) {
+    // Opened before it is filled: Quick Open does not list a file for a while after it is written from outside
+    await openFile(`UsesExt${count}.java`)
     await writeWorkspace(`${SOURCES}/UsesExt${count}.java`, extensionCalls(count))
     const started = Date.now()
-    await openFile(`UsesExt${count}.java`)
     await page.keyboard.press('Control+Shift+M')
     await typeMismatchOf(`UsesExt${count}.java`)
     console.log(`measure extension-method calls=${count} analyzed=${seconds(started)}`)

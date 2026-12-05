@@ -117,6 +117,7 @@ export class JdtlsServer {
   changeFiles(changes: WorkspaceChange[]): Promise<void> {
     if (changes.length === 0 || !this.jvm) return Promise.resolve();
     const batch = encode(changes);
+    console.log(`[race] changeFiles ${changes.map((c) => c.path.split('/').pop()).join(',')} launcherWaiting=${!!this.waiting} pending=${this.pending.length}`);
     return new Promise((applied) => {
       if (this.waiting) {
         const resolve = this.waiting;
@@ -132,6 +133,7 @@ export class JdtlsServer {
 
   private nextBatch(): Promise<string> {
     // The launcher asks for the next batch once it has applied the last one
+    console.log(`[race] launcher asks: applied=${this.applying.length} next=${this.unapplied.length} pending=${this.pending.length}`);
     for (const applied of this.applying) applied();
     this.applying = this.unapplied;
     this.unapplied = [];

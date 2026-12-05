@@ -58,6 +58,10 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
   const track = (work: PromiseLike<unknown>) => {
     const copy = Promise.resolve(work)
     copies.add(copy)
+    const started = Date.now()
+    const label = new Error().stack?.split('\n')[2]?.trim()
+    const watch = setInterval(() => console.log(`[race] copy pending ${Math.round((Date.now() - started) / 1000)} s from ${label}`), 10_000)
+    void copy.then(() => clearInterval(watch), () => clearInterval(watch))
     const done = () => copies.delete(copy)
     void copy.then(done, done)
   }
@@ -252,7 +256,11 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
       return {
         // The stream passes one part of a message at a time, in order
         write: async (bytes) => {
+          const waitingFor = copies.size
+          const since = Date.now()
+          const watch = setInterval(() => console.log(`[race] stdin write waiting ${Math.round((Date.now() - since) / 1000)} s for ${waitingFor} copies: ${new TextDecoder().decode(bytes.subarray(0, 160))}`), 10_000)
           await Promise.allSettled([...copies])
+          clearInterval(watch)
           jdtls.write(bytes)
         },
         // Removing the VM ends it without an exit code

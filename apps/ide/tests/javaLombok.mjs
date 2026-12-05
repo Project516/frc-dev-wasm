@@ -212,7 +212,7 @@ try {
   await writeWorkspace(`${SOURCES}/Person.java`, PERSON)
   await writeWorkspace(`${SOURCES}/Caller.java`, USES_PERSON)
   await writeWorkspace(`${SOURCES}/Ext.java`, EXT)
-  // Empty until the test fills them, just before it opens them
+  // Empty until the test has opened them
   for (const count of EXTENSION_CALLS) await writeWorkspace(`${SOURCES}/UsesExt${count}.java`, `package first.robot;\n\npublic class UsesExt${count} {}\n`)
   await page.reload()
   await waitForWorkbench()

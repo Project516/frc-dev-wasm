@@ -62,7 +62,7 @@ lanes() {
     i=$((i + 1))
   done
 }
-diag() { env JAVA_DEBUG=1 LOMBOK_QUICK=1 pnpm --filter @frc-dev-wasm/ide test:java-lombok 2>&1 | grep -a -E '\[(jdtls|diag)|^ok|^FAIL|measure|failed|Error|ERR_FAILED|Failed to load'; }
+diag() { for i in 1 2 3; do echo "=== run $i"; env JAVA_DEBUG=1 LOMBOK_QUICK=1 pnpm --filter @frc-dev-wasm/ide test:java-lombok 2>&1 | grep -a -E '\[(jdtls|diag)|^ok|^FAIL|measure|failed|Error|ERR_FAILED|Failed to load'; done; }
 diag1() { diag; }
 diag2() { sleep 20; diag; }
 diag3() { sleep 40; diag; }
@@ -87,7 +87,7 @@ java_projects() { ide 2027; }
 java_junit() { run env YEARS=2027 pnpm --filter @frc-dev-wasm/ide test:junit; }
 java_maven() { ide maven; }
 tools_wpigui() { run pnpm --filter @frc-dev-wasm/wpigui-tools test --year 2027; }
-tools_diag() { env JAVA_DEBUG=1 LOMBOK_QUICK=1 pnpm --filter @frc-dev-wasm/ide test:java-lombok 2>&1 | grep -a -E '\[(jdtls|diag)|^ok|^FAIL|measure|failed|Error|ERR_FAILED|Failed to load'; }
+tools_diag() { for i in 1 2 3; do echo "=== run $i"; env JAVA_DEBUG=1 LOMBOK_QUICK=1 pnpm --filter @frc-dev-wasm/ide test:java-lombok 2>&1 | grep -a -E '\[(jdtls|diag)|^ok|^FAIL|measure|failed|Error|ERR_FAILED|Failed to load'; done; }
 diag1() { diag; }
 diag2() { sleep 20; diag; }
 diag3() { sleep 40; diag; }

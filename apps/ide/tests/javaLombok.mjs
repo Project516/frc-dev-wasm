@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 import { JAVA_WEB_YEARS, WPILIB_YEARS } from '../../../packages/runtime/src/years.ts'
-import { createProject } from './wpilib.mjs'
+import { createProject, runCommand } from './wpilib.mjs'
 import { quickInputReady } from './quickInput.mjs'
 import { preview } from 'vite'
 
@@ -159,21 +159,47 @@ const readWorkspace = (path) =>
 
 async function openFile(name) {
   const row = page.locator('.quick-input-list .monaco-list-row', { hasText: name }).first()
-  const opened = () => page.locator('.tab.active', { hasText: name }).waitFor({ timeout: 30_000 })
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; ; attempt++) {
     await page.keyboard.press('Control+P')
     await quickInputReady(page)
     await page.keyboard.type(name)
-    if (await row.waitFor({ timeout: 10_000 }).then(() => true, () => false)) {
-      await page.keyboard.press('Enter')
-      return opened()
+    try {
+      await row.waitFor({ timeout: 10_000 })
+      break
+    } catch (error) {
+      if (attempt >= 8) throw error
+      await page.keyboard.press('Escape')
     }
-    await page.keyboard.press('Escape')
   }
-  // Quick Open can miss a file written from outside the workbench for minutes; the Explorer lists it
-  await page.keyboard.press('Control+Shift+E')
-  await page.locator('.explorer-folders-view .monaco-list-row', { hasText: name }).first().click({ timeout: 60_000 })
-  await opened()
+  await page.keyboard.press('Enter')
+  await page.locator('.tab.active', { hasText: name }).waitFor({ timeout: 30_000 })
+}
+
+const shellScreen = () => page.locator('.terminal-wrapper:visible .xterm-rows').first().innerText()
+
+// Runs a command in a new FRC Shell and returns once the prompt is back
+async function shell(command, timeout = 60_000) {
+  await runCommand(page, 'Terminal: Create New Terminal')
+  await page.waitForFunction(() => /frc:\S*\$\s*$/.test([...document.querySelectorAll('.terminal-wrapper')].find((w) => w.offsetParent)?.querySelector('.xterm-rows')?.innerText ?? ''), undefined, { timeout: 30_000 })
+  await page.waitForFunction(() => {
+    const input = [...document.querySelectorAll('.terminal-wrapper')].find((w) => w.offsetParent)?.querySelector('.xterm-helper-textarea')
+    input?.focus()
+    return !!input && document.activeElement === input
+  }, undefined, { timeout: 10_000 })
+  await page.keyboard.type(command, { delay: 4 })
+  await page.keyboard.press('Enter')
+  for (const start = Date.now(); Date.now() - start < timeout; await page.waitForTimeout(200)) {
+    const text = await shellScreen()
+    if (/frc:\S*\$\s*$/.test(text) && text.lastIndexOf(command.slice(0, 30)) >= 0) return
+  }
+  throw new Error(`no prompt after ${command}`)
+}
+
+// The workbench does not see files written straight into its storage, so Quick Open may not list them. The shell's
+// mv and code go through the workbench.
+async function openInShell(path) {
+  await shell(`code ${path}`)
+  await page.locator('.tab.active', { hasText: path.split('/').pop() }).waitFor({ timeout: 30_000 })
 }
 
 async function goToLine(line) {
@@ -227,7 +253,7 @@ try {
   check('the Java language server starts', true, `${ready} after turning it on`)
 
   // Lombok's members: the caller of the generated builder and getters has no error when the agent runs
-  await openFile('Caller.java')
+  await openInShell('src/main/java/first/robot/Caller.java')
   await page.keyboard.press('Control+Shift+M')
   const analyzed = Date.now()
   await typeMismatchOf('Caller.java')
@@ -265,9 +291,10 @@ try {
 
   // @ExtensionMethod: a method with many calls to an extension method, in two sizes
   for (const count of EXTENSION_CALLS) {
-    await writeWorkspace(`${SOURCES}/UsesExt${count}.java`, extensionCalls(count))
+    await writeWorkspace(`workspace/${NAME}/ext/UsesExt${count}.java`, extensionCalls(count))
     const started = Date.now()
-    await openFile(`UsesExt${count}.java`)
+    await shell(`mv ext/UsesExt${count}.java src/main/java/first/robot/UsesExt${count}.java`)
+    await openInShell(`src/main/java/first/robot/UsesExt${count}.java`)
     await page.keyboard.press('Control+Shift+M')
     await typeMismatchOf(`UsesExt${count}.java`)
     console.log(`measure extension-method calls=${count} analyzed=${seconds(started)}`)

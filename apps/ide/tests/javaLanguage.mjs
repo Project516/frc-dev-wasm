@@ -272,6 +272,7 @@ try {
   await page.screenshot({ path: join(results, 'java-language-failure.png') }).catch(() => {})
   console.log(`problems: ${JSON.stringify(await problems().catch(() => []))}`)
 } finally {
+  for (const line of await page.evaluate(() => globalThis.__frcDiag ?? []).catch(() => [])) if (!/ settings |Adding \//.test(line)) console.log(`[diag] ${line.slice(0, 400)}`)
   if (errors.length > 0) console.log(`browser errors (${errors.length}):\n${errors.slice(0, 20).join('\n')}`)
   await browser.close()
   await server?.close()

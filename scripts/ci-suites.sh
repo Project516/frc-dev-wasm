@@ -62,7 +62,7 @@ lanes() {
     i=$((i + 1))
   done
 }
-diag() { for i in 1 2; do echo "=== run $i"; pnpm --filter @frc-dev-wasm/ide test:java-lombok 2>&1 | grep -a -E '^\[diag|^ok|^FAIL|measure|failed|Error'; done; }
+diag() { for i in 1 2; do echo "=== run $i"; pnpm --filter @frc-dev-wasm/ide test:java-language 2>&1 | grep -a -E '^\[diag|^ok|^FAIL|measure|failed|Error|Timeout'; done; }
 diag1() { diag; }
 diag2() { sleep 20; diag; }
 diag3() { sleep 40; diag; }

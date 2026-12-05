@@ -45,7 +45,8 @@ async function start(api: typeof vscode, services: FrcServices, year: string, lo
     loaded.map(({ manifest, files, base, path }) => {
       const extension = registerExtension(manifest, ExtensionHostKind.LocalProcess, { system: true, path })
       for (const file of files) extension.registerFileUrl(file, new URL(file, base).href)
-      return extension.whenReady()
+      console.log(`[diag ${(performance.now() / 1000).toFixed(2)}] registerExtension ${manifest.name}`)
+      return extension.whenReady().then(() => console.log(`[diag ${(performance.now() / 1000).toFixed(2)}] ready ${manifest.name}`))
     })
   )
 }

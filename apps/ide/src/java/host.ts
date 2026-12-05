@@ -300,6 +300,11 @@ function lsp(dir: string, message: unknown): void {
     if (m.id !== undefined) lspIds.set(`${dir}${String(m.id)}`, m.method)
     let detail: string
     if (m.method === 'window/logMessage') detail = String(m.params?.message).slice(0, 600)
+    else if (m.method === 'initialize') detail = `bundles ${JSON.stringify((m.params?.initializationOptions?.bundles ?? []).map((b: string) => b.split('/').pop()))}`
+    else if (m.method === 'client/registerCapability' && m.params?.registrations?.[0]?.method === 'workspace/executeCommand') {
+      const commands: string[] = m.params.registrations[0].registerOptions?.commands ?? []
+      detail = `executeCommand ${commands.length} commands, buildWorkspace ${commands.includes('vscode.java.buildWorkspace')}, java-debug ${commands.filter((c) => c.startsWith('vscode.java.')).length}, project manager ${commands.filter((c) => c.startsWith('java.project.') || c.startsWith('java.getPackageData')).length}`
+    }
     else if (m.method === 'textDocument/publishDiagnostics') {
       if (!/Robot\.java$/.test(String(m.params?.uri))) return
       detail = JSON.stringify((m.params?.diagnostics ?? []).map((d: any) => [d.severity, d.message])).slice(0, 400)

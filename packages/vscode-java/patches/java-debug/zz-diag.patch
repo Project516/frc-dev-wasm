@@ -1,8 +1,16 @@
 diff --git a/src/extension.ts b/src/extension.ts
-index a47af96..fc35410 100644
+index a47af96..fca6ded 100644
 --- a/src/extension.ts
 +++ b/src/extension.ts
-@@ -209,12 +209,14 @@ function specifyProgramArguments(context: vscode.ExtensionContext): Thenable<str
+@@ -73,6 +73,7 @@ function initializeExtension(_operationId: string, context: vscode.ExtensionCont
+     context.subscriptions.push(instrumentOperationAsVsCodeCommand("java.debug.debugFromProjectView", async (node: any) => {
+         await runJavaProject(node, false);
+     }));
++    diag(`activate, extensions ${vscode.extensions.all.map((e) => e.id).filter((id) => /java/.test(id)).join(',')}`);
+     initializeHotCodeReplace(context);
+     trackSaves(context);
+     initializeCodeLensProvider(context);
+@@ -209,12 +210,14 @@ function specifyProgramArguments(context: vscode.ExtensionContext): Thenable<str
  
  // Documents being saved. A save writes the file once the willSaveWaitUntil participants are done, which can take their
  // 1.5 second timeout when the language server is busy.
@@ -18,7 +26,7 @@ index a47af96..fc35410 100644
          saving.delete(document.uri.toString());
          if (saving.size === 0) {
              onSaved.forEach((resolve) => resolve());
-@@ -258,12 +260,15 @@ async function applyHCR(hcrStatusBar: NotificationBar) {
+@@ -258,12 +261,15 @@ async function applyHCR(hcrStatusBar: NotificationBar) {
      // language server in the browser can take longer for. The build request goes after the didSave of a save in progress.
      try {
          hcrStatusBar.show("$(sync~spin)Compiling...");

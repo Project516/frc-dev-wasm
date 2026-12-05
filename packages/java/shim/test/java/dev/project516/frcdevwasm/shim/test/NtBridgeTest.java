@@ -109,6 +109,12 @@ public final class NtBridgeTest {
     T.check(m.get(1).endsWith(",\"value\":1.0}}"), m.get(1));
     T.check(m.get(2).endsWith(",\"value\":3.0}}"), m.get(2));
     T.check(m.get(3).endsWith(",\"value\":4.0}}"), m.get(3));
+    NetworkTablesJNIImpl.flushLocal(inst);
+    NtBridge.handleMessage("hello", "{}");
+    NetworkTablesJNIImpl.setDouble(pub, 0, 5);
+    m = take(out);
+    T.eq(2, m.size(), "the resent value merges with one of the same loop: " + m);
+    T.check(m.get(1).endsWith(",\"value\":5.0}}"), m.get(1));
     NtBridge.setSink(null);
     NetworkTablesJNIImpl.destroyInstance(inst);
   }

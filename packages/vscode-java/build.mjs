@@ -69,8 +69,7 @@ const EXTENSIONS = {
     vsixSha256: '87627e24dbb5b01137decc0265f043cb08adad22af3c195f1ba39898dafb1588',
     // The debug adapter is a bundle of the language server. Not the no-config scripts, which start programs.
     keep: [/^package\.nls\.json$/, /^LICENSE\.txt$/, /^logo\.png$/, /^server\//],
-    // Hot code replace needs the VM to redefine classes, which java-web's debug agent does not
-    settings: { 'java.debug.settings.hotCodeReplace': 'never' }
+    settings: {}
   }
 }
 

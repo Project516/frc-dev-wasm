@@ -334,9 +334,12 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   the IDE's own extension, so they can be set before Java language support runs. Stop is Disconnect for an attached
   session, and the end of the session stops the robot. The toolbar's Restart ends the session and attaches a new one,
   which asks the host (`frcDevWasmJava.beforeDebugAttach`, a patch to the adapter factory) first: from the second
-  attach on, `debugSession.ts` stops the robot program and starts it again. Function breakpoints (`Class#method`,
-  JDWP method entry events) work. Not supported: hot code replace (set to never), and data breakpoints and
-  restart frame, because java-web's agent lacks them.
+  attach on, `debugSession.ts` stops the robot program and starts it again. java-web's debug agent does what the
+  debugger asks of a JVM: method entry events (function breakpoints, named `package.Class#method`), field watchpoints
+  (data breakpoints, Break on Value Change in the Variables view), PopFrames (Restart Frame in the Call Stack) and
+  RedefineClasses (hot code replace, which is on in the desktop default, `manual`: the toolbar's Hot Code Replace button
+  applies a saved edit). Only method bodies can change, since java-web adds no methods or fields. Each java-web agent
+  feature is checked by `test:java-debug`.
   `pnpm --filter @frc-dev-wasm/ide test:java-debug` tests it.
 - `apps/ide/src/copilot/`: GitHub Copilot in VS Code's own Chat view. Chat is opt-in
   (`enabled.ts`, localStorage `frc-dev-wasm.copilot`): its services (`services.ts`: chat, MCP,

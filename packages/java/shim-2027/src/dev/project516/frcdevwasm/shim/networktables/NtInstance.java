@@ -1352,7 +1352,7 @@ final class NtInstance {
     if (bridgeActive && !isDuplicate && !bridgeSetting) {
       if (t.bridgeDirty) {
         DIAG_MERGED++;
-        if (value.time - t.bridgeValue.time >= 10_000) {
+        if (value.time - t.bridgeValue.time >= 10_000_000) {
           DIAG_LOST++;
         }
       }

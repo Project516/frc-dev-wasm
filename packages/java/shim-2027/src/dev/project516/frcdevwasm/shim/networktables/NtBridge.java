@@ -18,6 +18,7 @@ public final class NtBridge {
   private static final Object FLUSH = new Object();
   private static Consumer<String> sink;
   private static NtInstance instance;
+  private static Thread flusher;
 
   private NtBridge() {}
 
@@ -41,6 +42,22 @@ public final class NtBridge {
       if (instance == null) {
         instance = NtInstance.getDefault();
       }
+      if (flusher == null) {
+        flusher = new Thread(NtBridge::flushLoop, "NtBridge");
+        flusher.setDaemon(true);
+        flusher.start();
+      }
+    }
+  }
+
+  private static void flushLoop() {
+    while (true) {
+      try {
+        Thread.sleep(10);
+      } catch (InterruptedException e) {
+        return;
+      }
+      flush();
     }
   }
 

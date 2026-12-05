@@ -306,7 +306,8 @@ try {
     await page.locator('.editor-instance .monaco-editor').first().click()
     await goToLine(`${line}:1`)
     await page.keyboard.press('Shift+End')
-    await page.keyboard.type(text)
+    // One input event, so code completion and auto-closing cannot change the line
+    await page.keyboard.insertText(text)
     await page.keyboard.press('Control+S')
   }
   await editLine(9, '    int result = n * n + 1000;')

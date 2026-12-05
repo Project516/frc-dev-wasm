@@ -78,7 +78,7 @@ export function connectAdapter(open: () => Promise<DapConnection>, onClosed: (er
       for (;;) {
         const { done, value } = await reader.read()
         if (done) break
-        for (const message of unframer.push(value)) for (const listener of [...listeners]) listener(message)
+        for (const message of unframer.push(value)) { dapLog('<', message); for (const listener of [...listeners]) listener(message) }
       }
       fail()
     })
@@ -91,6 +91,7 @@ export function connectAdapter(open: () => Promise<DapConnection>, onClosed: (er
     },
     handleMessage(message) {
       if (disposed) return
+      dapLog('>', message)
       queue = queue.then(async () => {
         await connection
         await writer?.write(frame(message))
@@ -102,4 +103,13 @@ export function connectAdapter(open: () => Promise<DapConnection>, onClosed: (er
       void connection.then((open) => open.close(), () => undefined)
     }
   }
+}
+
+// Diagnostic logging, not for merge
+function dapLog(dir: string, message: unknown): void {
+  const m = message as { type?: string; command?: string; event?: string; body?: unknown; arguments?: unknown; success?: boolean; message?: string }
+  const name = m.command ?? m.event ?? ''
+  if (/^(threads|stackTrace|scopes|variables|evaluate|source)$/.test(name)) return
+  const detail = /^(redefineClasses|hotcodereplace|stopped|output|initialize|attach|launch|setFunctionBreakpoints|setBreakpoints|continue|next)$/.test(name) ? JSON.stringify(m.body ?? m.arguments ?? '').slice(0, 500) : ''
+  console.log(`[diag ${(performance.now() / 1000).toFixed(2)}] dap${dir} ${m.type} ${name}${m.success === false ? ` FAILED ${m.message}` : ''} ${detail}`)
 }

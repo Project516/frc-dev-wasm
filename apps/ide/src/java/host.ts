@@ -4,7 +4,7 @@ import { JdtlsServer, appPath, vendorJarPath, type RuntimeAssets, type VendorJar
 import type { JavaHost, JavaProjectSettings, JavaServerRequest } from '@frc-dev-wasm/vscode-java/host'
 import type * as vscode from 'vscode'
 import { GENERATED_SOURCES } from '../frc/generatedSources'
-import { connectAdapter } from './dap'
+import { connectAdapter, Unframer } from './dap'
 import { beforeRobotAttach } from './debugSession'
 import type { FrcServices } from '../frc/services'
 
@@ -52,7 +52,13 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
   let usesLombok = false
   // Changes seen while the server starts, sent once it runs
   let early: WorkspaceChange[] | undefined
-  const send = async (changes: WorkspaceChange[]) => (server ? server.changeFiles(changes) : void early?.push(...changes))
+  const send = async (changes: WorkspaceChange[]) => {
+    if (!server) return void early?.push(...changes)
+    const names = changes.map((c) => c.path.split('/').pop()).join(',').slice(0, 200)
+    diag(`copy start ${names}`)
+    await server.changeFiles(changes)
+    diag(`copy applied ${names}`)
+  }
   // Copies into the VM not applied yet. A message to the server waits for them, since it can make the server read the files.
   const copies = new Set<Promise<unknown>>()
   const track = (work: PromiseLike<unknown>) => {
@@ -178,6 +184,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
 
     // The file watcher may not have seen the file yet, such as one opened right after it was created
     refreshFile(uri) {
+      diag(`refreshFile ${uri.split('/').pop()}`)
       const file = api.Uri.parse(uri)
       const inSources = [`${root.path}/src/`, `${root.path}/${GENERATED_SOURCES}/`].some((folder) => file.path.startsWith(folder))
       if (file.scheme !== root.scheme || !JAVA_FILE.test(file.path) || !inSources) return
@@ -233,8 +240,14 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         // The first batch is applied before the server starts, so a deleted data folder is a fresh index
         files: [...(clean ? [{ path: data }] : []), ...(await javaFiles())],
         libraries: initial,
-        onStdout: request.stdout,
-        onOutput: request.stderr,
+        onStdout: (bytes) => {
+          try { for (const message of lspOut.push(bytes.slice())) lsp('<', message) } catch (error) { diag(`lsp< parse ${String(error)}`) }
+          request.stdout(bytes)
+        },
+        onOutput: (text) => {
+          if (text.includes('[diag]')) diag(text.trim())
+          request.stderr(text)
+        },
         onExit: exit
       })
       const jdtls = await started().catch((error: unknown) => {
@@ -252,7 +265,10 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
       return {
         // The stream passes one part of a message at a time, in order
         write: async (bytes) => {
+          const waiting = copies.size
           await Promise.allSettled([...copies])
+          if (waiting) diag(`stdin waited for ${waiting} copies`)
+          try { for (const message of lspIn.push(bytes)) lsp('>', message) } catch (error) { diag(`lsp> parse ${String(error)}`) }
           jdtls.write(bytes)
         },
         // Removing the VM ends it without an exit code
@@ -262,5 +278,32 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         }
       }
     }
+  }
+}
+
+// Diagnostic logging, not for merge
+const diag = (text: string) => console.log(`[diag ${(performance.now() / 1000).toFixed(2)}] ${text}`)
+const lspIn = new Unframer()
+const lspOut = new Unframer()
+const lspIds = new Map<string, string>()
+const QUIET = /^(textDocument\/(codeLens|semanticTokens.*|documentSymbol|hover|documentHighlight|foldingRange|inlayHint|codeAction|completion|documentLink|signatureHelp|didChange)|codeLens\/resolve|\$\/progress|window\/workDoneProgress.*)$/
+function lsp(dir: string, message: unknown): void {
+  const m = message as { id?: unknown; method?: string; params?: any; result?: unknown; error?: unknown }
+  if (m.method) {
+    if (QUIET.test(m.method)) return
+    if (m.id !== undefined) lspIds.set(`${dir}${String(m.id)}`, m.method)
+    let detail: string
+    if (m.method === 'window/logMessage') detail = String(m.params?.message).slice(0, 600)
+    else if (m.method === 'textDocument/publishDiagnostics') {
+      if (!/Robot\.java$/.test(String(m.params?.uri))) return
+      detail = JSON.stringify((m.params?.diagnostics ?? []).map((d: any) => [d.severity, d.message])).slice(0, 400)
+    } else detail = JSON.stringify(m.params ?? '').slice(0, 300)
+    diag(`lsp${dir} ${m.method}${m.id !== undefined ? `#${String(m.id)}` : ''} ${detail}`)
+  } else if (m.id !== undefined) {
+    const key = `${dir === '>' ? '<' : '>'}${String(m.id)}`
+    const method = lspIds.get(key)
+    if (!method) return
+    lspIds.delete(key)
+    diag(`lsp${dir} response#${String(m.id)} to ${method} ${JSON.stringify(m.result ?? m.error ?? null).slice(0, 300)}`)
   }
 }

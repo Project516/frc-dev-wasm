@@ -73,7 +73,11 @@ public final class Launcher {
       Path path = Path.of(new String(Base64.getDecoder().decode(fields[1]), StandardCharsets.UTF_8)).normalize();
       if (fields[0].equals("W")) {
         Files.createDirectories(path.getParent());
+        long before = Files.exists(path) ? Files.getLastModifiedTime(path).toMillis() : -1;
         Files.write(path, Base64.getDecoder().decode(fields.length > 2 ? fields[2] : ""));
+        if (path.toString().endsWith("Robot.java")) {
+          System.err.println("[diag] W " + path.getFileName() + " size=" + Files.size(path) + " mtime " + before + " -> " + Files.getLastModifiedTime(path).toMillis() + " File.lastModified=" + path.toFile().lastModified() + " now=" + System.currentTimeMillis());
+        }
       } else {
         delete(path.toFile());
       }

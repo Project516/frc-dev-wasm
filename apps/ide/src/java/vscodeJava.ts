@@ -11,7 +11,7 @@ import { ExtensionHostKind } from '@codingame/monaco-vscode-extensions-service-o
 import type * as vscode from 'vscode'
 import type { FrcServices } from '../frc/services'
 import { plainText } from '../plainText'
-import { javaDebugLoaded, rememberJavaDebug } from './debugEnabled'
+import { forgetJavaDebug, javaDebugLoaded, rememberJavaDebug } from './debugEnabled'
 import { provideJavaDebugger } from './debugSession'
 import { createJavaHost } from './host'
 
@@ -51,9 +51,11 @@ async function start(api: typeof vscode, services: FrcServices, year: string, lo
 }
 
 export async function registerVscodeJava(api: typeof vscode, services: FrcServices, log: (text: string) => void): Promise<void> {
+  const enabled = () => api.workspace.getConfiguration('wpilib').get<boolean>(SETTING) === true
+  // So the next window starts without the debugger's workbench services
+  if (!enabled()) forgetJavaDebug()
   const year = await services.runtimeYear()
   if (!JAVA_WEB_YEARS.includes(year) || !api.workspace.workspaceFolders?.length || !(await built())) return
-  const enabled = () => api.workspace.getConfiguration('wpilib').get<boolean>(SETTING) === true
   let started: Promise<void> | undefined
   const startOnce = () => {
     if (started) return started
@@ -109,8 +111,9 @@ export async function registerVscodeJava(api: typeof vscode, services: FrcServic
   })
   api.workspace.onDidChangeConfiguration((event) => {
     if (!event.affectsConfiguration(`wpilib.${SETTING}`)) return
-    if (enabled()) void startOnce()
-    else if (started) void api.window.showInformationMessage('Reload the window to turn Java language support off.', 'Reload').then((choice) => choice && api.commands.executeCommand('workbench.action.reloadWindow'))
+    if (enabled()) return void startOnce()
+    forgetJavaDebug()
+    if (started) void api.window.showInformationMessage('Reload the window to turn Java language support off.', 'Reload').then((choice) => choice && api.commands.executeCommand('workbench.action.reloadWindow'))
   })
   if (enabled()) return startOnce()
 

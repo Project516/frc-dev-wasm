@@ -227,9 +227,14 @@ jobs:
       # Vite's content-hashed assets never change, so Cloudflare may cache them for good; every
       # other file is revalidated, so a new nightly shows up at once.
       # New assets first, then the pages that use them, then remove the old assets. -v lists each upload.
+      # Cloudflare does not compress the type rclone guesses for .pack. java-web reads packs whole, never with Range,
+      # so they get a type it compresses. Packs stored with another type are uploaded again: --checksum would skip them.
       - run: |
           rclone copy site/assets r2:frcdev-nightly/assets -v --checksum --header-upload 'Cache-Control: public, max-age=31536000, immutable'
-          rclone sync site r2:frcdev-nightly -v --checksum --exclude '/assets/**' --header-upload 'Cache-Control: no-cache'
+          pack_type=application/wasm
+          retype=$(rclone lsjson -M -R --files-only --include '*.pack' r2:frcdev-nightly | jq -r --arg t "$pack_type" 'if any(.[]; .Metadata["content-type"] != $t) then "--ignore-times" else "" end')
+          rclone copy site r2:frcdev-nightly -v --checksum $retype --include '*.pack' --header-upload 'Cache-Control: no-cache' --header-upload "Content-Type: $pack_type"
+          rclone sync site r2:frcdev-nightly -v --checksum --exclude '/assets/**' --exclude '*.pack' --header-upload 'Cache-Control: no-cache'
           rclone sync site/assets r2:frcdev-nightly/assets -v --checksum --header-upload 'Cache-Control: public, max-age=31536000, immutable'
         env:
           RCLONE_CONFIG_R2_TYPE: s3

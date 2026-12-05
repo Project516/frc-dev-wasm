@@ -43,6 +43,7 @@ export class JavaCompiler {
   private readonly vendorWritten = new Set<string>();
   private queue: Promise<unknown> = Promise.resolve();
   private classesCount = 0;
+  private compiled = false;
 
   private readonly assets: RuntimeAssets;
 
@@ -50,11 +51,18 @@ export class JavaCompiler {
     this.assets = assets;
   }
 
-  /** Starts the compiler JVM and compiles a small class against WPILib, so the first build finds javac and the WPILib jars loaded. */
+  /**
+   * Starts the compiler JVM and compiles a small class against WPILib, so the first build finds javac and the WPILib
+   * jars loaded. Skips the compile once a build has compiled or queued in this JVM.
+   */
   async warmUp(): Promise<void> {
+    if (this.compiled) return;
     await this.start();
     const rotation = `${WPILIB_GROUP[this.assets.year]}.math.geometry.Rotation2d`;
-    await this.compile({ 'FrcDevWasmWarmUp.java': `class FrcDevWasmWarmUp { Object rotation = new ${rotation}(); }` });
+    const source = { 'FrcDevWasmWarmUp.java': `class FrcDevWasmWarmUp { Object rotation = new ${rotation}(); }` };
+    const run = this.queue.then(() => (this.compiled ? undefined : this.run(source, {})));
+    this.queue = run.catch(() => undefined);
+    await run;
   }
 
   /**
@@ -64,6 +72,7 @@ export class JavaCompiler {
    * when `options.processors` lists processor jars.
    */
   compile(sources: Record<string, string | Uint8Array>, options: CompileOptions = {}): Promise<CompileResult> {
+    this.compiled = true;
     const run = this.queue.then(() => this.run(sources, options));
     this.queue = run.catch(() => undefined);
     return run;
@@ -96,6 +105,7 @@ export class JavaCompiler {
     this.jvm?.then(({ jvm }) => jvm.dispose(), () => undefined);
     this.jvm = undefined;
     this.vendorWritten.clear();
+    this.compiled = false;
   }
 
   private start() {

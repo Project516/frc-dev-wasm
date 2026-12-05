@@ -347,6 +347,7 @@ final class NtInstance {
     final IntVec listeners = new IntVec();
     boolean bridgeDirty;
     NtValue bridgeValue = NtValue.NONE;
+    int bridgeWindow;
 
     Topic(int handle, String name) {
       this.handle = handle;
@@ -660,6 +661,7 @@ final class NtInstance {
   private static final String VALUE_MESSAGE_HEAD = "{\"type\":\"nt.value\",\"device\":\"\",\"data\":{\"id\":";
   private ArrayList<String> bridgeMessages = new ArrayList<>();
   private final ArrayList<Topic> bridgeDirty = new ArrayList<>();
+  private int bridgeWindow;
   private final StringBuilder bridgeBuilder = new StringBuilder();
 
   private NtInstance(int index) {
@@ -1348,11 +1350,15 @@ final class NtInstance {
       }
     }
     if (bridgeActive && !isDuplicate && !bridgeSetting) {
-      t.bridgeValue = value;
       if (!t.bridgeDirty) {
         t.bridgeDirty = true;
         bridgeDirty.add(t);
+      } else if (t.bridgeWindow != bridgeWindow) {
+        // Values merge only within one flushLocal window, so a late drain loses no robot loop
+        bridgeValueMessage(bridgeMessages, t, t.bridgeValue);
       }
+      t.bridgeValue = value;
+      t.bridgeWindow = bridgeWindow;
     }
   }
 
@@ -1923,20 +1929,29 @@ final class NtInstance {
     }
     ArrayList<String> out = bridgeMessages;
     bridgeMessages = new ArrayList<>();
-    StringBuilder sb = bridgeBuilder;
     for (Topic t : bridgeDirty) {
       t.bridgeDirty = false;
-      NtValue v = t.bridgeValue;
-      if (t.exists() && v.isValid()) {
-        sb.setLength(0);
-        sb.append(VALUE_MESSAGE_HEAD).append(handleIndex(t.handle)).append(",\"ts\":").append(v.time).append(",\"value\":");
-        valueJson(v, sb);
-        sb.append("}}");
-        out.add(sb.toString());
-      }
+      bridgeValueMessage(out, t, t.bridgeValue);
     }
     bridgeDirty.clear();
     return out;
+  }
+
+  /** Ends a robot loop's window: a later value of a topic no longer replaces one set before. */
+  synchronized void bridgeEndWindow() {
+    bridgeWindow++;
+  }
+
+  private void bridgeValueMessage(List<String> out, Topic t, NtValue v) {
+    if (!t.exists() || !v.isValid()) {
+      return;
+    }
+    StringBuilder sb = bridgeBuilder;
+    sb.setLength(0);
+    sb.append(VALUE_MESSAGE_HEAD).append(handleIndex(t.handle)).append(",\"ts\":").append(v.time).append(",\"value\":");
+    valueJson(v, sb);
+    sb.append("}}");
+    out.add(sb.toString());
   }
 
   /** Applies a value from the page as a remote publish, last write wins. */

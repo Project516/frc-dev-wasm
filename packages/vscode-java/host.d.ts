@@ -48,4 +48,7 @@ export interface JavaHost {
   onProjectChanged(listener: () => void | Promise<void>): void
   // Has the next start of the language server delete its index of the project. The extension reloads the window after it.
   cleanWorkspace(): void
+  // Called before a message that makes the server read this file (a URI): the server gets the message once the file's
+  // copy in its VM is current
+  refreshFile(uri: string): void
 }

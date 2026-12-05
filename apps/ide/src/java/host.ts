@@ -52,7 +52,15 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
   let usesLombok = false
   // Changes seen while the server starts, sent once it runs
   let early: WorkspaceChange[] | undefined
-  const send = (changes: WorkspaceChange[]) => (server ? server.changeFiles(changes) : early?.push(...changes))
+  const send = async (changes: WorkspaceChange[]) => (server ? server.changeFiles(changes) : void early?.push(...changes))
+  // Copies into the VM not applied yet. A message to the server waits for them, since it can make the server read the files.
+  const copies = new Set<Promise<unknown>>()
+  const track = (work: PromiseLike<unknown>) => {
+    const copy = Promise.resolve(work)
+    copies.add(copy)
+    const done = () => copies.delete(copy)
+    void copy.then(done, done)
+  }
 
   const exists = (path: string) => api.workspace.fs.stat(api.Uri.joinPath(root, path)).then(() => true, () => false)
 
@@ -123,7 +131,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
     const tests = api.Uri.joinPath(root, 'src/test/java').path
     const sources = api.workspace.createFileSystemWatcher(new api.RelativePattern(root, `{src,${GENERATED_SOURCES}}/**`))
     const write = (uri: vscode.Uri) => {
-      if (JAVA_FILE.test(uri.path)) void api.workspace.fs.readFile(uri).then((data) => send([{ path: uri.path, data }]), (error: unknown) => log(`Java language support: ${String(error)}\n`))
+      if (JAVA_FILE.test(uri.path)) track(api.workspace.fs.readFile(uri).then((data) => send([{ path: uri.path, data }]), (error: unknown) => log(`Java language support: ${String(error)}\n`)))
     }
     // A folder moved or unpacked in arrives as one event
     sources.onDidCreate((uri) => {
@@ -131,10 +139,10 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
       const holdsTests = uri.path === tests || tests.startsWith(`${uri.path}/`) || uri.path.startsWith(`${tests}/`)
       if (holdsTests && !sourcePaths.includes('src/test/java')) refresh()
       if (JAVA_FILE.test(uri.path)) write(uri)
-      else void javaFilesIn(uri).then((changes) => send(changes), (error: unknown) => log(`Java language support: ${String(error)}\n`))
+      else track(javaFilesIn(uri).then((changes) => send(changes), (error: unknown) => log(`Java language support: ${String(error)}\n`)))
     })
     sources.onDidChange(write)
-    sources.onDidDelete((uri) => send([{ path: uri.path }]))
+    sources.onDidDelete((uri) => track(send([{ path: uri.path }])))
     return [sources]
   }
 
@@ -167,6 +175,15 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
     onProjectChanged: (listener) => void listeners.add(listener),
     // The window reloads next, so the running server keeps its folder until the new one starts
     cleanWorkspace: () => localStorage.setItem(CLEAN_KEY + dataFolder(root.path), '1'),
+
+    // The file watcher may not have seen the file yet, such as one opened right after it was created
+    refreshFile(uri) {
+      const file = api.Uri.parse(uri)
+      const inSources = [`${root.path}/src/`, `${root.path}/${GENERATED_SOURCES}/`].some((folder) => file.path.startsWith(folder))
+      if (file.scheme !== root.scheme || !JAVA_FILE.test(file.path) || !inSources) return
+      // A file that cannot be read was deleted, and the watcher deletes it in the VM
+      track(api.workspace.fs.readFile(file).then((data) => send([{ path: file.path, data }]), () => undefined))
+    },
 
     beforeDebugAttach: beforeRobotAttach,
 
@@ -226,14 +243,18 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         throw error
       })
       server = jdtls
-      jdtls.changeFiles(early ?? [])
+      track(jdtls.changeFiles(early ?? []))
       early = undefined
       for (const { path } of initial) written.add(path)
       // A refresh while the VM started may have found jars that are not in it yet
       await writeNewLibraries(jdtls)
       localStorage.removeItem(CLEAN_KEY + dataFolder(root.path))
       return {
-        write: async (bytes) => jdtls.write(bytes),
+        // The stream passes one part of a message at a time, in order
+        write: async (bytes) => {
+          await Promise.allSettled([...copies])
+          jdtls.write(bytes)
+        },
         // Removing the VM ends it without an exit code
         kill: () => {
           jdtls.kill()

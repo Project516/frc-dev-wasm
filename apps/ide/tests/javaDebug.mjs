@@ -310,15 +310,20 @@ try {
     await page.keyboard.press('Control+S')
   }
   await editLine(9, '    int result = n * n + 1000;')
-  // One press, while the language server may still be building the saved file. VS Code sends it the file change 250 ms
-  // after the save.
-  await page.waitForTimeout(1_000)
+  // One press once the save is written, while the language server may still be building the file
+  await page.locator('.tab.active.dirty').waitFor({ state: 'detached', timeout: 30_000 })
   const pressed = Date.now()
   await hotCodeReplace.click({ timeout: 60_000 })
   const reloaded = page.locator('.statusbar-item', { hasText: /changed class.* reloaded/ })
+  // As on the desktop, a class built by ecj can leave obsolete methods: the warning comes with the replaced class
+  const obsolete = page.locator('.notification-toast', { hasText: /Hot code replace failed - .*obsolete methods/ })
   const noChanges = page.locator('.notification-toast', { hasText: 'Cannot find any changed classes' })
-  const replaced = await reloaded.or(noChanges).first().waitFor({ timeout: 120_000 }).then(() => reloaded.count(), () => 0)
-  check('one hot code replace press after a save replaces the class', replaced > 0, replaced > 0 ? seconds(pressed) : (await noChanges.count()) > 0 ? 'no changed classes' : 'no result')
+  const outcome = await reloaded.or(obsolete).or(noChanges).first().waitFor({ timeout: 120_000 }).then(
+    async () => ((await reloaded.count()) > 0 ? 'reloaded' : (await obsolete.count()) > 0 ? 'obsolete methods' : 'no changed classes'),
+    () => 'no result'
+  )
+  if (outcome === 'obsolete methods') await obsolete.locator('.monaco-button', { hasText: /^No$/ }).first().click()
+  check('one hot code replace press after a save replaces the class', outcome === 'reloaded' || outcome === 'obsolete methods', `${outcome}, ${seconds(pressed)}`)
   await topFrameIs('Robot.square(')
   await page.waitForTimeout(1_000)
   await toolbar.locator('.codicon-debug-step-over').click()

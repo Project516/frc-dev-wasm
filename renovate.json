@@ -37,29 +37,10 @@
       "dependencyDashboardApproval": true
     },
     {
-      "description": "The bundled extensions keep the versions their upstream sources list",
+      "description": "The bundled extensions keep the versions their upstream sources list. Only the browser shims of Node's modules update",
       "matchFileNames": ["packages/vscode-git/package.json", "packages/vscode-java/package.json", "packages/vscode-wpilib/package.json"],
-      "matchPackageNames": [
-        "@joaomoreno/unique-names-generator",
-        "@octokit/**",
-        "byline",
-        "file-type",
-        "picomatch",
-        "vscode-uri",
-        "@vscode-elements/elements",
-        "jsonc-parser",
-        "vscode-wpilibapi",
-        "xml2js",
-        "await-lock",
-        "expand-home-dir",
-        "fmtr",
-        "lodash",
-        "minimatch",
-        "semver",
-        "vscode-languageclient",
-        "vscode-variables",
-        "dotenv"
-      ],
+      "matchDepTypes": ["dependencies"],
+      "matchPackageNames": ["!buffer", "!events", "!path-browserify", "!readable-stream", "!string_decoder"],
       "enabled": false
     }
   ]

@@ -159,20 +159,21 @@ const readWorkspace = (path) =>
 
 async function openFile(name) {
   const row = page.locator('.quick-input-list .monaco-list-row', { hasText: name }).first()
-  for (let attempt = 0; ; attempt++) {
+  const opened = () => page.locator('.tab.active', { hasText: name }).waitFor({ timeout: 30_000 })
+  for (let attempt = 0; attempt < 3; attempt++) {
     await page.keyboard.press('Control+P')
     await quickInputReady(page)
     await page.keyboard.type(name)
-    try {
-      await row.waitFor({ timeout: 10_000 })
-      break
-    } catch (error) {
-      if (attempt >= 8) throw error
-      await page.keyboard.press('Escape')
+    if (await row.waitFor({ timeout: 10_000 }).then(() => true, () => false)) {
+      await page.keyboard.press('Enter')
+      return opened()
     }
+    await page.keyboard.press('Escape')
   }
-  await page.keyboard.press('Enter')
-  await page.locator('.tab.active', { hasText: name }).waitFor({ timeout: 30_000 })
+  // Quick Open can miss a file written from outside the workbench for minutes; the Explorer lists it
+  await page.keyboard.press('Control+Shift+E')
+  await page.locator('.explorer-folders-view .monaco-list-row', { hasText: name }).first().click({ timeout: 60_000 })
+  await opened()
 }
 
 async function goToLine(line) {
@@ -208,12 +209,9 @@ try {
   await writeWorkspace(`workspace/${NAME}/build.gradle`, gradle.replace('dependencies {', `dependencies {\n    compileOnly '${LOMBOK}'\n    annotationProcessor '${LOMBOK}'`))
   // The workbench reads the project's settings when it loads
   if (!AGENT) await writeWorkspace(`workspace/${NAME}/.vscode/settings.json`, '{ "java.jdt.ls.lombokSupport.enabled": false }\n')
-  // Written before the reload, so Quick Open lists them
   await writeWorkspace(`${SOURCES}/Person.java`, PERSON)
   await writeWorkspace(`${SOURCES}/Caller.java`, USES_PERSON)
   await writeWorkspace(`${SOURCES}/Ext.java`, EXT)
-  // Empty until the test has opened them
-  for (const count of EXTENSION_CALLS) await writeWorkspace(`${SOURCES}/UsesExt${count}.java`, `package first.robot;\n\npublic class UsesExt${count} {}\n`)
   await page.reload()
   await waitForWorkbench()
   await openFile('Robot.java')
@@ -267,10 +265,9 @@ try {
 
   // @ExtensionMethod: a method with many calls to an extension method, in two sizes
   for (const count of EXTENSION_CALLS) {
-    // Opened before it is filled: Quick Open does not list a file for a while after it is written from outside
-    await openFile(`UsesExt${count}.java`)
     await writeWorkspace(`${SOURCES}/UsesExt${count}.java`, extensionCalls(count))
     const started = Date.now()
+    await openFile(`UsesExt${count}.java`)
     await page.keyboard.press('Control+Shift+M')
     await typeMismatchOf(`UsesExt${count}.java`)
     console.log(`measure extension-method calls=${count} analyzed=${seconds(started)}`)

@@ -1,8 +1,20 @@
 diff --git a/src/extension.ts b/src/extension.ts
-index 7cbed65..87d5801 100644
+index 7cbed65..457deb2 100644
 --- a/src/extension.ts
 +++ b/src/extension.ts
-@@ -425,6 +425,7 @@ export async function activate(context: ExtensionContext): Promise<ExtensionAPI>
+@@ -270,7 +270,11 @@ export async function activate(context: ExtensionContext): Promise<ExtensionAPI>
+ 					triggerFiles,
+ 				},
+ 				middleware: {
++					// The IDE copies a file into the language server's VM before the message that makes the server read it
++					didOpen: (document, next) => ((globalThis as any).frcDevWasmJava.refreshFile(document.uri.toString()), next(document)),
++					didSave: (document, next) => ((globalThis as any).frcDevWasmJava.refreshFile(document.uri.toString()), next(document)),
+ 					workspace: {
++						didChangeWatchedFile: (event, next) => ((globalThis as any).frcDevWasmJava.refreshFile(event.uri), next(event)),
+ 						didChangeConfiguration: async () => {
+ 							await standardClient.getClient().sendNotification(DidChangeConfigurationNotification.type, {
+ 								settings: {
+@@ -425,6 +429,7 @@ export async function activate(context: ExtensionContext): Promise<ExtensionAPI>
  			};
  
  			apiManager.initialize(requirements, serverMode);
@@ -10,7 +22,7 @@ index 7cbed65..87d5801 100644
  			registerCodeCompletionTelemetryListener();
  			resolve(apiManager.getApiInstance());
  			// the promise is resolved
-@@ -875,6 +876,7 @@ async function cleanWorkspace(workspacePath, force?: boolean) {
+@@ -875,6 +880,7 @@ async function cleanWorkspace(workspacePath, force?: boolean) {
  	ensureExists(workspacePath);
  	const file = path.join(workspacePath, cleanWorkspaceFileName);
  	fs.closeSync(fs.openSync(file, 'w'));

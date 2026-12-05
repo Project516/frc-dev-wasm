@@ -14,7 +14,7 @@ import { chromium } from 'playwright-core'
 import { JAVA_WEB_YEARS, WPILIB_YEARS } from '../../../packages/runtime/src/years.ts'
 import { createProject, runCommand } from './wpilib.mjs'
 import { quickInputReady } from './quickInput.mjs'
-import { printDiagnosticsReport } from './javaDiagnostics.mjs'
+import { printDiagnosticsReport, traceDiagnostics } from './javaDiagnostics.mjs'
 import { preview } from 'vite'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -144,6 +144,7 @@ try {
   check('a Java file asks to turn on Java language support, and says how long the first start takes', /about a minute/.test(await prompt.innerText()))
   check('the Java language server is not running before it is turned on', (await page.locator('.statusbar-item', { hasText: /Java: / }).count()) === 0)
   const turnedOn = Date.now()
+  await traceDiagnostics(page)
   await prompt.locator('.monaco-button', { hasText: 'Turn On' }).click()
 
   // A file added after the language server started reaches it through the file watcher, not the copy made at start

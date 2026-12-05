@@ -51,8 +51,9 @@ export interface JavaHost {
   // Called before a message that makes the server read this file (a URI): the server gets the message once the file's
   // copy in its VM is current
   refreshFile(uri: string): void
-  // For tests that find no diagnostics: the server's last publishDiagnostics notifications, and what the language
-  // client did with them (set by the Java extension once its client exists)
+  // For tests that find no diagnostics: the server's last publishDiagnostics notifications (noted only while
+  // localStorage has frc-dev-wasm.java-trace-diagnostics when the server starts), and what the language client did
+  // with them (set by the Java extension once its client exists)
   serverDiagnostics(): string[]
   clientDiagnostics?: () => Promise<unknown>
 }

@@ -18,6 +18,8 @@ const PLATFORM_PROPERTIES = ['osgi.arch=x86_64', 'osgi.os=linux', 'org.osgi.fram
 const REFRESH_DELAY_MS = 2000
 const COPY_WAIT_MS = 10_000
 const LOMBOK_JAR = /(^|\/)lombok-[^/]*\.jar$/
+// Set by tests: the host notes the server's diagnostics notifications. Off, the server's output is not read.
+const TRACE_KEY = 'frc-dev-wasm.java-trace-diagnostics'
 // lsp4j writes method before params and uri before diagnostics
 const PUBLISHED = /"method":"textDocument\/publishDiagnostics","params":\{"uri":"([^"]*)","diagnostics":(\[\])?/g
 
@@ -251,7 +253,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         // The first batch is applied before the server starts, so a deleted data folder is a fresh index
         files: [...(clean ? [{ path: data }] : []), ...(await javaFiles())],
         libraries: initial,
-        onStdout: (bytes) => (notePublished(bytes), request.stdout(bytes)),
+        onStdout: localStorage.getItem(TRACE_KEY) === null ? request.stdout : (bytes) => (notePublished(bytes), request.stdout(bytes)),
         onOutput: request.stderr,
         onExit: exit
       })

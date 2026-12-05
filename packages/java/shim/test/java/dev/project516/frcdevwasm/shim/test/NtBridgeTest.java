@@ -91,6 +91,28 @@ public final class NtBridgeTest {
     NetworkTablesJNIImpl.destroyInstance(inst);
   }
 
+  public static void testFlushLocalKeepsEachLoopsValue() {
+    int inst = NetworkTablesJNIImpl.createInstance();
+    List<String> out = attach(inst);
+    NtBridge.handleMessage("hello", "{}");
+    take(out);
+    int topic = NetworkTablesJNIImpl.getTopic(inst, "/loop");
+    int pub = NetworkTablesJNIImpl.publish(topic, T_DOUBLE, "double", null);
+    NetworkTablesJNIImpl.setDouble(pub, 0, 1);
+    NetworkTablesJNIImpl.flushLocal(inst);
+    NetworkTablesJNIImpl.setDouble(pub, 0, 2);
+    NetworkTablesJNIImpl.setDouble(pub, 0, 3);
+    NetworkTablesJNIImpl.flushLocal(inst);
+    NetworkTablesJNIImpl.setDouble(pub, 0, 4);
+    List<String> m = take(out);
+    T.eq(4, m.size(), "announce and the last value of each loop: " + m);
+    T.check(m.get(1).endsWith(",\"value\":1.0}}"), m.get(1));
+    T.check(m.get(2).endsWith(",\"value\":3.0}}"), m.get(2));
+    T.check(m.get(3).endsWith(",\"value\":4.0}}"), m.get(3));
+    NtBridge.setSink(null);
+    NetworkTablesJNIImpl.destroyInstance(inst);
+  }
+
   public static void testValueTypesOnTheWire() {
     int inst = NetworkTablesJNIImpl.createInstance();
     List<String> out = attach(inst);

@@ -1,5 +1,5 @@
 diff --git a/src/extension.ts b/src/extension.ts
-index a47af96..93770ac 100644
+index a47af96..fc35410 100644
 --- a/src/extension.ts
 +++ b/src/extension.ts
 @@ -209,12 +209,14 @@ function specifyProgramArguments(context: vscode.ExtensionContext): Thenable<str
@@ -18,13 +18,21 @@ index a47af96..93770ac 100644
          saving.delete(document.uri.toString());
          if (saving.size === 0) {
              onSaved.forEach((resolve) => resolve());
-@@ -258,7 +260,9 @@ async function applyHCR(hcrStatusBar: NotificationBar) {
+@@ -258,12 +260,15 @@ async function applyHCR(hcrStatusBar: NotificationBar) {
      // language server in the browser can take longer for. The build request goes after the didSave of a save in progress.
      try {
          hcrStatusBar.show("$(sync~spin)Compiling...");
 +        diag(`applyHCR saving=${JSON.stringify([...saving])} workbench pending=${JSON.stringify((globalThis as any).frcDevWasmDiagPending?.())} dirty=${JSON.stringify(vscode.workspace.textDocuments.filter((d) => d.isDirty).map((d) => d.uri.toString()))}`);
          await savesDone(10 * 1000);
+-        await commands.executeJavaExtensionCommand(commands.JAVA_BUILD_WORKSPACE, JSON.stringify({
 +        diag("savesDone resolved");
-         await commands.executeJavaExtensionCommand(commands.JAVA_BUILD_WORKSPACE, JSON.stringify({
++        const built = await commands.executeJavaExtensionCommand(commands.JAVA_BUILD_WORKSPACE, JSON.stringify({
              isFullBuild: false
          }));
++        diag(`build returned ${JSON.stringify(built)}`);
+     } catch (err) {
+-        // do nothing.
++        diag(`build failed ${String(err)} ${(err as any)?.stack} code=${(err as any)?.code}`);
+     }
+ 
+     hcrStatusBar.show("$(sync~spin)Applying code changes...");

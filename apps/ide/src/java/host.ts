@@ -17,6 +17,8 @@ const JAVA_FILE = /\.java$/
 const PLATFORM_PROPERTIES = ['osgi.arch=x86_64', 'osgi.os=linux', 'org.osgi.framework.processor=x86-64', 'org.osgi.framework.os.name=Linux']
 const REFRESH_DELAY_MS = 2000
 const LOMBOK_JAR = /(^|\/)lombok-[^/]*\.jar$/
+let diagBuf = ''
+const diagDecoder = new TextDecoder()
 
 // `--add-opens module/package=target` is a JVM option. In java-web it is a system property, as in ROBOT_JVM_PROPERTIES.
 const addOpens = (args: string[]) =>
@@ -68,6 +70,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
       sourcePaths: (await Promise.all(SOURCE_FOLDERS.map(async (folder) => ((await exists(folder)) ? [folder] : [])))).flat(),
       referencedLibraries: { include: [...vendor, ...libraries.site], sources }
     }
+    console.log(`[diag settings ${new Date().toISOString()}] sources=${result.sourcePaths} include=${result.referencedLibraries.include.length} ${result.referencedLibraries.include.slice(0, 40).join(' ').slice(0, 1500)}`)
     current = JSON.stringify(result)
     sourcePaths = result.sourcePaths
     usesLombok = libraries.site.some((jar) => LOMBOK_JAR.test(jar))
@@ -216,8 +219,32 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         // The first batch is applied before the server starts, so a deleted data folder is a fresh index
         files: [...(clean ? [{ path: data }] : []), ...(await javaFiles())],
         libraries: initial,
-        onStdout: request.stdout,
-        onOutput: request.stderr,
+        onStdout: (bytes) => {
+          diagBuf = (diagBuf + diagDecoder.decode(bytes, { stream: true })).slice(-400_000)
+          for (;;) {
+            const start = diagBuf.indexOf('\r\n\r\n')
+            if (start < 0) break
+            const next = diagBuf.indexOf('Content-Length:', start)
+            const body = diagBuf.slice(start + 4, next < 0 ? undefined : next)
+            let msg: { method?: string; params?: unknown }
+            try {
+              msg = JSON.parse(body)
+            } catch {
+              if (next < 0) break
+              diagBuf = diagBuf.slice(next)
+              continue
+            }
+            diagBuf = next < 0 ? '' : diagBuf.slice(next)
+            if (!msg.method || !/logMessage|language\/status|eventNotification|publishDiagnostics/.test(msg.method)) continue
+            const text = `${msg.method} ${JSON.stringify(msg.params)}`
+            for (let i = 0; i < text.length && i < 4000; i += 450) console.log(`[jdtls ${i}] ${text.slice(i, i + 450)}`)
+          }
+          request.stdout(bytes)
+        },
+        onOutput: (text) => {
+          for (let i = 0; i < text.length && i < 6000; i += 450) console.log(`[jdtls-err ${i}] ${text.slice(i, i + 450)}`)
+          request.stderr(text)
+        },
         onExit: exit
       })
       const jdtls = await started().catch((error: unknown) => {

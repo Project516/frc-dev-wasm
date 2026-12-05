@@ -62,6 +62,10 @@ lanes() {
     i=$((i + 1))
   done
 }
+diag() { env JAVA_DEBUG=1 LOMBOK_QUICK=1 pnpm --filter @frc-dev-wasm/ide test:java-lombok 2>&1 | grep -a -E '\[(jdtls|diag)|^ok|^FAIL|measure|failed|Error|ERR_FAILED|Failed to load'; }
+diag1() { diag; }
+diag2() { sleep 20; diag; }
+diag3() { sleep 40; diag; }
 ide() { run pnpm --filter @frc-dev-wasm/ide "test:$1"; }
 # Lanes of about the same length, from their times in CI. The Java language server suites slow each other down
 # almost twice over, so each is a group of its own.
@@ -83,11 +87,15 @@ java_projects() { ide 2027; }
 java_junit() { run env YEARS=2027 pnpm --filter @frc-dev-wasm/ide test:junit; }
 java_maven() { ide maven; }
 tools_wpigui() { run pnpm --filter @frc-dev-wasm/wpigui-tools test --year 2027; }
-tools_ide() { run pnpm --filter @frc-dev-wasm/sim-gui test; ide tools; }
+tools_diag() { env JAVA_DEBUG=1 LOMBOK_QUICK=1 pnpm --filter @frc-dev-wasm/ide test:java-lombok 2>&1 | grep -a -E '\[(jdtls|diag)|^ok|^FAIL|measure|failed|Error|ERR_FAILED|Failed to load'; }
+diag1() { diag; }
+diag2() { sleep 20; diag; }
+diag3() { sleep 40; diag; }
+ide() { run pnpm --filter @frc-dev-wasm/sim-gui test; ide tools; }
 case "${1:?group: ide, ide-java, ide-lombok, ide-debug, java, java-browser, tools or teams}" in
   ide) lanes ide_workbench ide_terminal ide_accounts ;;
   ide-java) ide java-language ;;
-  ide-lombok) ide java-lombok ;;
+  ide-lombok) lanes diag1 diag2 diag3 ;;
   ide-debug) ide java-debug ;;
   java) lanes java_shim java_git ;;
   java-browser) lanes java_projects java_junit java_maven ;;

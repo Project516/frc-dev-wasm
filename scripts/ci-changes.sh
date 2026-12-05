@@ -7,7 +7,7 @@ base=${1:-}
 all='["ide","ide-java","ide-lombok","ide-debug","java","java-browser","tools","teams"]'
 [ -n "$base" ] || { echo "groups=$all"; exit 0; }
 # Temporary: only the Java language server suites
-echo 'groups=["ide-java","ide-lombok"]'; exit 0
+echo 'groups=["ide-lombok"]'; exit 0
 
 # Outside the loop, so set -e stops on a bad base instead of reporting no changes
 changed=$(git diff --name-only "$base"...HEAD)

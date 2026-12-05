@@ -14,7 +14,7 @@ const SOURCE_FOLDERS = ['src/main/java', 'src/test/java', GENERATED_SOURCES]
 // Java's file names are the only files the language server reads from the project
 const JAVA_FILE = /\.java$/
 // What java-web reports as os.arch is not one that Equinox knows, so it does not pick its native-capable bundles
-const PLATFORM_PROPERTIES = ['osgi.arch=x86_64', 'osgi.os=linux', 'org.osgi.framework.processor=x86-64', 'org.osgi.framework.os.name=Linux']
+const PLATFORM_PROPERTIES = ['log.level=ALL', 'osgi.arch=x86_64', 'osgi.os=linux', 'org.osgi.framework.processor=x86-64', 'org.osgi.framework.os.name=Linux']
 const REFRESH_DELAY_MS = 2000
 const LOMBOK_JAR = /(^|\/)lombok-[^/]*\.jar$/
 
@@ -32,6 +32,36 @@ const dataFolder = (path: string) => path.replace(/[^A-Za-z0-9.-]/g, (c) => `_${
 const CLEAN_KEY = 'frc-dev-wasm.java-clean.'
 
 type Extensions = JavaHost['extensions']
+
+// Prints the methods of the LSP messages in one direction
+function lspTap(direction: string) {
+  let text = ''
+  const decoder = new TextDecoder()
+  return (bytes: Uint8Array) => {
+    text += decoder.decode(bytes, { stream: true })
+    for (;;) {
+      const header = /Content-Length: (\d+)\r\n\r\n/.exec(text)
+      if (!header) return
+      const start = header.index + header[0].length
+      const length = Number(header[1])
+      // Content-Length counts bytes; the bodies here are close enough to ASCII for a log
+      if (text.length < start + length) return
+      const body = text.slice(start, start + length)
+      text = text.slice(start + length)
+      try {
+        const m = JSON.parse(body)
+        const detail = m.method === 'textDocument/publishDiagnostics' ? `${m.params.uri.split('/').pop()} ${m.params.diagnostics.length}`
+          : m.method === 'window/logMessage' ? String(m.params.message).slice(0, 200)
+          : m.method === 'language/status' || m.method === 'language/progressReport' ? JSON.stringify(m.params).slice(0, 160)
+          : m.params?.textDocument?.uri ? m.params.textDocument.uri.split('/').pop()
+          : m.method === 'workspace/executeCommand' ? m.params.command : ''
+        console.log(`[race] ${direction} ${m.method ?? `reply ${m.id}${m.error ? ' error' : ''}`}${m.method && m.id !== undefined ? ` #${m.id}` : ''} ${detail}`)
+      } catch {
+        console.log(`[race] ${direction} unparsed ${body.slice(0, 80)}`)
+      }
+    }
+  }
+}
 
 export function createJavaHost(api: typeof vscode, services: FrcServices, year: string, extensions: Extensions, log: (text: string) => void): JavaHost {
   const folder = api.workspace.workspaceFolders?.[0]
@@ -237,7 +267,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         // The first batch is applied before the server starts, so a deleted data folder is a fresh index
         files: [...(clean ? [{ path: data }] : []), ...(await javaFiles())],
         libraries: initial,
-        onStdout: request.stdout,
+        onStdout: ((tap) => (bytes: Uint8Array) => (tap(bytes), request.stdout(bytes)))(lspTap('server')),
         onOutput: request.stderr,
         onExit: exit
       })
@@ -253,6 +283,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
       // A refresh while the VM started may have found jars that are not in it yet
       await writeNewLibraries(jdtls)
       localStorage.removeItem(CLEAN_KEY + dataFolder(root.path))
+      const clientTap = lspTap('client')
       return {
         // The stream passes one part of a message at a time, in order
         write: async (bytes) => {
@@ -261,6 +292,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
           const watch = setInterval(() => console.log(`[race] stdin write waiting ${Math.round((Date.now() - since) / 1000)} s for ${waitingFor} copies: ${new TextDecoder().decode(bytes.subarray(0, 160))}`), 10_000)
           await Promise.allSettled([...copies])
           clearInterval(watch)
+          clientTap(bytes)
           jdtls.write(bytes)
         },
         // Removing the VM ends it without an exit code

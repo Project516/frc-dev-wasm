@@ -92,10 +92,46 @@ index cedb881..11c6015 100644
  import { getRuntime, getSources, JAVAC_FILENAME, JAVA_FILENAME } from 'jdk-utils';
  import * as path from 'path';
 diff --git a/src/standardLanguageClient.ts b/src/standardLanguageClient.ts
-index 7a0aae0..8586129 100644
+index 7a0aae0..97a8c0c 100644
 --- a/src/standardLanguageClient.ts
 +++ b/src/standardLanguageClient.ts
-@@ -195,6 +195,11 @@ export class StandardLanguageClient {
+@@ -3,7 +3,7 @@
+ import * as net from 'net';
+ import * as path from 'path';
+ import { CancellationToken, CodeActionKind, commands, ConfigurationTarget, DocumentSelector, EventEmitter, ExtensionContext, extensions, languages, Location, ProgressLocation, TextEditor, Uri, ViewColumn, window, workspace, WorkspaceConfiguration } from "vscode";
+-import { ConfigurationParams, ConfigurationRequest, LanguageClientOptions, Location as LSLocation, MessageType, Position as LSPosition, TextDocumentPositionParams, WorkspaceEdit, StaticFeature, ClientCapabilities, FeatureState, TelemetryEventNotification } from "vscode-languageclient";
++import { ConfigurationParams, ConfigurationRequest, DidChangeWatchedFilesNotification, LanguageClientOptions, RegistrationRequest, Location as LSLocation, MessageType, Position as LSPosition, TextDocumentPositionParams, WorkspaceEdit, StaticFeature, ClientCapabilities, FeatureState, TelemetryEventNotification } from "vscode-languageclient";
+ import { LanguageClient, StreamInfo } from "vscode-languageclient/node";
+ import { apiManager } from "./apiManager";
+ import * as buildPath from './buildpath';
+@@ -20,7 +20,7 @@ import * as pasteAction from './pasteAction';
+ import { registerPasteEventHandler } from './pasteEventHandler';
+ import { collectBuildFilePattern, onExtensionChange } from "./plugin";
+ import { pomCodeActionMetadata, PomCodeActionProvider } from "./pom/pomCodeActionProvider";
+-import { ActionableNotification, BuildProjectParams, BuildProjectRequest, CompileWorkspaceRequest, CompileWorkspaceStatus, EventNotification, EventType, ExecuteClientCommandRequest, FeatureStatus, FindLinks, GradleCompatibilityInfo, LinkLocation, ProgressKind, ProgressNotification, ServerNotification, SourceAttachmentAttribute, SourceAttachmentRequest, SourceAttachmentResult, SourceInvalidatedEvent, StatusNotification, UpgradeGradleWrapperInfo } from "./protocol";
++import { ActionableNotification, BuildProjectParams, BuildProjectRequest, CompileWorkspaceRequest, CompileWorkspaceStatus, EventNotification, EventType, ExecuteClientCommandRequest, FeatureStatus, FindLinks, GradleCompatibilityInfo, LinkLocation, ProgressKind, ProgressNotification, ServerNotification, SourceAttachmentAttribute, SourceAttachmentRequest, SourceAttachmentResult, SourceInvalidatedEvent, StatusNotification, UpgradeGradleWrapperInfo, ValidateDocumentNotification } from "./protocol";
+ import * as refactorAction from './refactorAction';
+ import { getJdkUrl, RequirementsData } from "./requirements";
+ import { serverStatus, ServerStatusKind } from "./serverStatus";
+@@ -186,6 +186,17 @@ export class StandardLanguageClient {
+ 			}
+ 		});
+ 
++		// JDT LS registers its file watchers once its first build has ended, after the project's libraries are on its
++		// classpath, and sends no classpath update for them. An open file it checked before that is checked again.
++		this.languageClient.onRequest(RegistrationRequest.type, async (params) => {
++			await (this.languageClient as any).handleRegistrationRequest(params);
++			if (params.registrations.some((registration) => registration.method === DidChangeWatchedFilesNotification.method)) {
++				for (const document of workspace.textDocuments.filter((doc) => doc.languageId === 'java' && doc.uri.scheme === 'file')) {
++					this.languageClient.sendNotification(ValidateDocumentNotification.type, { textDocument: { uri: this.languageClient.code2ProtocolConverter.asUri(document.uri) } });
++				}
++			}
++		});
++
+ 		this.languageClient.onNotification(ProgressNotification.type, (progress) => {
+ 			progress.complete = progress.value.kind === ProgressKind.end;
+ 			serverTasks.updateServerTask(progress);
+@@ -195,6 +206,11 @@ export class StandardLanguageClient {
  			switch (notification.eventType) {
  				case EventType.classpathUpdated:
  					apiManager.fireDidClasspathUpdate(Uri.parse(notification.data));

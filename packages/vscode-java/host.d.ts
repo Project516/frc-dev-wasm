@@ -53,4 +53,9 @@ export interface JavaHost {
   refreshFile(uri: string): void
   // The documents (URIs) the workbench is saving now: a save waits for will-save listeners before it writes the file
   pendingSaves(): string[]
+  // For tests that find no diagnostics: the server's last publishDiagnostics notifications (noted only while
+  // localStorage has frc-dev-wasm.java-trace-diagnostics when the server starts), and what the language client did
+  // with them (set by the Java extension once its client exists)
+  serverDiagnostics(): string[]
+  clientDiagnostics?: () => Promise<unknown>
 }

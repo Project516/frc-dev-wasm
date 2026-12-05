@@ -12,6 +12,7 @@ import { chromium } from 'playwright-core'
 import { JAVA_WEB_YEARS, WPILIB_YEARS } from '../../../packages/runtime/src/years.ts'
 import { createProject, runCommand } from './wpilib.mjs'
 import { quickInputReady } from './quickInput.mjs'
+import { printDiagnosticsReport, traceDiagnostics } from './javaDiagnostics.mjs'
 import { preview } from 'vite'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -245,6 +246,7 @@ try {
   await prompt.waitFor({ timeout: 60_000 })
   const idle = (await residentMb())
   const turnedOn = Date.now()
+  await traceDiagnostics(page)
   await prompt.locator('.monaco-button', { hasText: 'Turn On' }).click()
   await page.locator('.statusbar-item', { hasText: /Java: Ready/ }).first().waitFor({ timeout: 480_000 })
   const ready = seconds(turnedOn)
@@ -308,6 +310,7 @@ try {
   await page.screenshot({ path: join(results, 'java-lombok-failure.png') }).catch(() => {})
   console.log(`problems: ${JSON.stringify(await problems().catch(() => []))}`)
 } finally {
+  if (failures.length > 0) await printDiagnosticsReport(page)
   if (errors.length > 0) console.log(`browser errors (${errors.length}):\n${errors.slice(0, 20).join('\n')}`)
   await browser.close()
   await server?.close()

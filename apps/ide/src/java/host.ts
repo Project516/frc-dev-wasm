@@ -20,6 +20,10 @@ const PLATFORM_PROPERTIES = ['osgi.arch=x86_64', 'osgi.os=linux', 'org.osgi.fram
 const REFRESH_DELAY_MS = 2000
 const COPY_WAIT_MS = 10_000
 const LOMBOK_JAR = /(^|\/)lombok-[^/]*\.jar$/
+// Set by tests: the host notes the server's diagnostics notifications. Off, the server's output is not read.
+const TRACE_KEY = 'frc-dev-wasm.java-trace-diagnostics'
+// lsp4j writes method before params and uri before diagnostics
+const PUBLISHED = /"method":"textDocument\/publishDiagnostics","params":\{"uri":"([^"]*)","diagnostics":(\[\])?/g
 
 // `--add-opens module/package=target` is a JVM option. In java-web it is a system property, as in ROBOT_JVM_PROPERTIES.
 const addOpens = (args: string[]) =>
@@ -51,6 +55,15 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
   let server: JdtlsServer | undefined
   let current = ''
   let sourcePaths: string[] = []
+  // The server's last diagnostics notifications, as time, file and whether it had any
+  const published: string[] = []
+  const decoder = new TextDecoder()
+  const notePublished = (bytes: Uint8Array) => {
+    const text = decoder.decode(bytes, { stream: true })
+    if (!text.includes('publishDiagnostics')) return
+    for (const [, uri, empty] of text.matchAll(PUBLISHED)) published.push(`${new Date().toISOString().slice(11, 23)} ${uri.split('/').pop()} ${empty ? 'none' : 'some'}`)
+    published.splice(0, published.length - 40)
+  }
   // Lombok's agent runs only for a project that has Lombok: it sees every class that the server loads
   let usesLombok = false
   // Changes seen while the server starts, sent once it runs
@@ -183,6 +196,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
     onProjectChanged: (listener) => void listeners.add(listener),
     // The window reloads next, so the running server keeps its folder until the new one starts
     cleanWorkspace: () => localStorage.setItem(CLEAN_KEY + dataFolder(root.path), '1'),
+    serverDiagnostics: () => [...published],
 
     // The file watcher may not have seen the file yet, such as one opened right after it was created
     refreshFile(uri) {
@@ -246,7 +260,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         // The first batch is applied before the server starts, so a deleted data folder is a fresh index
         files: [...(clean ? [{ path: data }] : []), ...(await javaFiles())],
         libraries: initial,
-        onStdout: request.stdout,
+        onStdout: localStorage.getItem(TRACE_KEY) === null ? request.stdout : (bytes) => (notePublished(bytes), request.stdout(bytes)),
         onOutput: request.stderr,
         onExit: exit
       })

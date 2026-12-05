@@ -39,6 +39,8 @@ if (missing.length > 0) {
 }
 
 const AGENT = process.env.LOMBOK_AGENT !== 'off'
+// The sizes of the method with @ExtensionMethod calls that the test times
+const EXTENSION_CALLS = process.env.LOMBOK_QUICK || !AGENT ? [] : [100, 400]
 const failures = []
 function check(name, ok, detail = '') {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? `: ${detail}` : ''}`)
@@ -210,6 +212,8 @@ try {
   await writeWorkspace(`${SOURCES}/Person.java`, PERSON)
   await writeWorkspace(`${SOURCES}/Caller.java`, USES_PERSON)
   await writeWorkspace(`${SOURCES}/Ext.java`, EXT)
+  // Empty until the test fills them, just before it opens them
+  for (const count of EXTENSION_CALLS) await writeWorkspace(`${SOURCES}/UsesExt${count}.java`, `package first.robot;\n\npublic class UsesExt${count} {}\n`)
   await page.reload()
   await waitForWorkbench()
   await openFile('Robot.java')
@@ -262,7 +266,7 @@ try {
   await page.screenshot({ path: join(results, `java-lombok-${AGENT ? 'on' : 'off'}.png`) })
 
   // @ExtensionMethod: a method with many calls to an extension method, in two sizes
-  for (const count of process.env.LOMBOK_QUICK || !AGENT ? [] : [100, 400]) {
+  for (const count of EXTENSION_CALLS) {
     await writeWorkspace(`${SOURCES}/UsesExt${count}.java`, extensionCalls(count))
     const started = Date.now()
     await openFile(`UsesExt${count}.java`)

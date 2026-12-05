@@ -1,28 +1,71 @@
 diff --git a/src/extension.ts b/src/extension.ts
-index 7cbed65..457deb2 100644
+index 7cbed65..85068e9 100644
 --- a/src/extension.ts
 +++ b/src/extension.ts
-@@ -270,7 +270,11 @@ export async function activate(context: ExtensionContext): Promise<ExtensionAPI>
+@@ -9,7 +9,7 @@ import * as path from 'path';
+ import * as semver from 'semver';
+ import {
+ 	CodeActionContext, commands, CompletionItem, ConfigurationTarget, Diagnostic, env, EventEmitter, ExtensionContext, extensions,
+-	InputBoxOptions, Location, MarkdownString, RelativePattern,
++	InputBoxOptions, languages, Location, MarkdownString, RelativePattern,
+ 	SnippetString, SnippetTextEdit, TextDocument, TextEditorRevealType, UIKind, Uri, version, ViewColumn, window, workspace, WorkspaceConfiguration
+ } from 'vscode';
+ import { CancellationToken, CodeActionParams, CodeActionRequest, CodeActionResolveRequest, Command, CompletionRequest, DidChangeConfigurationNotification, ExecuteCommandParams, ExecuteCommandRequest, LanguageClientOptions, RevealOutputChannelOn } from 'vscode-languageclient';
+@@ -48,6 +48,9 @@ import { JavaRuntimes } from './javaRuntimes';
+ 
+ const syntaxClient: SyntaxLanguageClient = new SyntaxLanguageClient();
+ const standardClient: StandardLanguageClient = new StandardLanguageClient();
++// The last diagnostics the client set, as time, file and count
++const appliedDiagnostics: [number, Uri, number][] = [];
++let appliedCount = 0;
+ const jdtEventEmitter = new EventEmitter<Uri>();
+ const extensionName = 'Language Support for Java';
+ let storagePath: string;
+@@ -270,7 +273,15 @@ export async function activate(context: ExtensionContext): Promise<ExtensionAPI>
  					triggerFiles,
  				},
  				middleware: {
 +					// The IDE copies a file into the language server's VM before the message that makes the server read it
 +					didOpen: (document, next) => ((globalThis as any).frcDevWasmJava.refreshFile(document.uri.toString()), next(document)),
 +					didSave: (document, next) => ((globalThis as any).frcDevWasmJava.refreshFile(document.uri.toString()), next(document)),
++					handleDiagnostics: (uri, diagnostics, next) => {
++						appliedDiagnostics[appliedCount++ % 40] = [Date.now(), uri, diagnostics.length];
++						next(uri, diagnostics);
++					},
  					workspace: {
 +						didChangeWatchedFile: (event, next) => ((globalThis as any).frcDevWasmJava.refreshFile(event.uri), next(event)),
  						didChangeConfiguration: async () => {
  							await standardClient.getClient().sendNotification(DidChangeConfigurationNotification.type, {
  								settings: {
-@@ -425,6 +429,7 @@ export async function activate(context: ExtensionContext): Promise<ExtensionAPI>
+@@ -425,6 +436,27 @@ export async function activate(context: ExtensionContext): Promise<ExtensionAPI>
  			};
  
  			apiManager.initialize(requirements, serverMode);
++			// What the client did with the server's diagnostics, for a test that finds none
++			(globalThis as any).frcDevWasmJava.clientDiagnostics = async () => {
++				const client = standardClient.getClient() as any;
++				const request = client ? await Promise.race([
++					client.sendRequest(ExecuteCommandRequest.type, { command: Commands.GET_ALL_JAVA_PROJECTS, arguments: [] }).then(() => 'answered', (error) => `failed: ${error}`),
++					new Promise((resolve) => setTimeout(() => resolve('no answer in 15 s'), 15000))
++				]) : 'no client';
++				const queue = client?._diagnosticQueueState;
++				return {
++					state: client?.state,
++					collection: client?.diagnostics !== undefined,
++					queue: queue?.state,
++					queueDocument: queue?.document,
++					queued: [...(client?._diagnosticQueue?.keys() ?? [])],
++					applied: [...appliedDiagnostics.slice(appliedCount % 40), ...appliedDiagnostics.slice(0, appliedCount % 40)]
++						.map(([time, uri, count]) => `${new Date(time).toISOString().slice(11, 23)} ${uri.path.split('/').pop()} ${count}`),
++					markers: languages.getDiagnostics().filter(([, list]) => list.length > 0).map(([uri, list]) => `${uri.path.split('/').pop()} ${list.length}`),
++					request
++				};
++			};
 +			(globalThis as any).frcDevWasmJava.onProjectChanged(async () => standardClient.getClient()?.sendNotification(DidChangeConfigurationNotification.type, { settings: { java: await getJavaConfig(requirements.java_home) } }));
  			registerCodeCompletionTelemetryListener();
  			resolve(apiManager.getApiInstance());
  			// the promise is resolved
-@@ -875,6 +880,7 @@ async function cleanWorkspace(workspacePath, force?: boolean) {
+@@ -875,6 +907,7 @@ async function cleanWorkspace(workspacePath, force?: boolean) {
  	ensureExists(workspacePath);
  	const file = path.join(workspacePath, cleanWorkspaceFileName);
  	fs.closeSync(fs.openSync(file, 'w'));

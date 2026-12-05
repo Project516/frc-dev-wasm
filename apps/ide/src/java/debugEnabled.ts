@@ -9,3 +9,7 @@ export const javaDebugLoaded = javaDebugEnabled()
 export function rememberJavaDebug(): void {
   localStorage.setItem(KEY, 'on')
 }
+
+export function forgetJavaDebug(): void {
+  localStorage.removeItem(KEY)
+}

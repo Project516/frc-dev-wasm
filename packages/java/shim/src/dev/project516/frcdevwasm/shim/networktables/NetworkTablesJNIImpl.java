@@ -1225,9 +1225,20 @@ public final class NetworkTablesJNIImpl {
 
   public static void stopDSClient(int inst) {}
 
-  public static void flushLocal(int inst) {}
+  public static void flushLocal(int inst) {
+    endBridgeWindow(inst);
+  }
 
-  public static void flush(int inst) {}
+  public static void flush(int inst) {
+    endBridgeWindow(inst);
+  }
+
+  private static void endBridgeWindow(int inst) {
+    NtInstance ii = NtInstance.typed(inst, NtInstance.H_INSTANCE);
+    if (ii != null) {
+      ii.bridgeEndWindow();
+    }
+  }
 
   public static ConnectionInfo[] getConnections(int inst) {
     return new ConnectionInfo[0];

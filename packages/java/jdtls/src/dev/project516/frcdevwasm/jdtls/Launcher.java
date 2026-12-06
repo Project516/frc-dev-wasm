@@ -37,8 +37,9 @@ public final class Launcher {
     Thread dumper = new Thread(() -> {
       for (;;) {
         try {
-          Thread.sleep(20_000);
-          dump("periodic");
+          Thread.sleep(5_000);
+          System.err.print("=== heartbeat " + System.currentTimeMillis() + "\n");
+          System.err.flush();
         } catch (Throwable e) {
           e.printStackTrace();
         }
@@ -65,14 +66,9 @@ public final class Launcher {
 
   static void dump(String why) {
     StringBuilder dump = new StringBuilder("=== thread dump " + why + " " + System.currentTimeMillis() + "\n");
-    try {
-      for (java.lang.management.ThreadInfo info : java.lang.management.ManagementFactory.getThreadMXBean().dumpAllThreads(true, true)) dump.append(info);
-    } catch (Throwable e) {
-      dump.append("(no ThreadMXBean: ").append(e).append(")\n");
-      for (var entry : Thread.getAllStackTraces().entrySet()) {
-        dump.append('"').append(entry.getKey().getName()).append("\" ").append(entry.getKey().getState()).append('\n');
-        for (StackTraceElement frame : entry.getValue()) dump.append("    at ").append(frame).append('\n');
-      }
+    for (var entry : Thread.getAllStackTraces().entrySet()) {
+      dump.append('"').append(entry.getKey().getName()).append("\" ").append(entry.getKey().getState()).append('\n');
+      for (StackTraceElement frame : entry.getValue()) dump.append("    at ").append(frame).append('\n');
     }
     System.err.print(dump.append("=== end\n"));
     System.err.flush();
@@ -100,7 +96,7 @@ public final class Launcher {
       String[] fields = line.split("\t");
       Path path = Path.of(new String(Base64.getDecoder().decode(fields[1]), StandardCharsets.UTF_8)).normalize();
       if (path.toString().equals("/tmp/frcdevwasm-dump")) {
-        dump("requested");
+        new Thread(() -> dump("requested"), "frcdevwasm-dump").start();
         continue;
       }
       if (fields[0].equals("W")) {

@@ -22,8 +22,6 @@ const COPY_WAIT_MS = 10_000
 const LOMBOK_JAR = /(^|\/)lombok-[^/]*\.jar$/
 // Set by tests: the host notes the server's diagnostics notifications. Off, the server's output is not read.
 const TRACE_KEY = 'frc-dev-wasm.java-trace-diagnostics'
-// lsp4j writes method before params and uri before diagnostics
-const PUBLISHED = /"method":"textDocument\/publishDiagnostics","params":\{"uri":"([^"]*)","diagnostics":(\[\])?/g
 
 // `--add-opens module/package=target` is a JVM option. In java-web it is a system property, as in ROBOT_JVM_PROPERTIES.
 const addOpens = (args: string[]) =>
@@ -60,9 +58,13 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
   const decoder = new TextDecoder()
   const notePublished = (bytes: Uint8Array) => {
     const text = decoder.decode(bytes, { stream: true })
-    if (!text.includes('publishDiagnostics')) return
-    for (const [, uri, empty] of text.matchAll(PUBLISHED)) published.push(`${new Date().toISOString().slice(11, 23)} ${uri.split('/').pop()} ${empty ? 'none' : 'some'}`)
-    published.splice(0, published.length - 40)
+    const now = new Date().toISOString().slice(11, 23)
+    const either = /"method":"window\/logMessage","params":\{"type":\d,"message":"((?:[^"\\]|\\.)*)"|"method":"textDocument\/publishDiagnostics","params":\{"uri":"([^"]*)","diagnostics":(\[\])?/g
+    for (const [, message, uri, empty] of text.matchAll(either)) {
+      if (uri !== undefined) published.push(`${now} ${uri.split('/').pop()} ${empty ? 'none' : 'some'}`)
+      else if (/Reconcil|Validat|problem|Clearing|uild|Trigger|cancel/i.test(message)) published.push(`${now} LOG ${message.replace(/^.*?\d\d:\d\d\s?[AP]M /, '').slice(0, 160)}`)
+    }
+    published.splice(0, published.length - 300)
   }
   // Lombok's agent runs only for a project that has Lombok: it sees every class that the server loads
   let usesLombok = false

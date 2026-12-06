@@ -87,7 +87,10 @@ tools_ide() { run pnpm --filter @frc-dev-wasm/sim-gui test; ide tools; }
 case "${1:?group: ide, ide-java, ide-lombok, ide-debug, java, java-browser, tools or teams}" in
   ide) lanes ide_workbench ide_terminal ide_accounts ;;
   ide-java) ide java-language ;;
-  ide-lombok) ide java-lombok ;;
+  ide-lombok)
+    once() { echo "::group::lombok run $1"; JAVA_REPORT=1 LOMBOK_QUICK=1 pnpm --filter @frc-dev-wasm/ide test:java-lombok || failed+=("lombok run $1"); echo "::endgroup::"; }
+    l1() { once 1; once 4; }; l2() { once 2; once 5; }; l3() { once 3; once 6; }
+    lanes l1 l2 l3 ;;
   ide-debug) ide java-debug ;;
   java) lanes java_shim java_git ;;
   java-browser) lanes java_projects java_junit java_maven ;;

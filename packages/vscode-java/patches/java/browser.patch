@@ -1,5 +1,5 @@
 diff --git a/src/extension.ts b/src/extension.ts
-index 7cbed65..b124b6e 100644
+index 7cbed65..a6398ef 100644
 --- a/src/extension.ts
 +++ b/src/extension.ts
 @@ -9,7 +9,7 @@ import * as path from 'path';
@@ -21,7 +21,7 @@ index 7cbed65..b124b6e 100644
  const jdtEventEmitter = new EventEmitter<Uri>();
  const extensionName = 'Language Support for Java';
  let storagePath: string;
-@@ -270,7 +273,25 @@ export async function activate(context: ExtensionContext): Promise<ExtensionAPI>
+@@ -270,7 +273,24 @@ export async function activate(context: ExtensionContext): Promise<ExtensionAPI>
  					triggerFiles,
  				},
  				middleware: {
@@ -35,7 +35,6 @@ index 7cbed65..b124b6e 100644
 +						const actions = config.get<string[]>('cleanup.actions', []);
 +						const cleanups = !config.get<boolean>('saveActions.cleanup') ? [] : actions.length > 0 ? actions : config.get<string[]>('cleanup.actionsOnSave', []);
 +						const needed = config.get<boolean>('saveActions.organizeImports') || cleanups.some((id) => id !== 'renameFileToType');
-+						if (needed) console.log('[probe willSave sent]');
 +						return needed ? next(event) : Promise.resolve([]);
 +					},
 +					handleDiagnostics: (uri, diagnostics, next) => {
@@ -47,7 +46,7 @@ index 7cbed65..b124b6e 100644
  						didChangeConfiguration: async () => {
  							await standardClient.getClient().sendNotification(DidChangeConfigurationNotification.type, {
  								settings: {
-@@ -425,6 +446,32 @@ export async function activate(context: ExtensionContext): Promise<ExtensionAPI>
+@@ -425,6 +445,32 @@ export async function activate(context: ExtensionContext): Promise<ExtensionAPI>
  			};
  
  			apiManager.initialize(requirements, serverMode);
@@ -80,7 +79,7 @@ index 7cbed65..b124b6e 100644
  			registerCodeCompletionTelemetryListener();
  			resolve(apiManager.getApiInstance());
  			// the promise is resolved
-@@ -875,6 +922,7 @@ async function cleanWorkspace(workspacePath, force?: boolean) {
+@@ -875,6 +921,7 @@ async function cleanWorkspace(workspacePath, force?: boolean) {
  	ensureExists(workspacePath);
  	const file = path.join(workspacePath, cleanWorkspaceFileName);
  	fs.closeSync(fs.openSync(file, 'w'));

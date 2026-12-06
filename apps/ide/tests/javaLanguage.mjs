@@ -1,7 +1,7 @@
 // Turns on Java language support (the Red Hat and Project Manager extensions, with the Eclipse JDT language server on
 // java-web) in a WPILib 2027 project and checks it: a type error in a new file shows in the Problems view, completion
-// on a WPILib object, hover with the javadoc of WPILib's sources, and go to definition into them. It needs the builds
-// of test:2027 and `pnpm build:vscode-java`, and skips with a message when one is missing.
+// on a WPILib object, hover with the javadoc of WPILib's sources, go to definition into them, and organize imports on
+// save. It needs the builds of test:2027 and `pnpm build:vscode-java`, and skips with a message when one is missing.
 // Then it builds a project with a class that an annotation processor (Epilogue) generates, and checks that the language
 // server stops reporting the class once the build has written it to build/generated, and that Java: Clean Java Language
 // Server Workspace deletes the server's data folder and the server starts again.
@@ -203,35 +203,22 @@ try {
   check('go to definition opens the WPILib class', true)
   await page.screenshot({ path: join(results, 'java-language.png') })
 
-  // PROBE (temporary): defaults send no willSaveWaitUntil; organize imports on save sends it and removes an unused import
-  {
-    let sent = 0
-    page.on('console', (m) => (m.text().includes('[probe willSave sent]') ? sent++ : undefined))
-    const text = () => page.locator('.editor-instance .monaco-editor:visible .view-lines').first().innerText()
-    const addImportAndSave = async () => {
-      await page.locator('.tab', { hasText: 'JavaLanguageCheck.java' }).first().click()
-      await page.locator('.editor-instance .monaco-editor:visible').first().click()
-      await goToLine(2)
-      await page.keyboard.press('End')
-      await page.keyboard.insertText('\nimport java.util.List;')
-      await page.keyboard.press('Control+S')
-      await page.waitForTimeout(8_000)
-    }
-    try {
-      await addImportAndSave()
-      console.log(`PROBE defaults: ${sent} requests sent, unused import kept: ${/java\.util\.List/.test(await text())}`)
-      await shell(`sed -i '1s/{/{ "java.saveActions.organizeImports": true,/' .vscode/settings.json && head -3 .vscode/settings.json`)
-      console.log(`PROBE settings: ${(await shellScreen()).trimEnd().slice(-300)}`)
-      await page.waitForTimeout(5_000)
-      const before = sent
-      await addImportAndSave()
-      const count = sent - before
-      await shell('f=$(echo src/main/java/*/robot/JavaLanguageCheck.java) && echo "List $(grep -c java.util.List $f) Rotation2d $(grep -c "import org.wpilib.math.geometry.Rotation2d" $f)"')
-      console.log(`PROBE organize imports on: ${count} requests sent, file: ${(await shellScreen()).trimEnd().split('\n').filter((l) => /^List \d/.test(l.trim())).pop()}`)
-    } catch (error) {
-      console.log(`PROBE failed: ${error}`)
-    }
+  // Organize imports on save: vscode-java asks the server for save edits only when a save action is on. The setting
+  // reaches the client when the workbench notices the file, so a save before that is tried again.
+  await shell(`sed -i '1s/{/{ "java.saveActions.organizeImports": true,/' .vscode/settings.json`)
+  const editorText = () => page.locator('.editor-instance .monaco-editor:visible .view-lines').first().innerText()
+  let organized = false
+  for (let attempt = 0; attempt < 3 && !organized; attempt++) {
+    await page.locator('.tab', { hasText: 'JavaLanguageCheck.java' }).first().click()
+    await page.locator('.editor-instance .monaco-editor:visible').first().click()
+    await goToLine(2)
+    await page.keyboard.press('End')
+    await page.keyboard.insertText('\nimport java.util.List;')
+    await page.keyboard.press('Control+S')
+    for (let i = 0; i < 30 && /java\.util\.List/.test(await editorText()); i++) await page.waitForTimeout(500)
+    organized = !/java\.util\.List/.test(await editorText())
   }
+  check('organize imports on save removes an unused import', organized && /geometry\.Rotation2d;/.test(await editorText()))
 
   if (process.env.JAVA_RELOAD) {
     const reloaded = Date.now()

@@ -220,7 +220,7 @@ try {
     try {
       await addImportAndSave()
       console.log(`PROBE defaults: ${sent} requests sent, unused import kept: ${/java\.util\.List/.test(await text())}`)
-      await shell(`mkdir -p .vscode && { [ -f .vscode/settings.json ] || echo '{}' > .vscode/settings.json; } && jq '. + {"java.saveActions.organizeImports": true}' .vscode/settings.json > s.tmp && cat s.tmp > .vscode/settings.json && cat .vscode/settings.json`)
+      await shell(`sed -i '1s/{/{ "java.saveActions.organizeImports": true,/' .vscode/settings.json && head -3 .vscode/settings.json`)
       console.log(`PROBE settings: ${(await shellScreen()).trimEnd().slice(-300)}`)
       await page.waitForTimeout(5_000)
       const before = sent

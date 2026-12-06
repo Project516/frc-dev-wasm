@@ -297,7 +297,13 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
 - `packages/vscode-java`: the Java extensions the WPILib 2027 installer bundles, running for real: Language Support for
   Java (Red Hat's vscode-java 1.55.0, with the Eclipse JDT language server) and Project Manager for Java
   (vscode-java-dependency 0.27.6). `build.mjs` builds each into `runtime/vscode-java/<name>/`: its sources at the release
-  tag with `patches/<name>/`, Node's modules as `shims/`, and the vsix's server, schemas and webview pages. Only for
+  tag with `patches/<name>/`, Node's modules as `shims/`, and the vsix's server, schemas and webview pages. The JDT LS
+  classes that `patches/jdtls/` changes are compiled from JDT LS's sources at the commit its core bundle names, with the
+  JDK of `fetch-deps`, and replace those in the bundle. vscode-java sends `java/validateDocument` when the active editor
+  changes, and upstream's handler cancels a running validation and then throws before it schedules the next one
+  (`setRule` on a running job). The canceled validation publishes an empty list and drops its files, so they show no
+  diagnostics until the next edit. A validation takes seconds on java-web, so this is common there. The patch drops the
+  `setRule` call and keeps the files of a canceled validation queued. Only for
   seasons on java-web, since JDT LS needs Java 21. Off by default (`wpilib.javaLanguageSupport`): `apps/ide/src/java/`
   asks when a 2027 project's first `.java` file opens, then registers both extensions after the workbench restores, at
   the paths where java-web finds their files too, so the bundle paths Project Manager gives the server need no mapping.

@@ -38,18 +38,7 @@ public final class Launcher {
       for (;;) {
         try {
           Thread.sleep(20_000);
-          StringBuilder dump = new StringBuilder("=== thread dump " + System.currentTimeMillis() + "\n");
-          try {
-            for (java.lang.management.ThreadInfo info : java.lang.management.ManagementFactory.getThreadMXBean().dumpAllThreads(true, true)) dump.append(info);
-          } catch (Throwable e) {
-            dump.append("(no ThreadMXBean: ").append(e).append(")\n");
-            for (var entry : Thread.getAllStackTraces().entrySet()) {
-              dump.append('"').append(entry.getKey().getName()).append("\" ").append(entry.getKey().getState()).append('\n');
-              for (StackTraceElement frame : entry.getValue()) dump.append("    at ").append(frame).append('\n');
-            }
-          }
-          System.err.print(dump.append("=== end\n"));
-          System.err.flush();
+          dump("periodic");
         } catch (Throwable e) {
           e.printStackTrace();
         }
@@ -74,6 +63,21 @@ public final class Launcher {
     Class.forName("org.eclipse.equinox.launcher.Main").getMethod("main", String[].class).invoke(null, (Object) args);
   }
 
+  static void dump(String why) {
+    StringBuilder dump = new StringBuilder("=== thread dump " + why + " " + System.currentTimeMillis() + "\n");
+    try {
+      for (java.lang.management.ThreadInfo info : java.lang.management.ManagementFactory.getThreadMXBean().dumpAllThreads(true, true)) dump.append(info);
+    } catch (Throwable e) {
+      dump.append("(no ThreadMXBean: ").append(e).append(")\n");
+      for (var entry : Thread.getAllStackTraces().entrySet()) {
+        dump.append('"').append(entry.getKey().getName()).append("\" ").append(entry.getKey().getState()).append('\n');
+        for (StackTraceElement frame : entry.getValue()) dump.append("    at ").append(frame).append('\n');
+      }
+    }
+    System.err.print(dump.append("=== end\n"));
+    System.err.flush();
+  }
+
   private static String argument(String[] args, String name) {
     for (int i = 0; i < args.length - 1; i++) if (args[i].equals(name)) return args[i + 1];
     throw new IllegalArgumentException("missing " + name);
@@ -95,6 +99,10 @@ public final class Launcher {
       if (line.isEmpty()) continue;
       String[] fields = line.split("\t");
       Path path = Path.of(new String(Base64.getDecoder().decode(fields[1]), StandardCharsets.UTF_8)).normalize();
+      if (path.toString().equals("/tmp/frcdevwasm-dump")) {
+        dump("requested");
+        continue;
+      }
       if (fields[0].equals("W")) {
         Files.createDirectories(path.getParent());
         Files.write(path, Base64.getDecoder().decode(fields.length > 2 ? fields[2] : ""));

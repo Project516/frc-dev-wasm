@@ -276,6 +276,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         throw error
       })
       server = jdtls
+      ;(globalThis as unknown as { frcDevWasmDumpThreads?: () => Promise<void> }).frcDevWasmDumpThreads = () => jdtls.changeFiles([{ path: '/tmp/frcdevwasm-dump', data: new Uint8Array() }])
       track(jdtls.changeFiles(early ?? []))
       early = undefined
       for (const { path } of initial) written.add(path)

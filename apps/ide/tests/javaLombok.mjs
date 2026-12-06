@@ -267,9 +267,16 @@ try {
     await typeMismatchOf('Caller.java')
   } catch (error) {
     if (!process.env.JAVA_CANCEL_REPRO) throw error
+    const periodic = await page.evaluate(() => (globalThis.frcDevWasmStderr ?? '').split('=== thread dump periodic').length - 1)
+    console.log(`periodic dumps so far: ${periodic}`)
+    const before = await page.evaluate(() => globalThis.frcDevWasmJava.serverDiagnostics().length)
+    await page.evaluate(() => globalThis.frcDevWasmDumpThreads?.())
+    await page.waitForTimeout(5_000)
     const stderr = await page.evaluate(() => globalThis.frcDevWasmStderr ?? '')
-    const start = stderr.lastIndexOf('=== thread dump')
+    const start = stderr.lastIndexOf('=== thread dump requested')
     console.log(`stalled dump:\n${start >= 0 ? stderr.slice(start, start + 120_000) : stderr.slice(-20_000)}`)
+    await page.waitForTimeout(20_000)
+    console.log(`after the dump request: ${JSON.stringify(await page.evaluate((n) => globalThis.frcDevWasmJava.serverDiagnostics().slice(n), before))}`)
     await page.locator('.tab', { hasText: 'Caller.java' }).first().click()
     const kicked = await typeMismatchOf('Caller.java').then(() => 'recovered', () => 'still none')
     console.log(`kick: switching to Caller.java ${kicked}`)

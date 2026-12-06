@@ -263,7 +263,11 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         files: [...(clean ? [{ path: data }] : []), ...(await javaFiles())],
         libraries: initial,
         onStdout: localStorage.getItem(TRACE_KEY) === null ? request.stdout : (bytes) => (notePublished(bytes), request.stdout(bytes)),
-        onOutput: request.stderr,
+        onOutput: (text) => {
+          const g = globalThis as unknown as { frcDevWasmStderr?: string }
+          g.frcDevWasmStderr = ((g.frcDevWasmStderr ?? '') + text).slice(-400_000)
+          request.stderr(text)
+        },
         onExit: exit
       })
       const jdtls = await started().catch((error: unknown) => {

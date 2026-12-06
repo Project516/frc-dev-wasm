@@ -34,6 +34,29 @@ public final class Launcher {
     Thread sync = new Thread(Launcher::syncForever, "workspace-sync");
     sync.setDaemon(true);
     sync.start();
+    Thread dumper = new Thread(() -> {
+      for (;;) {
+        try {
+          Thread.sleep(20_000);
+          StringBuilder dump = new StringBuilder("=== thread dump " + System.currentTimeMillis() + "\n");
+          try {
+            for (java.lang.management.ThreadInfo info : java.lang.management.ManagementFactory.getThreadMXBean().dumpAllThreads(true, true)) dump.append(info);
+          } catch (Throwable e) {
+            dump.append("(no ThreadMXBean: ").append(e).append(")\n");
+            for (var entry : Thread.getAllStackTraces().entrySet()) {
+              dump.append('"').append(entry.getKey().getName()).append("\" ").append(entry.getKey().getState()).append('\n');
+              for (StackTraceElement frame : entry.getValue()) dump.append("    at ").append(frame).append('\n');
+            }
+          }
+          System.err.print(dump.append("=== end\n"));
+          System.err.flush();
+        } catch (Throwable e) {
+          e.printStackTrace();
+        }
+      }
+    }, "frcdevwasm-dumper");
+    dumper.setDaemon(true);
+    dumper.start();
 
     OutputStream page = new OutputStream() {
       @Override

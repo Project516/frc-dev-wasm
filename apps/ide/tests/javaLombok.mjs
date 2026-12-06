@@ -263,7 +263,18 @@ try {
     await page.locator('.tab', { hasText: 'Robot.java' }).first().click()
     console.log('repro: switched to Robot.java while Caller.java reported')
   }
-  await typeMismatchOf('Caller.java')
+  try {
+    await typeMismatchOf('Caller.java')
+  } catch (error) {
+    if (!process.env.JAVA_CANCEL_REPRO) throw error
+    const stderr = await page.evaluate(() => globalThis.frcDevWasmStderr ?? '')
+    const start = stderr.lastIndexOf('=== thread dump')
+    console.log(`stalled dump:\n${start >= 0 ? stderr.slice(start, start + 120_000) : stderr.slice(-20_000)}`)
+    await page.locator('.tab', { hasText: 'Caller.java' }).first().click()
+    const kicked = await typeMismatchOf('Caller.java').then(() => 'recovered', () => 'still none')
+    console.log(`kick: switching to Caller.java ${kicked}`)
+    throw error
+  }
   check('the language server analyzes the caller of the generated members', true, seconds(analyzed))
   // Robot.java was open before the server started, so it is checked again once WPILib's jars reach the server
   let robotProblems = await problemsOf('Robot.java')

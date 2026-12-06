@@ -310,7 +310,7 @@ try {
   await page.screenshot({ path: join(results, 'java-lombok-failure.png') }).catch(() => {})
   console.log(`problems: ${JSON.stringify(await problems().catch(() => []))}`)
 } finally {
-  if (failures.length > 0) await printDiagnosticsReport(page)
+  if (failures.length > 0 || process.env.JAVA_REPORT) await printDiagnosticsReport(page)
   if (errors.length > 0) console.log(`browser errors (${errors.length}):\n${errors.slice(0, 20).join('\n')}`)
   await browser.close()
   await server?.close()

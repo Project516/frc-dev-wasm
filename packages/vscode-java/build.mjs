@@ -197,7 +197,7 @@ function manifest(files, settings) {
 // The command ids of a bundle's org.eclipse.jdt.ls.core.delegateCommandHandler extensions
 function delegateCommands(jar) {
   const xml = new TextDecoder().decode(unzipSync(jar, { filter: (file) => file.name === 'plugin.xml' })['plugin.xml'])
-  const handlers = xml.match(/<extension\s+point="org\.eclipse\.jdt\.ls\.core\.delegateCommandHandler"[\s\S]*?<\/extension>/g) ?? []
+  const handlers = xml.match(/<extension\b[^>]*\bpoint="org\.eclipse\.jdt\.ls\.core\.delegateCommandHandler"[\s\S]*?<\/extension>/g) ?? []
   return handlers.flatMap((handler) => [...handler.matchAll(/<command\s+id="([^"]+)"/g)].map((match) => match[1]))
 }
 

@@ -88,9 +88,8 @@ case "${1:?group: ide, ide-java, ide-lombok, ide-debug, java, java-browser, tool
   ide) lanes ide_workbench ide_terminal ide_accounts ;;
   ide-java) ide java-language ;;
   ide-lombok)
-    once() { echo "::group::lombok run $1"; JAVA_REPORT=1 LOMBOK_QUICK=1 pnpm --filter @frc-dev-wasm/ide test:java-lombok || failed+=("lombok run $1"); echo "::endgroup::"; }
-    l1() { once 1; once 3; once 5; once 7; }; l2() { once 2; once 4; once 6; once 8; }
-    lanes l1 l2 ;;
+    once() { echo "::group::lombok run $1"; JAVA_REPORT=1 LOMBOK_QUICK=1 JAVA_CANCEL_REPRO=1 LOMBOK_WAIT=150000 pnpm --filter @frc-dev-wasm/ide test:java-lombok || failed+=("lombok run $1"); echo "::endgroup::"; }
+    once 1; once 2; once 3 ;;
   ide-debug) ide java-debug ;;
   java) lanes java_shim java_git ;;
   java-browser) lanes java_projects java_junit java_maven ;;

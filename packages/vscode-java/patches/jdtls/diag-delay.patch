@@ -1,0 +1,18 @@
+diff --git a/org.eclipse.jdt.ls.core/src/org/eclipse/jdt/ls/core/internal/handlers/BaseDiagnosticsHandler.java b/org.eclipse.jdt.ls.core/src/org/eclipse/jdt/ls/core/internal/handlers/BaseDiagnosticsHandler.java
+index b6734680..387af19e 100644
+--- a/org.eclipse.jdt.ls.core/src/org/eclipse/jdt/ls/core/internal/handlers/BaseDiagnosticsHandler.java
++++ b/org.eclipse.jdt.ls.core/src/org/eclipse/jdt/ls/core/internal/handlers/BaseDiagnosticsHandler.java
+@@ -138,6 +138,13 @@ public abstract class BaseDiagnosticsHandler implements IProblemRequestor {
+ 	public void beginReporting() {
+ 		JavaLanguageServerPlugin.logInfo("begin problem for " + this.uri.substring(this.uri.lastIndexOf('/')));
+ 		problems.clear();
++		if (this.uri.endsWith("/Caller.java")) {
++			try {
++				Thread.sleep(4000);
++			} catch (InterruptedException e) {
++				Thread.currentThread().interrupt();
++			}
++		}
+ 	}
+ 
+ 	@Override

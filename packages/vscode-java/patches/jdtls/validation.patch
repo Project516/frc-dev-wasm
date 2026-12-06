@@ -1,5 +1,5 @@
 diff --git a/org.eclipse.jdt.ls.core/src/org/eclipse/jdt/ls/core/internal/handlers/BaseDocumentLifeCycleHandler.java b/org.eclipse.jdt.ls.core/src/org/eclipse/jdt/ls/core/internal/handlers/BaseDocumentLifeCycleHandler.java
-index d5d8edd5..3a73fd4c 100644
+index d5d8edd5..2bd43e1e 100644
 --- a/org.eclipse.jdt.ls.core/src/org/eclipse/jdt/ls/core/internal/handlers/BaseDocumentLifeCycleHandler.java
 +++ b/org.eclipse.jdt.ls.core/src/org/eclipse/jdt/ls/core/internal/handlers/BaseDocumentLifeCycleHandler.java
 @@ -217,18 +217,25 @@ public abstract class BaseDocumentLifeCycleHandler {
@@ -48,6 +48,16 @@ index d5d8edd5..3a73fd4c 100644
  	public IStatus validateDocument(String uri, boolean debounce, IProgressMonitor monitor) throws JavaModelException {
  		ICompilationUnit unit = resolveCompilationUnit(uri);
  		if (unit == null || unit.getResource() == null || unit.getResource().isDerived()) {
+@@ -265,8 +279,8 @@ public abstract class BaseDocumentLifeCycleHandler {
+ 		}
+ 		sharedASTProvider.setActiveJavaElement(unit);
+ 		if (debounce && publishDiagnosticsJob != null) {
++			// The job never has a rule, and setRule throws while it runs, which would skip the schedule below
+ 			publishDiagnosticsJob.cancel();
+-			publishDiagnosticsJob.setRule(null);
+ 			if (monitor.isCanceled()) {
+ 				return Status.CANCEL_STATUS;
+ 			}
 @@ -299,6 +313,10 @@ public abstract class BaseDocumentLifeCycleHandler {
  				return Status.CANCEL_STATUS;
  			}

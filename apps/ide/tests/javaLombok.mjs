@@ -288,6 +288,7 @@ try {
     throw error
   }
   check('the language server analyzes the caller of the generated members', true, seconds(analyzed))
+  if (process.env.JAVA_CANCEL_REPRO) await page.locator('.tab', { hasText: 'Caller.java' }).first().click()
   // Robot.java was open before the server started, so it is checked again once WPILib's jars reach the server
   let robotProblems = await problemsOf('Robot.java')
   for (const start = Date.now(); robotProblems.length > 0 && Date.now() - start < 60_000; robotProblems = await problemsOf('Robot.java')) await page.waitForTimeout(1_000)

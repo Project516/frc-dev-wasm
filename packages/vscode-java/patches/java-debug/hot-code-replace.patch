@@ -51,7 +51,7 @@ index 2968057..02a01ed 100644
  async function applyHCR(hcrStatusBar: NotificationBar) {
      const debugSession: vscode.DebugSession | undefined = vscode.debug.activeDebugSession;
      if (!debugSession) {
-@@ -223,17 +258,18 @@ async function applyHCR(hcrStatusBar: NotificationBar) {
+@@ -223,17 +258,16 @@ async function applyHCR(hcrStatusBar: NotificationBar) {
          return;
      }
  
@@ -68,8 +68,6 @@ index 2968057..02a01ed 100644
 -        }
 +    // Also with autobuild on: redefineClasses waits at most 10 seconds for the build of the saved file, which the
 +    // language server in the browser can take longer for. The build request goes after the didSave of a save in progress.
-+    // It goes through java.execute.workspaceCommand: the server registers its commands with the client once, sometimes
-+    // before it has read the debugger's, so vscode.java.buildWorkspace may not be a client command.
 +    try {
 +        hcrStatusBar.show("$(sync~spin)Compiling...");
 +        await savesDone(10 * 1000);

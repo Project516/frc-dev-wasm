@@ -25,6 +25,12 @@ public final class Launcher {
   /** Waits for the next batch of changes: lines of `W<TAB>path<TAB>content` or `D<TAB>path`, absolute paths and contents in base64. */
   static native String files();
 
+  static native void report(byte[] text);
+
+  static void report(String text) {
+    report(text.getBytes(StandardCharsets.UTF_8));
+  }
+
   public static void main(String[] args) throws Exception {
     Path configuration = Path.of(argument(args, "-configuration"));
     Files.createDirectories(configuration);
@@ -38,8 +44,14 @@ public final class Launcher {
       for (;;) {
         try {
           Thread.sleep(5_000);
-          System.err.print("=== heartbeat " + System.currentTimeMillis() + "\n");
-          System.err.flush();
+          report("beat");
+          Thread probe = new Thread(() -> {
+            System.err.print("=== stderr probe\n");
+            System.err.flush();
+            report("stderr ok");
+          }, "frcdevwasm-stderr-probe");
+          probe.setDaemon(true);
+          probe.start();
         } catch (Throwable e) {
           e.printStackTrace();
         }
@@ -70,8 +82,7 @@ public final class Launcher {
       dump.append('"').append(entry.getKey().getName()).append("\" ").append(entry.getKey().getState()).append('\n');
       for (StackTraceElement frame : entry.getValue()) dump.append("    at ").append(frame).append('\n');
     }
-    System.err.print(dump.append("=== end\n"));
-    System.err.flush();
+    report(dump.toString());
   }
 
   private static String argument(String[] args, String name) {

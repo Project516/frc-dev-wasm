@@ -78,6 +78,10 @@ export class JdtlsServer {
         async [`${NATIVE}out`](_lib: unknown, bytes: Int8Array) {
           options.onStdout(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length));
         },
+        async [`${NATIVE}report`](_lib: unknown, bytes: Int8Array) {
+          const g = globalThis as unknown as { frcDevWasmReports?: string[] };
+          (g.frcDevWasmReports ??= []).push(`${new Date().toISOString().slice(11, 19)} ${new TextDecoder().decode(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length))}`);
+        },
         async [`${NATIVE}files`]() {
           return server.nextBatch();
         },

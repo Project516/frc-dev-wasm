@@ -267,18 +267,21 @@ try {
     await typeMismatchOf('Caller.java')
   } catch (error) {
     if (!process.env.JAVA_CANCEL_REPRO) throw error
-    const beats = await page.evaluate(() => [...(globalThis.frcDevWasmStderr ?? '').matchAll(/=== heartbeat (\d+)/g)].map((m) => new Date(Number(m[1])).toISOString().slice(11, 19)))
-    console.log(`heartbeats (${beats.length}): ${beats.join(' ')}`)
+    const reports = () => page.evaluate(() => (globalThis.frcDevWasmReports ?? []).filter((r) => r.length < 40))
+    const summary = (list) => {
+      const beats = list.filter((r) => r.endsWith(' beat')).map((r) => r.slice(0, 8))
+      const errs = list.filter((r) => r.endsWith('stderr ok')).map((r) => r.slice(0, 8))
+      return `beats ${beats.length} (first ${beats[0]}, last ${beats.at(-1)}), stderr ok ${errs.length} (first ${errs[0]}, last ${errs.at(-1)})`
+    }
+    console.log(`reports at the stall: ${summary(await reports())}`)
     const before = await page.evaluate(() => globalThis.frcDevWasmJava.serverDiagnostics().length)
     await page.evaluate(() => globalThis.frcDevWasmDumpThreads?.())
     await page.waitForTimeout(5_000)
-    const stderr = await page.evaluate(() => globalThis.frcDevWasmStderr ?? '')
-    const start = stderr.lastIndexOf('=== thread dump requested')
-    console.log(`stalled dump:\n${start >= 0 ? stderr.slice(start, start + 60_000) : stderr.slice(-20_000)}`)
+    const dumps = await page.evaluate(() => (globalThis.frcDevWasmReports ?? []).filter((r) => r.includes('=== thread dump requested')))
+    console.log(`stalled dump:\n${dumps.at(-1)?.slice(0, 60_000) ?? '(none)'}`)
     await page.waitForTimeout(20_000)
     console.log(`after the dump request: ${JSON.stringify(await page.evaluate((n) => globalThis.frcDevWasmJava.serverDiagnostics().slice(n), before))}`)
-    const beats2 = await page.evaluate(() => [...(globalThis.frcDevWasmStderr ?? '').matchAll(/=== heartbeat (\d+)/g)].map((m) => new Date(Number(m[1])).toISOString().slice(11, 19)))
-    console.log(`heartbeats after the request (${beats2.length}): ${beats2.slice(-8).join(' ')}`)
+    console.log(`reports after the request: ${summary(await reports())}`)
     await page.locator('.tab', { hasText: 'Caller.java' }).first().click()
     const kicked = await typeMismatchOf('Caller.java').then(() => 'recovered', () => 'still none')
     console.log(`kick: switching to Caller.java ${kicked}`)

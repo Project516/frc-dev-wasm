@@ -203,6 +203,35 @@ try {
   check('go to definition opens the WPILib class', true)
   await page.screenshot({ path: join(results, 'java-language.png') })
 
+  // PROBE (temporary): defaults send no willSaveWaitUntil; organize imports on save sends it and removes an unused import
+  {
+    let sent = 0
+    page.on('console', (m) => (m.text().includes('[probe willSave sent]') ? sent++ : undefined))
+    const text = () => page.locator('.editor-instance .monaco-editor:visible .view-lines').first().innerText()
+    const addImportAndSave = async () => {
+      await page.locator('.tab', { hasText: 'JavaLanguageCheck.java' }).first().click()
+      await page.locator('.editor-instance .monaco-editor:visible').first().click()
+      await goToLine(2)
+      await page.keyboard.press('End')
+      await page.keyboard.insertText('\nimport java.util.List;')
+      await page.keyboard.press('Control+S')
+      await page.waitForTimeout(8_000)
+    }
+    try {
+      await addImportAndSave()
+      console.log(`PROBE defaults: ${sent} requests sent, unused import kept: ${/java\.util\.List/.test(await text())}`)
+      await shell(`jq '. + {"java.saveActions.organizeImports": true}' .vscode/settings.json > s.tmp && cat s.tmp > .vscode/settings.json && cat .vscode/settings.json`)
+      console.log(`PROBE settings: ${(await shellScreen()).slice(-400)}`)
+      await page.waitForTimeout(5_000)
+      const before = sent
+      await addImportAndSave()
+      const after = await text()
+      console.log(`PROBE organize imports on: ${sent - before} requests sent, unused import removed: ${!/java\.util\.List/.test(after)}, Rotation2d import kept: ${/import org\.wpilib\.math\.geometry\.Rotation2d/.test(after)}`)
+    } catch (error) {
+      console.log(`PROBE failed: ${error}`)
+    }
+  }
+
   if (process.env.JAVA_RELOAD) {
     const reloaded = Date.now()
     await page.reload()

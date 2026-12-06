@@ -1,5 +1,5 @@
 diff --git a/src/extension.ts b/src/extension.ts
-index 7cbed65..8599538 100644
+index 7cbed65..b124b6e 100644
 --- a/src/extension.ts
 +++ b/src/extension.ts
 @@ -9,7 +9,7 @@ import * as path from 'path';
@@ -21,13 +21,23 @@ index 7cbed65..8599538 100644
  const jdtEventEmitter = new EventEmitter<Uri>();
  const extensionName = 'Language Support for Java';
  let storagePath: string;
-@@ -270,7 +273,15 @@ export async function activate(context: ExtensionContext): Promise<ExtensionAPI>
+@@ -270,7 +273,25 @@ export async function activate(context: ExtensionContext): Promise<ExtensionAPI>
  					triggerFiles,
  				},
  				middleware: {
 +					// The IDE copies a file into the language server's VM before the message that makes the server read it
 +					didOpen: (document, next) => ((globalThis as any).frcDevWasmJava.refreshFile(document.uri.toString()), next(document)),
 +					didSave: (document, next) => ((globalThis as any).frcDevWasmJava.refreshFile(document.uri.toString()), next(document)),
++					// The server answers with edits only for these settings, and leaves out renameFileToType. A busy server can take
++					// over the 1.5 s that VS Code waits for a save participant, and after more than 3 timeouts VS Code stops calling it.
++					willSaveWaitUntil: (event, next) => {
++						const config = getJavaConfiguration();
++						const actions = config.get<string[]>('cleanup.actions', []);
++						const cleanups = !config.get<boolean>('saveActions.cleanup') ? [] : actions.length > 0 ? actions : config.get<string[]>('cleanup.actionsOnSave', []);
++						const needed = config.get<boolean>('saveActions.organizeImports') || cleanups.some((id) => id !== 'renameFileToType');
++						if (needed) console.log('[probe willSave sent]');
++						return needed ? next(event) : Promise.resolve([]);
++					},
 +					handleDiagnostics: (uri, diagnostics, next) => {
 +						appliedDiagnostics[appliedCount++ % 40] = [Date.now(), uri, diagnostics.length];
 +						next(uri, diagnostics);
@@ -37,7 +47,7 @@ index 7cbed65..8599538 100644
  						didChangeConfiguration: async () => {
  							await standardClient.getClient().sendNotification(DidChangeConfigurationNotification.type, {
  								settings: {
-@@ -425,6 +436,32 @@ export async function activate(context: ExtensionContext): Promise<ExtensionAPI>
+@@ -425,6 +446,32 @@ export async function activate(context: ExtensionContext): Promise<ExtensionAPI>
  			};
  
  			apiManager.initialize(requirements, serverMode);
@@ -70,7 +80,7 @@ index 7cbed65..8599538 100644
  			registerCodeCompletionTelemetryListener();
  			resolve(apiManager.getApiInstance());
  			// the promise is resolved
-@@ -875,6 +912,7 @@ async function cleanWorkspace(workspacePath, force?: boolean) {
+@@ -875,6 +922,7 @@ async function cleanWorkspace(workspacePath, force?: boolean) {
  	ensureExists(workspacePath);
  	const file = path.join(workspacePath, cleanWorkspaceFileName);
  	fs.closeSync(fs.openSync(file, 'w'));

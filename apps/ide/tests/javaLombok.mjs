@@ -222,7 +222,7 @@ async function problemsOf(file) {
 const typeMismatchOf = async (file) => {
   for (const start = Date.now(); ; await page.waitForTimeout(500)) {
     if ((await problemsOf(file)).some((row) => /Type mismatch/.test(row))) return
-    if (Date.now() - start > 420_000) throw new Error(`no type error for ${file} after 420 s: ${JSON.stringify(await problemsOf(''))}`)
+    if (Date.now() - start > Number(process.env.LOMBOK_WAIT ?? 420_000)) throw new Error(`no type error for ${file} after ${process.env.LOMBOK_WAIT ?? 420_000} ms: ${JSON.stringify(await problemsOf(''))}`)
   }
 }
 
@@ -258,6 +258,11 @@ try {
   await openInShell('src/main/java/first/robot/Caller.java')
   await page.keyboard.press('Control+Shift+M')
   const analyzed = Date.now()
+  if (process.env.JAVA_CANCEL_REPRO) {
+    await page.waitForFunction(() => (globalThis.frcDevWasmJava?.serverDiagnostics?.() ?? []).some((line) => line.includes('begin problem for /Caller.java')), undefined, { timeout: 300_000 })
+    await page.locator('.tab', { hasText: 'Robot.java' }).first().click()
+    console.log('repro: switched to Robot.java while Caller.java reported')
+  }
   await typeMismatchOf('Caller.java')
   check('the language server analyzes the caller of the generated members', true, seconds(analyzed))
   // Robot.java was open before the server started, so it is checked again once WPILib's jars reach the server

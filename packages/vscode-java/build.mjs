@@ -1,13 +1,14 @@
 // Builds Red Hat's Language Support for Java (with the Eclipse JDT language server) and Project Manager for Java
 // for the browser into apps/ide/public/runtime/vscode-java/<name>/: their sources at the release tag with
 // patches/<name>/ applied, bundled with Node's modules replaced by shims/, plus the resources of the released
-// vsix (the language server, schemas, snippets, webview pages). Skips unless a season of WPILIB_YEARS runs on
-// java-web, since the language server needs Java 21 and CheerpJ is Java 17; `--force` builds anyway.
+// vsix (the language server, schemas, snippets, webview pages). The language server's classes that patches/jdtls/
+// changes are recompiled with the JDK of a java-web season, so fetch-deps runs first. Skips unless a season of
+// WPILIB_YEARS runs on java-web, since the language server needs Java 21 and CheerpJ is Java 17; `--force` builds anyway.
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { unzipSync } from 'fflate'
+import { unzipSync, zipSync } from 'fflate'
 import { rolldown } from 'rolldown'
 import { JAVA_WEB_YEARS, WPILIB_YEARS } from '../runtime/src/years.ts'
 
@@ -83,23 +84,88 @@ if (!process.argv.includes('--force') && !WPILIB_YEARS.some((year) => JAVA_WEB_Y
   process.exit(0)
 }
 
-// The sources at the release commit with patches/<name>/ applied
-function sources(name, repo) {
-  const { commit } = EXTENSIONS[name]
+const patchesOf = (name) => {
+  const dir = path.join(HERE, 'patches', name)
+  return fs.readdirSync(dir).filter((f) => f.endsWith('.patch')).sort().map((f) => path.join(dir, f))
+}
+
+// A repository at a commit with only `paths` checked out and patches/<name>/ applied
+function checkout(name, repo, url, commit, paths) {
   const git = (...args) => execFileSync('git', args, { cwd: repo, stdio: 'inherit' })
   const head = fs.existsSync(path.join(repo, '.git')) ? execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim() : ''
   if (head !== commit) {
     fs.rmSync(repo, { recursive: true, force: true })
     fs.mkdirSync(repo, { recursive: true })
     git('init', '-q')
-    git('remote', 'add', 'origin', EXTENSIONS[name].repo)
+    git('remote', 'add', 'origin', url)
     git('fetch', '-q', '--depth', '1', '--filter=blob:none', 'origin', commit)
   }
-  // Project Manager's modules import each other through extension.bundle.ts, beside src
-  git('sparse-checkout', 'set', '--no-cone', '/src/', '/package.json', '/extension.bundle.ts')
+  git('sparse-checkout', 'set', '--no-cone', ...paths)
   git('checkout', '-q', '-f', commit)
-  const patches = path.join(HERE, 'patches', name)
-  for (const patch of fs.readdirSync(patches).filter((f) => f.endsWith('.patch')).sort()) git('apply', path.join(patches, patch))
+  for (const patch of patchesOf(name)) git('apply', patch)
+}
+
+// The sources at the release commit. Project Manager's modules import each other through extension.bundle.ts, beside src.
+const sources = (name, repo) => checkout(name, repo, EXTENSIONS[name].repo, EXTENSIONS[name].commit, ['/src/', '/package.json', '/extension.bundle.ts'])
+
+const JDTLS_CORE = /^extension\/server\/plugins\/org\.eclipse\.jdt\.ls\.core_[^/]+\.jar$/
+const PLUGIN_JAR = /^extension\/server\/plugins\/[^/]+\.jar$/
+
+function javaHome() {
+  for (const year of JAVA_WEB_YEARS) {
+    const file = path.join(ROOT, '.cache', year, 'java-home')
+    const home = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim() : ''
+    if (home && fs.existsSync(path.join(home, 'bin', 'javac'))) return home
+  }
+  throw new Error(`No JDK of a java-web season to compile the language server's patched classes. Run \`pnpm fetch-deps --year ${JAVA_WEB_YEARS[0]}\` first.`)
+}
+
+// Replaces the classes of the language server's core bundle that patches/jdtls/ changes, compiled from JDT LS's
+// sources at the commit the bundle names (Eclipse-SourceReferences), so a new release needs only the patch to apply
+function patchLanguageServer(files) {
+  const entry = Object.keys(files).find((name) => JDTLS_CORE.test(name))
+  if (!entry) throw new Error('The vsix has no org.eclipse.jdt.ls.core bundle')
+  const jar = unzipSync(files[entry])
+  const manifest = new TextDecoder().decode(jar['META-INF/MANIFEST.MF']).replace(/\r?\n /g, '')
+  const commit = /^Eclipse-SourceReferences:.*;commitId=([0-9a-f]{40})/m.exec(manifest)?.[1]
+  if (!commit) throw new Error(`${entry} names no source commit`)
+  const patches = patchesOf('jdtls')
+  const changed = [...new Set(patches.flatMap((patch) => [...fs.readFileSync(patch, 'utf8').matchAll(/^\+\+\+ b\/(.+\.java)$/gm)].map((m) => m[1])))]
+  const repo = path.join(WORK, 'jdtls')
+  checkout('jdtls', repo, 'https://github.com/eclipse-jdtls/eclipse.jdt.ls.git', commit, changed.map((file) => `/${file}`))
+
+  const work = path.join(WORK, 'jdtls-build')
+  const plugins = path.join(work, 'plugins')
+  const out = path.join(work, 'classes')
+  fs.rmSync(work, { recursive: true, force: true })
+  fs.mkdirSync(plugins, { recursive: true })
+  try {
+    const classpath = Object.entries(files)
+      .filter(([name]) => PLUGIN_JAR.test(name))
+      .map(([name, bytes]) => {
+        const file = path.join(plugins, path.basename(name))
+        fs.writeFileSync(file, bytes)
+        return file
+      })
+    // As the season's Java code: string concatenation links on first use, about 0.2 ms a site on java-web
+    // The class path of every plugin is too long for a Windows command line
+    const args = path.join(work, 'javac.args')
+    const quote = (arg) => `"${arg.replaceAll('\\', '\\\\')}"`
+    fs.writeFileSync(args, ['-cp', classpath.join(path.delimiter), ...changed.map((file) => path.join(repo, file))].map(quote).join('\n'))
+    execFileSync(path.join(javaHome(), 'bin', 'javac'), ['-J-Xmx512m', '--release', '21', '-XDstringConcat=inline', '-encoding', 'UTF-8', '-g', '-nowarn', '-proc:none', '-d', out, `@${args}`], { stdio: 'inherit' })
+    // A class and its nested classes, all of which javac wrote again
+    const ofChanged = changed.map((file) => file.replace(/^.*?\/src\//, '').replace(/\.java$/, ''))
+    const replaced = (name) => ofChanged.some((cls) => name === `${cls}.class` || (name.startsWith(`${cls}$`) && name.endsWith('.class')))
+    const result = Object.fromEntries(Object.entries(jar).filter(([name]) => !replaced(name)))
+    for (const file of fs.readdirSync(out, { recursive: true })) {
+      const name = file.split(path.sep).join('/')
+      if (name.endsWith('.class')) result[name] = fs.readFileSync(path.join(out, file))
+    }
+    files[entry] = zipSync(result, { level: 9, mtime: new Date(1980, 0, 1) })
+    console.log(`vscode-java language server: ${changed.length} patched source files in ${path.basename(entry)}`)
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true })
+  }
 }
 
 async function vsix({ version, vsix: url, vsixSha256 }, name) {
@@ -204,6 +270,7 @@ async function buildExtension(name) {
   const out = path.join(OUT, name)
   sources(name, repo)
   const files = await vsix(extension, name)
+  if (name === 'java') patchLanguageServer(files)
   fs.rmSync(out, { recursive: true, force: true })
   await bundle(name, path.join(repo, 'src'), out)
   for (const [entry, bytes] of Object.entries(files)) {

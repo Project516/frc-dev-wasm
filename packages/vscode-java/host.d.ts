@@ -58,4 +58,7 @@ export interface JavaHost {
   // with them (set by the Java extension once its client exists)
   serverDiagnostics(): string[]
   clientDiagnostics?: () => Promise<unknown>
+  // For tests: the delegate commands of the extensions' server bundles that are not client commands (set by the Java
+  // extension once its client exists)
+  missingDelegateCommands?: () => Promise<string[]>
 }

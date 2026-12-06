@@ -181,14 +181,24 @@ async function bundle(name, src, out) {
   if (problems.length > 0) throw new Error(problems.join('\n'))
 }
 
-// The manifest for the browser: its entry, and the settings the browser needs as defaults
-function manifest(text, settings) {
-  const m = JSON.parse(text)
+// The manifest for the browser: its entry, the settings the browser needs as defaults, and the delegate commands of its
+// language server bundles, which the client registers when the server leaves them out (patches/java)
+function manifest(files, settings) {
+  const m = JSON.parse(new TextDecoder().decode(files['extension/package.json']))
   delete m.main
   delete m.type
   m.browser = `./${MAIN}`
   if (Object.keys(settings).length) m.contributes.configurationDefaults = { ...m.contributes.configurationDefaults, ...settings }
+  const commands = (m.contributes.javaExtensions ?? []).flatMap((jar) => delegateCommands(files[path.posix.join('extension', jar)]))
+  if (commands.length) m.frcDevWasmDelegateCommands = commands
   return JSON.stringify(m, null, 2)
+}
+
+// The command ids of a bundle's org.eclipse.jdt.ls.core.delegateCommandHandler extensions
+function delegateCommands(jar) {
+  const xml = new TextDecoder().decode(unzipSync(jar, { filter: (file) => file.name === 'plugin.xml' })['plugin.xml'])
+  const handlers = xml.match(/<extension\b[^>]*\bpoint="org\.eclipse\.jdt\.ls\.core\.delegateCommandHandler"[\s\S]*?<\/extension>/g) ?? []
+  return handlers.flatMap((handler) => [...handler.matchAll(/<command\s+id="([^"]+)"/g)].map((match) => match[1]))
 }
 
 // What java-web needs to list a folder under /app/: its names, with a slash after each folder, as `ls -p` prints them
@@ -213,7 +223,7 @@ async function buildExtension(name) {
     fs.mkdirSync(path.join(out, path.dirname(file)), { recursive: true })
     fs.writeFileSync(path.join(out, file), bytes)
   }
-  fs.writeFileSync(path.join(out, 'package.json'), manifest(new TextDecoder().decode(files['extension/package.json']), extension.settings))
+  fs.writeFileSync(path.join(out, 'package.json'), manifest(files, extension.settings))
   const list = fs
     .readdirSync(out, { recursive: true, withFileTypes: true })
     .filter((e) => e.isFile())

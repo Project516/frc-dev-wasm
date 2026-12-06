@@ -1,5 +1,5 @@
 diff --git a/src/extension.ts b/src/extension.ts
-index 7cbed65..85068e9 100644
+index 7cbed65..8599538 100644
 --- a/src/extension.ts
 +++ b/src/extension.ts
 @@ -9,7 +9,7 @@ import * as path from 'path';
@@ -37,7 +37,7 @@ index 7cbed65..85068e9 100644
  						didChangeConfiguration: async () => {
  							await standardClient.getClient().sendNotification(DidChangeConfigurationNotification.type, {
  								settings: {
-@@ -425,6 +436,27 @@ export async function activate(context: ExtensionContext): Promise<ExtensionAPI>
+@@ -425,6 +436,32 @@ export async function activate(context: ExtensionContext): Promise<ExtensionAPI>
  			};
  
  			apiManager.initialize(requirements, serverMode);
@@ -61,11 +61,16 @@ index 7cbed65..85068e9 100644
 +					request
 +				};
 +			};
++			// The delegate commands of the extensions' server bundles that are not client commands, for a test
++			(globalThis as any).frcDevWasmJava.missingDelegateCommands = async () => {
++				const registered = new Set(await commands.getCommands(true));
++				return extensions.all.flatMap((extension) => extension.packageJSON.frcDevWasmDelegateCommands ?? []).filter((command) => !registered.has(command));
++			};
 +			(globalThis as any).frcDevWasmJava.onProjectChanged(async () => standardClient.getClient()?.sendNotification(DidChangeConfigurationNotification.type, { settings: { java: await getJavaConfig(requirements.java_home) } }));
  			registerCodeCompletionTelemetryListener();
  			resolve(apiManager.getApiInstance());
  			// the promise is resolved
-@@ -875,6 +907,7 @@ async function cleanWorkspace(workspacePath, force?: boolean) {
+@@ -875,6 +912,7 @@ async function cleanWorkspace(workspacePath, force?: boolean) {
  	ensureExists(workspacePath);
  	const file = path.join(workspacePath, cleanWorkspaceFileName);
  	fs.closeSync(fs.openSync(file, 'w'));
@@ -147,7 +152,7 @@ index cedb881..11c6015 100644
  import { getRuntime, getSources, JAVAC_FILENAME, JAVA_FILENAME } from 'jdk-utils';
  import * as path from 'path';
 diff --git a/src/standardLanguageClient.ts b/src/standardLanguageClient.ts
-index 7a0aae0..97a8c0c 100644
+index 7a0aae0..a918c66 100644
 --- a/src/standardLanguageClient.ts
 +++ b/src/standardLanguageClient.ts
 @@ -3,7 +3,7 @@
@@ -155,7 +160,7 @@ index 7a0aae0..97a8c0c 100644
  import * as path from 'path';
  import { CancellationToken, CodeActionKind, commands, ConfigurationTarget, DocumentSelector, EventEmitter, ExtensionContext, extensions, languages, Location, ProgressLocation, TextEditor, Uri, ViewColumn, window, workspace, WorkspaceConfiguration } from "vscode";
 -import { ConfigurationParams, ConfigurationRequest, LanguageClientOptions, Location as LSLocation, MessageType, Position as LSPosition, TextDocumentPositionParams, WorkspaceEdit, StaticFeature, ClientCapabilities, FeatureState, TelemetryEventNotification } from "vscode-languageclient";
-+import { ConfigurationParams, ConfigurationRequest, DidChangeWatchedFilesNotification, LanguageClientOptions, RegistrationRequest, Location as LSLocation, MessageType, Position as LSPosition, TextDocumentPositionParams, WorkspaceEdit, StaticFeature, ClientCapabilities, FeatureState, TelemetryEventNotification } from "vscode-languageclient";
++import { ConfigurationParams, ConfigurationRequest, DidChangeWatchedFilesNotification, ExecuteCommandRequest, LanguageClientOptions, RegistrationRequest, Location as LSLocation, MessageType, Position as LSPosition, TextDocumentPositionParams, WorkspaceEdit, StaticFeature, ClientCapabilities, FeatureState, TelemetryEventNotification } from "vscode-languageclient";
  import { LanguageClient, StreamInfo } from "vscode-languageclient/node";
  import { apiManager } from "./apiManager";
  import * as buildPath from './buildpath';
@@ -168,14 +173,22 @@ index 7a0aae0..97a8c0c 100644
  import * as refactorAction from './refactorAction';
  import { getJdkUrl, RequirementsData } from "./requirements";
  import { serverStatus, ServerStatusKind } from "./serverStatus";
-@@ -186,6 +186,17 @@ export class StandardLanguageClient {
+@@ -186,6 +186,25 @@ export class StandardLanguageClient {
  			}
  		});
  
-+		// JDT LS registers its file watchers once its first build has ended, after the project's libraries are on its
-+		// classpath, and sends no classpath update for them. An open file it checked before that is checked again.
 +		this.languageClient.onRequest(RegistrationRequest.type, async (params) => {
++			// JDT LS lists its delegate commands for the client once. A bundle that starts later adds its commands on the
++			// server only, so the commands of every bundle (from the manifests) that are not client commands yet go in too.
++			for (const registration of params.registrations.filter((r) => r.method === ExecuteCommandRequest.method)) {
++				const listed: string[] = registration.registerOptions?.commands ?? [];
++				const known = new Set([...await commands.getCommands(true), ...listed]);
++				const missing = new Set(extensions.all.flatMap((extension) => extension.packageJSON.frcDevWasmDelegateCommands ?? []).filter((command) => !known.has(command)));
++				registration.registerOptions = { ...registration.registerOptions, commands: [...listed, ...missing] };
++			}
 +			await (this.languageClient as any).handleRegistrationRequest(params);
++			// JDT LS registers its file watchers once its first build has ended, after the project's libraries are on its
++			// classpath, and sends no classpath update for them. An open file it checked before that is checked again.
 +			if (params.registrations.some((registration) => registration.method === DidChangeWatchedFilesNotification.method)) {
 +				for (const document of workspace.textDocuments.filter((doc) => doc.languageId === 'java' && doc.uri.scheme === 'file')) {
 +					this.languageClient.sendNotification(ValidateDocumentNotification.type, { textDocument: { uri: this.languageClient.code2ProtocolConverter.asUri(document.uri) } });
@@ -186,7 +199,7 @@ index 7a0aae0..97a8c0c 100644
  		this.languageClient.onNotification(ProgressNotification.type, (progress) => {
  			progress.complete = progress.value.kind === ProgressKind.end;
  			serverTasks.updateServerTask(progress);
-@@ -195,6 +206,11 @@ export class StandardLanguageClient {
+@@ -195,6 +214,11 @@ export class StandardLanguageClient {
  			switch (notification.eventType) {
  				case EventType.classpathUpdated:
  					apiManager.fireDidClasspathUpdate(Uri.parse(notification.data));

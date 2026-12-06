@@ -150,6 +150,13 @@ try {
   // A file added after the language server started reaches it through the file watcher, not the copy made at start
   await page.locator('.statusbar-item', { hasText: /Java: Ready/ }).first().waitFor({ timeout: 420_000 })
   check('the Java language server starts', true, `${seconds(turnedOn)} after turning it on`)
+  // The server lists its delegate commands for the client once, sometimes before the debugger's and Project Manager's bundles have started
+  let missingCommands
+  for (const start = Date.now(); Date.now() - start < 30_000; await page.waitForTimeout(500)) {
+    missingCommands = await page.evaluate(async () => (await globalThis.frcDevWasmJava.missingDelegateCommands?.()) ?? ['(the Java extension set no missingDelegateCommands)'])
+    if (missingCommands.length === 0) break
+  }
+  check('every delegate command of the Java extensions is a client command', missingCommands.length === 0, missingCommands.join(', '))
   // `code` opens it directly: Quick Open's file index can take over a minute to list a new file
   await shell(`d=$(echo src/main/java/*/robot) && (grep -m1 '^package' $d/Robot.java; printf '%s\\n' ${CHECK_LINES.map((line) => `'${line}'`).join(' ')}) > $d/JavaLanguageCheck.java && code $d/JavaLanguageCheck.java`)
   await page.locator('.tab.active', { hasText: 'JavaLanguageCheck.java' }).waitFor({ timeout: 30_000 })

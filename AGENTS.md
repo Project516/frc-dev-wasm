@@ -316,6 +316,10 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   are in the VM, and vscode-java names the file of each didOpen, didSave and watched-file event first (`refreshFile`), so the
   server never reads a file before its copy. `onProjectChanged` sends new settings when
   build.gradle or a vendordep changes. The fs shim answers for `/jdk`, which `java.jdt.ls.java.home` defaults to.
+  JDT LS lists its delegate commands for the client once, and a bundle that starts later in the VM (the debugger's,
+  Project Manager's) adds its commands on the server only. `build.mjs` writes the commands of each extension's bundles
+  (their `plugin.xml`) into its manifest as `frcDevWasmDelegateCommands`, and the client registers those the server's
+  list leaves out.
   The server runs no annotation processors. A build writes what they generate (the `.java` files of the compile's jar) to
   `build/generated/sources/annotationProcessor/java/main` as Gradle does (`apps/ide/src/frc/generatedSources.ts`), and the
   host adds that folder to `sourcePaths` and its watchers once it exists, so errors on generated classes (AdvantageKit's
@@ -354,9 +358,7 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   autobuild off (`hot-code-replace.patch`): redefineClasses waits at most 10 seconds for the build of the saved file. It first waits for
   a save in progress: VS Code writes the file only after the server answers willSaveWaitUntil or 1.5 seconds pass, and the
   replace goes to the server over the debug connection, not after the save's didSave. The workbench names the files it is saving
-  (`frcDevWasmJava.pendingSaves`), since VS Code skips the will-save listeners after one that times out. The build goes
-  through `java.execute.workspaceCommand`, since the server registers its commands with the client once, sometimes
-  before it has read the debugger's. Only method bodies can change, since java-web adds no methods or fields. As on the desktop, the
+  (`frcDevWasmJava.pendingSaves`), since VS Code skips the will-save listeners after one that times out. Only method bodies can change, since java-web adds no methods or fields. As on the desktop, the
   new class is ecj's build output and the running one javac's, so java-debug may report obsolete methods, and a class
   with lambdas is refused (ecj names them `lambda$0`, javac `lambda$main$0`). Each java-web agent
   feature is checked by `test:java-debug`.

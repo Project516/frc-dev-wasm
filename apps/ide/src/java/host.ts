@@ -249,7 +249,7 @@ export function createJavaHost(api: typeof vscode, services: FrcServices, year: 
         jar: appPath(new URL(`${year}/frcdevwasm-jdtls.jar`, RUNTIME)),
         server: launcher.replace(/\/plugins\/[^/]+$/, ''),
         launcher,
-        properties: [...request.args.filter((arg) => arg.startsWith('-D')).map((arg) => arg.slice(2)), ...addOpens(request.args), ...PLATFORM_PROPERTIES],
+        properties: [...request.args.filter((arg) => arg.startsWith('-D')).map((arg) => arg.slice(2)), ...addOpens(request.args), ...PLATFORM_PROPERTIES, ...(localStorage.getItem(TRACE_KEY) === null ? [] : ['log.level=ALL'])],
         // The configuration folder is rewritten at every start. The data folder keeps the language server's index of the
         // project and the JDK between visits.
         args: ['-configuration', '/tmp/jdtls-configuration', '-data', data],

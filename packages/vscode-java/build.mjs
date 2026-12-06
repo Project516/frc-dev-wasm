@@ -111,11 +111,12 @@ const sources = (name, repo) => checkout(name, repo, EXTENSIONS[name].repo, EXTE
 const JDTLS_CORE = /^extension\/server\/plugins\/org\.eclipse\.jdt\.ls\.core_[^/]+\.jar$/
 const PLUGIN_JAR = /^extension\/server\/plugins\/[^/]+\.jar$/
 
-function javaHome() {
+function javac() {
+  const name = process.platform === 'win32' ? 'javac.exe' : 'javac'
   for (const year of JAVA_WEB_YEARS) {
     const file = path.join(ROOT, '.cache', year, 'java-home')
     const home = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim() : ''
-    if (home && fs.existsSync(path.join(home, 'bin', 'javac'))) return home
+    if (home && fs.existsSync(path.join(home, 'bin', name))) return path.join(home, 'bin', name)
   }
   throw new Error(`No JDK of a java-web season to compile the language server's patched classes. Run \`pnpm fetch-deps --year ${JAVA_WEB_YEARS[0]}\` first.`)
 }
@@ -147,12 +148,12 @@ function patchLanguageServer(files) {
         fs.writeFileSync(file, bytes)
         return file
       })
-    // As the season's Java code: string concatenation links on first use, about 0.2 ms a site on java-web
     // The class path of every plugin is too long for a Windows command line
     const args = path.join(work, 'javac.args')
     const quote = (arg) => `"${arg.replaceAll('\\', '\\\\')}"`
     fs.writeFileSync(args, ['-cp', classpath.join(path.delimiter), ...changed.map((file) => path.join(repo, file))].map(quote).join('\n'))
-    execFileSync(path.join(javaHome(), 'bin', 'javac'), ['-J-Xmx512m', '--release', '21', '-XDstringConcat=inline', '-encoding', 'UTF-8', '-g', '-nowarn', '-proc:none', '-d', out, `@${args}`], { stdio: 'inherit' })
+    // As the season's Java code: string concatenation links on first use, about 0.2 ms a site on java-web
+    execFileSync(javac(), ['-J-Xmx512m', '--release', '21', '-XDstringConcat=inline', '-encoding', 'UTF-8', '-g', '-nowarn', '-proc:none', '-d', out, `@${args}`], { stdio: 'inherit' })
     // A class and its nested classes, all of which javac wrote again
     const ofChanged = changed.map((file) => file.replace(/^.*?\/src\//, '').replace(/\.java$/, ''))
     const replaced = (name) => ofChanged.some((cls) => name === `${cls}.class` || (name.startsWith(`${cls}$`) && name.endsWith('.class')))

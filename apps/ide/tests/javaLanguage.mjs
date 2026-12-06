@@ -220,13 +220,14 @@ try {
     try {
       await addImportAndSave()
       console.log(`PROBE defaults: ${sent} requests sent, unused import kept: ${/java\.util\.List/.test(await text())}`)
-      await shell(`jq '. + {"java.saveActions.organizeImports": true}' .vscode/settings.json > s.tmp && cat s.tmp > .vscode/settings.json && cat .vscode/settings.json`)
-      console.log(`PROBE settings: ${(await shellScreen()).slice(-400)}`)
+      await shell(`mkdir -p .vscode && { [ -f .vscode/settings.json ] || echo '{}' > .vscode/settings.json; } && jq '. + {"java.saveActions.organizeImports": true}' .vscode/settings.json > s.tmp && cat s.tmp > .vscode/settings.json && cat .vscode/settings.json`)
+      console.log(`PROBE settings: ${(await shellScreen()).trimEnd().slice(-300)}`)
       await page.waitForTimeout(5_000)
       const before = sent
       await addImportAndSave()
-      const after = await text()
-      console.log(`PROBE organize imports on: ${sent - before} requests sent, unused import removed: ${!/java\.util\.List/.test(after)}, Rotation2d import kept: ${/import org\.wpilib\.math\.geometry\.Rotation2d/.test(after)}`)
+      const count = sent - before
+      await shell('f=$(echo src/main/java/*/robot/JavaLanguageCheck.java) && echo "List $(grep -c java.util.List $f) Rotation2d $(grep -c "import org.wpilib.math.geometry.Rotation2d" $f)"')
+      console.log(`PROBE organize imports on: ${count} requests sent, file: ${(await shellScreen()).trimEnd().split('\n').filter((l) => /^List \d/.test(l.trim())).pop()}`)
     } catch (error) {
       console.log(`PROBE failed: ${error}`)
     }

@@ -314,7 +314,9 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   written to the VM's `/str/`. The VM keeps the project's `.java` files at their workbench path: a copy at start, then
   the file watcher's changes through the native `Launcher.files`. A message to the server waits until the copies started before it
   are in the VM, and vscode-java names the file of each didOpen, didSave and watched-file event first (`refreshFile`), so the
-  server never reads a file before its copy. `onProjectChanged` sends new settings when
+  server never reads a file before its copy. vscode-java sends willSaveWaitUntil only while organize imports or a cleanup
+  runs on save (a patch): the server has no other save edits, and a busy one can take longer than the 1.5 s that VS Code
+  waits for a save participant. `onProjectChanged` sends new settings when
   build.gradle or a vendordep changes. The fs shim answers for `/jdk`, which `java.jdt.ls.java.home` defaults to.
   JDT LS lists its delegate commands for the client once, and a bundle that starts later in the VM (the debugger's,
   Project Manager's) adds its commands on the server only. `build.mjs` writes the commands of each extension's bundles

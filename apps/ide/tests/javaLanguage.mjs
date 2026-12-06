@@ -1,7 +1,7 @@
 // Turns on Java language support (the Red Hat and Project Manager extensions, with the Eclipse JDT language server on
 // java-web) in a WPILib 2027 project and checks it: a type error in a new file shows in the Problems view, completion
-// on a WPILib object, hover with the javadoc of WPILib's sources, and go to definition into them. It needs the builds
-// of test:2027 and `pnpm build:vscode-java`, and skips with a message when one is missing.
+// on a WPILib object, hover with the javadoc of WPILib's sources, go to definition into them, and organize imports on
+// save. It needs the builds of test:2027 and `pnpm build:vscode-java`, and skips with a message when one is missing.
 // Then it builds a project with a class that an annotation processor (Epilogue) generates, and checks that the language
 // server stops reporting the class once the build has written it to build/generated, and that Java: Clean Java Language
 // Server Workspace deletes the server's data folder and the server starts again.
@@ -202,6 +202,23 @@ try {
   await page.locator('.tab', { hasText: /Rotation2d\.(java|class)/ }).first().waitFor({ timeout: 60_000 })
   check('go to definition opens the WPILib class', true)
   await page.screenshot({ path: join(results, 'java-language.png') })
+
+  // Organize imports on save: vscode-java asks the server for save edits only when a save action is on. The setting
+  // reaches the client when the workbench notices the file, so a save before that is tried again.
+  await shell(`sed -i '1s/{/{ "java.saveActions.organizeImports": true,/' .vscode/settings.json`)
+  const editorText = () => page.locator('.editor-instance .monaco-editor:visible .view-lines').first().innerText()
+  let organized = false
+  for (let attempt = 0; attempt < 3 && !organized; attempt++) {
+    await page.locator('.tab', { hasText: 'JavaLanguageCheck.java' }).first().click()
+    await page.locator('.editor-instance .monaco-editor:visible').first().click()
+    await goToLine(2)
+    await page.keyboard.press('End')
+    await page.keyboard.insertText('\nimport java.util.List;')
+    await page.keyboard.press('Control+S')
+    for (let i = 0; i < 30 && /java\.util\.List/.test(await editorText()); i++) await page.waitForTimeout(500)
+    organized = !/java\.util\.List/.test(await editorText())
+  }
+  check('organize imports on save removes an unused import', organized && /geometry\.Rotation2d;/.test(await editorText()))
 
   if (process.env.JAVA_RELOAD) {
     const reloaded = Date.now()

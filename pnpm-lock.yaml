@@ -189,8 +189,8 @@ importers:
         specifier: 132.0.0
         version: 132.0.0
       fflate:
-        specifier: 0.8.3
-        version: 0.8.3
+        specifier: 0.8.4
+        version: 0.8.4
 
   apps/ide:
     dependencies:
@@ -375,8 +375,8 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
       fflate:
-        specifier: 0.8.3
-        version: 0.8.3
+        specifier: 0.8.4
+        version: 0.8.4
       isomorphic-git:
         specifier: 1.45.3
         version: 1.45.3
@@ -417,8 +417,8 @@ importers:
   packages/runtime:
     dependencies:
       fflate:
-        specifier: 0.8.3
-        version: 0.8.3
+        specifier: 0.8.4
+        version: 0.8.4
     devDependencies:
       '@ntcore-ts/client':
         specifier: 2.0.0
@@ -439,8 +439,8 @@ importers:
         specifier: 2.11.4
         version: 2.11.4(preact@11.3.0)
       fflate:
-        specifier: 0.8.3
-        version: 0.8.3
+        specifier: 0.8.4
+        version: 0.8.4
       preact:
         specifier: 11.3.0
         version: 11.3.0
@@ -547,8 +547,8 @@ importers:
         version: 1.0.1
     devDependencies:
       fflate:
-        specifier: 0.8.3
-        version: 0.8.3
+        specifier: 0.8.4
+        version: 0.8.4
       rolldown:
         specifier: 1.4.0
         version: 1.4.0
@@ -584,8 +584,8 @@ importers:
         version: 0.6.2
     devDependencies:
       fflate:
-        specifier: 0.8.3
-        version: 0.8.3
+        specifier: 0.8.4
+        version: 0.8.4
       rolldown:
         specifier: 1.4.0
         version: 1.4.0
@@ -1398,8 +1398,8 @@ packages:
       picomatch:
         optional: true
 
-  fflate@0.8.3:
-    resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
+  fflate@0.8.4:
+    resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
 
   file-type@21.3.2:
     resolution: {integrity: sha512-DLkUvGwep3poOV2wpzbHCOnSKGk1LzyXTv+aHFgN2VFl96wnp8YA9YjO2qPzg5PuL8q/SW9Pdi6WTkYOIh995w==}
@@ -2723,7 +2723,7 @@ snapshots:
     optionalDependencies:
       picomatch: 4.0.7
 
-  fflate@0.8.3: {}
+  fflate@0.8.4: {}
 
   file-type@21.3.2:
     dependencies:

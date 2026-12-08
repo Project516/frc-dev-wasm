@@ -22,7 +22,7 @@
     "test:advantagescope": "node test/advantagescope.mjs"
   },
   "dependencies": {
-    "fflate": "0.8.3"
+    "fflate": "0.8.4"
   },
   "devDependencies": {
     "@ntcore-ts/client": "2.0.0",

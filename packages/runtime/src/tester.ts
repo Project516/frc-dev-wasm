@@ -11,7 +11,7 @@ export interface TestRunOptions {
   testJar: Uint8Array;
   /** The test JVM's jars from `resolveTestJars`. */
   jars: VendorJar[];
-  /** CheerpJ paths of jars the site serves, such as WPILib vendordeps. */
+  /** JVM paths of jars the site serves, such as WPILib vendordeps. */
   classpath?: string[];
   /** Names of the classes JUnit starts from, see `testClassNames`. */
   classes: string[];
@@ -53,8 +53,7 @@ export class TestRun {
     const jvm = await Jvm.create({
       loader: assets.jvmLoader,
       javaProperties: [`user.dir=${TEST_DIR}`, ...(ROBOT_JVM_PROPERTIES[assets.year] ?? []), ...properties],
-      // CheerpJ ends each chunk with its line break, java-web does not
-      onOutput: (text) => options.onOutput(text.replace(/\n$/, '')),
+      onOutput: options.onOutput,
     });
     let classpath: string[];
     try {

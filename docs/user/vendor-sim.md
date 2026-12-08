@@ -5,7 +5,7 @@ Impl classes through the `impls.txt` index in the tools jar. Each native method 
 same name in a handwritten Impl class when one exists, and otherwise returns a default. This page
 lists what the Impl classes emulate and where they approximate. The desktop vendor libraries run
 device firmware in a native sim library. Here the firmware is Java in
-`packages/java/shim/src/dev/project516/frcdevwasm/shim/vendor`.
+`packages/java/shim-2027/src/dev/project516/frcdevwasm/shim/vendor`.
 
 ## Time
 

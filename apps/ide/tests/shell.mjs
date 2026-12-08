@@ -201,7 +201,7 @@ check('gradlew inside $( ) is captured', r.out, 'BUILD SUCCESSFUL\n')
 r = await g.sh('./gradlew build; echo status $?')
 check('the status of gradlew', r.out.endsWith('status 0\n'), true)
 
-// The WPILib extension's simulate runs simulateExternalJavaRelease (simulateExternalJava in 2027) and reads what it writes
+// The WPILib extension's simulate runs simulateExternalJava and reads what it writes
 const written = new Map()
 const simApi = {
   Uri: { file: (path) => ({ path }) },
@@ -216,22 +216,8 @@ const simServices = {
   })
 }
 const sim = createHarness({ tree: { '/workspace/MyRobot/gradlew': '#!/bin/sh\n' }, cwd: '/workspace/MyRobot', gradle: simServices, api: simApi })
-r = await sim.sh('./gradlew simulateExternalJavaRelease -Dorg.gradle.java.home="/jdk"')
-check('simulateExternalJavaRelease builds, then writes the simulation file as GradleRIO does', [r.status, JSON.parse(written.get('/workspace/MyRobot/build/sim/release_java.json') ?? 'null')], [
-  0,
-  [
-    {
-      type: 'java',
-      name: 'jar (in project MyRobot)',
-      extensions: [{ name: 'Sim GUI', libName: '/workspace/MyRobot/build/jni/release/libhalsim_gui.so', defaultEnabled: true }],
-      environment: { HALSIMWS_HOST: '10.0.0.2' },
-      libraryDir: '/workspace/MyRobot/build/jni/release',
-      mainClassName: 'frc.robot.Main'
-    }
-  ]
-])
 r = await sim.sh('./gradlew simulateExternalJava')
-check('simulateExternalJava (2027) writes java.json with the run task and its debug port', [r.status, JSON.parse(written.get('/workspace/MyRobot/build/sim/java.json') ?? 'null')], [
+check('simulateExternalJava writes java.json with the run task and its debug port', [r.status, JSON.parse(written.get('/workspace/MyRobot/build/sim/java.json') ?? 'null')], [
   0,
   [
     {
@@ -248,6 +234,8 @@ check('simulateExternalJava (2027) writes java.json with the run task and its de
 ])
 r = await sim.sh('./gradlew simulateExternalJava -PhwSim')
 check('hardware simulation says why it cannot run', [r.status, r.out.includes('real hardware')], [1, true])
+r = await sim.sh('./gradlew simulateJava')
+check('simulateJava says it was removed and to use run', [r.status, r.out.includes('Use run instead')], [1, true])
 r = await sim.sh('./gradlew deploy')
 check('deploy says why it cannot run', [r.status, r.out.includes('roboRIO')], [1, true])
 

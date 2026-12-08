@@ -12,12 +12,12 @@ built=$(cat "$dist/.commit" 2>/dev/null || echo unknown)
 case "$head" in *-dirty) echo "the working tree has uncommitted changes" >&2; exit 1;; esac
 
 years=$(cd "$root" && node -e "import('./packages/runtime/src/years.ts').then((m) => console.log(m.WPILIB_YEARS.join(' ')))")
-java_web_years=$(cd "$root" && node -e "import('./packages/runtime/src/years.ts').then((m) => console.log(m.WPILIB_YEARS.filter((y) => m.JAVA_WEB_YEARS.includes(y)).join(' ')))")
-java_web_files=$([ -z "$java_web_years" ] || { echo runtime/java-web/java-web.js runtime/java-web/java-web-worker.js runtime/java-web/boot.pack runtime/java-web/jdk/image.jar runtime/java-web/jdk/app.pack runtime/java-web/jdk/javac.pack \
-  runtime/vscode-java/java/dist/browser/extension.js runtime/vscode-java/java-dependency/dist/browser/extension.js runtime/vscode-java/java-debug/dist/browser/extension.js runtime/vscode-java/java/server/plugins/java-web.list runtime/vscode-java/java-debug/server/java-web.list; for year in $java_web_years; do echo runtime/$year/frcdevwasm-jdtls.jar; done; })
+java_web_files="runtime/java-web/java-web.js runtime/java-web/java-web-worker.js runtime/java-web/boot.pack runtime/java-web/jdk/image.jar runtime/java-web/jdk/app.pack runtime/java-web/jdk/javac.pack
+  runtime/vscode-java/java/dist/browser/extension.js runtime/vscode-java/java-dependency/dist/browser/extension.js runtime/vscode-java/java-debug/dist/browser/extension.js runtime/vscode-java/java/server/plugins/java-web.list runtime/vscode-java/java-debug/server/java-web.list
+  $(for year in $years; do echo runtime/$year/frcdevwasm-jdtls.jar; done)"
 season_files=$(for year in $years; do echo "runtime/$year/manifest.json runtime/$year/frcdevwasm-shim.jar runtime/$year/frcdevwasm-tools.jar runtime/$year/vscode-wpilib/dist/browser/extension.js runtime/$year/tools/elastic/index.html"; for tool in glass outlineviewer datalogtool sysid simgui; do echo "runtime/$year/tools/$tool/index.wasm"; done; done)
 for file in $season_files $java_web_files runtime/terminal/coreutils.wasm runtime/git/git.wasm runtime/vscode-git/git/dist/browser/extension.js \
-  runtime/tools/advantagescope/index.html runtime/tools/robotbuilder/RobotBuilder.jar runtime/tools/smartdashboard/SmartDashboard.jar; do
+  runtime/tools/advantagescope/index.html; do
   [ -s "$dist/$file" ] || { echo "apps/ide/dist/$file is missing; run pnpm build:all" >&2; exit 1; }
 done
 

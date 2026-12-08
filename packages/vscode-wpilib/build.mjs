@@ -13,12 +13,6 @@ import { WPILIB_YEARS } from '../runtime/src/years.ts'
 
 // The vscode-wpilib release of each season: version of its tag, commit and the sha256 of its vsix.
 const SEASONS = {
-  2026: {
-    version: '2026.2.1',
-    commit: 'ee754c0f8bf541a11e2e946f6180d7df6a6ba895',
-    vsixSha256: '423f421d093c38366220b1846e105d065e702e901ff51b186bb6af613e27b3b6',
-    shims: { glob: 'glob.js' }
-  },
   2027: {
     version: '2027.1.1-beta-1',
     commit: 'a12a671108b2c6d75a4ba50bde9ee5a04052b116',

@@ -11,10 +11,7 @@ export interface ProjectTemplate {
   description: string;
   tags: string[];
   gradlebase: string;
-  /** The Main class of a 2026 template. */
-  mainclass?: string;
-  /** The robot class of a 2027 template or example. */
-  robotclass?: string;
+  robotclass: string;
   commandversion?: number;
   extravendordeps?: string[];
   hasunittests?: boolean;
@@ -23,7 +20,6 @@ export interface ProjectTemplate {
 // What the generator does differently by season. From 2027 every project gets one shared Main.java,
 // and the commands library is a vendordep for the template's command version.
 const LAYOUTS: Record<string, { packageFrom: RegExp; robotPackage: string; deployTarget: string; sharedMain: boolean }> = {
-  '2026': { packageFrom: /edu\.wpi\.first\.wpilibj\.(?:examples|templates)\..+?(?=;|\.)/g, robotPackage: 'frc.robot', deployTarget: 'RoboRIO', sharedMain: false },
   '2027': { packageFrom: /org\.wpilib\.(?:examples|templates)\..+?(?=;|\.)/g, robotPackage: 'first.robot', deployTarget: 'Systemcore', sharedMain: true },
 };
 const deployHint = (target: string) => `Files placed in this directory will be deployed to the ${target} into the
@@ -63,7 +59,7 @@ export async function generateProject(assets: RuntimeAssets, template: ProjectTe
       files[into + rel] = /\.(java|gradle)$/.test(rel) ? encoder.encode(decoder.decode(data).replace(layout.packageFrom, robotPackage)) : data;
     }
   };
-  const robotClass = `${robotPackage}.${template.robotclass ?? template.mainclass}`;
+  const robotClass = `${robotPackage}.${template.robotclass}`;
   if (layout.sharedMain) {
     const main = decoder
       .decode(zip['Main.java'])

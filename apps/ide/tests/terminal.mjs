@@ -210,7 +210,7 @@ try {
   // A new project becomes the workspace folder, which reloads the page and starts the shell in it.
   // The project creator opens in the editor area.
   await maximizePanel(false)
-  await createProject(page, { name: 'MyRobot', base: 'Command Robot' })
+  await createProject(page, { name: 'MyRobot', base: 'Command v2 Robot' })
   await page.locator('.statusbar-item', { hasText: 'WPILib' }).first().waitFor({ timeout: 30_000 })
   await openShell()
   await expectOutput('the shell starts in the project folder', 'pwd', '/workspace/MyRobot')
@@ -244,7 +244,7 @@ try {
   await runCommand('View: Show Explorer')
   await maximizePanel(true)
   await focusTerminal()
-  await expectOutput('gradlew with no task lists the tasks', './gradlew', /Supported tasks:[\s\S]*simulateJava/)
+  await expectOutput('gradlew with no task lists the tasks', './gradlew', /Supported tasks:[\s\S]*simulateExternalJava/)
   await expectOutput('an unsupported task is explained', './gradlew deploy', /Task 'deploy' is not supported in the browser/)
   await expectOutput('gradlew build compiles the project', './gradlew build', /> Task :compileJava[\s\S]*BUILD SUCCESSFUL/, 240_000)
   await expectOutput('a build with nothing changed is up to date', './gradlew build', /> Task :compileJava[\s\S]*UP-TO-DATE[\s\S]*BUILD SUCCESSFUL/, 120_000)
@@ -262,7 +262,7 @@ try {
 
   await maximizePanel(false)
   await focusTerminal()
-  await page.keyboard.type('./gradlew simulateJava')
+  await page.keyboard.type('./gradlew run')
   await page.keyboard.press('Enter')
   await page.waitForSelector('iframe[title="Simulation GUI"]', { timeout: 300_000 })
   await maximizePanel(true)
@@ -271,7 +271,7 @@ try {
     undefined,
     { timeout: 300_000 }
   )
-  check('gradlew simulateJava streams the robot output into the shell', true)
+  check('gradlew run streams the robot output into the shell', true)
   await page.screenshot({ path: join(results, 'terminal.png') })
   await focusTerminal()
   await page.keyboard.press('Control+C')

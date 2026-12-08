@@ -2,22 +2,11 @@
 
 How robot code is compiled and run in the page, and what a maintainer gets wrong about it.
 
-## Two JVMs
+## The JVM
 
-Each season picks its JVM (`JAVA_WEB_YEARS` in `packages/runtime/src/years.ts`): CheerpJ 5.0 for 2026 and java-web
-for 2027. Both define the same globals, so `Jvm` drives either one. Swing tools (RobotBuilder, SmartDashboard) run on
-CheerpJ 4.3, because they do not open on 5.0. Both runtimes include `jdk.compiler`, so the site serves no javac.
-
-CheerpJ traps that shim code must respect:
-
-- It runs no finalizers or Cleaners. It clears weak references only sometimes and never enqueues them. Shim code
-  cannot rely on any of them to free memory.
-- `Arrays.equals` and `Arrays.mismatch` on `double[]` give wrong results when the first elements match (4.3 and
-  5.0). Shim code compares double arrays itself.
-- A directory on the classpath needs a trailing slash, and a directory under `/app/` does not work at all. Use
-  jars.
-- It needs HTTP Range support from the server. Vite's dev and preview servers have it. `python -m http.server`
-  does not.
+Every JVM is java-web, which runs Java 25 bytecode on the OpenJDK 25 class library. It offers CheerpJ's API
+(`cheerpjInit`, `cheerpjRunLibrary`, natives), so the runtime keeps those names (`cheerpj.ts`, `Jvm`). Its JDK
+includes `jdk.compiler`, so the site serves no javac.
 
 java-web traps:
 
@@ -29,6 +18,8 @@ java-web traps:
 - The JDK modules are served as `.jar` files and read with HTTP Range. Hosts such as GitHub Pages compress other
   types and then apply Range to the compressed bytes.
 - `jdk.localedata` is left out to save 26 MB, so other locales format as English.
+- It needs HTTP Range support from the server. Vite's dev and preview servers have it. `python -m http.server`
+  does not.
 
 ## Compiling
 

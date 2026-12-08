@@ -17,7 +17,7 @@ while IFS= read -r file; do
     # Text only, or tested by the checks job
     *.md | docs/* | LICENSE | renovate.json | packages/proxy/*) ;;
     # Run by hand, not in CI (scripts/ci-suites.sh)
-    apps/ide/tests/spectrum.mjs | apps/ide/tests/junitTeam.mjs | apps/ide/tests/robotbuilder.mjs | apps/ide/tests/smartdashboard.mjs | packages/runtime/test/*) ;;
+    apps/ide/tests/junitTeam.mjs | packages/runtime/test/*) ;;
     # The IDE alone: the workbench, its git, terminal and Copilot, the tools
     apps/ide/src/copilot/* | apps/ide/src/frc/terminal/*) ide=1 ;;
     # The Java language server runs on java-web; its test is in the ide group

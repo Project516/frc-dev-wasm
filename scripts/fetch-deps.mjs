@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { unzipSync, zipSync } from 'fflate';
 import { pomDependencies } from '../packages/runtime/src/pom.ts';
-import { JAVA_WEB_YEARS, WPILIB_YEARS } from '../packages/runtime/src/years.ts';
+import { WPILIB_YEARS } from '../packages/runtime/src/years.ts';
 import { patchLombok } from './patch-lombok.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -24,59 +24,6 @@ const LOMBOK = central('org.projectlombok', 'lombok', '1.18.48');
 
 // One entry per year in WPILIB_YEARS.
 const SEASONS = {
-  2026() {
-    const version = '2026.2.1';
-    const wpi = (group, artifact, sources = false) => ({ repo: FRC_MAVEN, group: `edu.wpi.first.${group}`, artifact, version, sources });
-    const tools = `${FRC_MAVEN}/edu/wpi/first/tools`;
-    return {
-      version,
-      jdk: 'jdk-17.0.20.1+1',
-      // Group prefix of the WPILib artifacts, which vendor poms depend on but the site serves itself.
-      group: 'edu.wpi.first',
-      // Mirrors what GradleRIO puts on a Java robot classpath.
-      jars: [
-        wpi('wpilibj', 'wpilibj-java'),
-        wpi('wpilibNewCommands', 'wpilibNewCommands-java'),
-        wpi('wpimath', 'wpimath-java', true),
-        wpi('wpiutil', 'wpiutil-java', true),
-        wpi('wpiunits', 'wpiunits-java'),
-        wpi('ntcore', 'ntcore-java', true),
-        wpi('hal', 'hal-java', true),
-        wpi('cscore', 'cscore-java', true),
-        wpi('cameraserver', 'cameraserver-java'),
-        wpi('apriltag', 'apriltag-java', true),
-        wpi('wpinet', 'wpinet-java', true),
-        wpi('epilogue', 'epilogue-runtime-java'),
-        { repo: FRC_MAVEN, group: 'edu.wpi.first.thirdparty.frc2025.opencv', artifact: 'opencv-java', version: '4.10.0-3' },
-        ...['ejml-simple', 'ejml-core', 'ejml-ddense', 'ejml-fdense', 'ejml-cdense', 'ejml-zdense', 'ejml-dsparse', 'ejml-fsparse'].map((a) => central('org.ejml', a, '0.44.0')),
-        ...['jackson-annotations', 'jackson-core', 'jackson-databind'].map((a) => central('com.fasterxml.jackson.core', a, '2.19.2')),
-        central('us.hebi.quickbuf', 'quickbuf-runtime', '1.4'),
-      ],
-      zips: ['templates', 'examples', 'commands'].map((name) => ({ ...wpi('wpilibj', name), ext: 'zip' })),
-      // Field images and their JSON configs, for the Sim GUI field view.
-      fieldImages: wpi('fieldImages', 'fieldImages-java'),
-      // Annotation processors that robot projects commonly declare in build.gradle.
-      processors: [wpi('epilogue', 'epilogue-processor-java'), LOMBOK],
-      // The vendor library list the WPILib VS Code extension offers (wpilibsuite/vendor-json-repo).
-      marketplace: 'https://frcmaven.wpi.edu/artifactory/vendordeps/vendordep-marketplace/2026.json',
-      // WPILib vendordeps whose jars share the WPILib version.
-      wpilibVendorJars: [wpi('romiVendordep', 'romiVendordep-java'), wpi('xrpVendordep', 'xrpVendordep-java')],
-      elastic: {
-        url: 'https://github.com/Gold872/elastic_dashboard/releases/download/v2026.1.2/Elastic-Web.zip',
-        sha256: '6865537c1e2281b73a54aba475e9fa0d30fd270cc2f2cab62b7949e3578e3f47',
-      },
-      // Project skeleton files that the WPILib VS Code extension copies into new projects.
-      vscodeWpilibTag: `v${version}`,
-      projectTemplates: /^(java|javaromi|javaxrp|shared)\/|^version\.txt$/,
-      projectVendordeps: ['wpilibNewCommands/WPILibNewCommands.json', 'romiVendordep/RomiVendordep.json', 'xrpVendordep/XRPVendordep.json'],
-      // Java Swing tools, unmodified in CheerpJ. Shared runtime/tools/ paths: only this season has them.
-      // The SmartDashboard platform jars differ only in the native libraries they bundle, and CheerpJ loads none of them.
-      swingTools: [
-        { url: `${tools}/RobotBuilder/${version}/RobotBuilder-${version}.jar`, dest: 'robotbuilder/RobotBuilder.jar' },
-        { url: `${tools}/SmartDashboard/${version}/SmartDashboard-${version}-linuxx64.jar`, dest: 'smartdashboard/SmartDashboard.jar' },
-      ],
-    };
-  },
   // The alphas of the next season
   2027() {
     const version = '2027.0.0-alpha-8';
@@ -207,7 +154,7 @@ async function download(url, dest, sha1) {
   return dest;
 }
 
-// A Temurin release such as jdk-17.0.20.1+1, for this machine.
+// A Temurin release such as jdk-25.0.4.1+1, for this machine.
 function hostJdk(release) {
   const major = release.match(/^jdk-(\d+)/)[1];
   const os = { linux: 'linux', darwin: 'mac', win32: 'windows' }[process.platform];
@@ -227,7 +174,7 @@ function findJavaHome(dir) {
   throw new Error(`no JDK found in ${dir}`);
 }
 
-// Each release unpacks to .cache/jdk/<release>, so seasons on different JDKs share the folder.
+// Each release unpacks to .cache/jdk/<release>, so seasons on different JDKs can share the folder.
 async function fetchJdk(release) {
   const jdkDir = path.join(CACHE, 'jdk');
   const marker = path.join(jdkDir, `${release}.done`);
@@ -292,7 +239,7 @@ async function mirror(season, dep, repos, index) {
   throw new Missing(`${key} not found in ${repos.join(', ')}`);
 }
 
-// Orders versions like 2026.1.2 < 2026.1.10, with prereleases (2026.1.1-rc-2) before the release.
+// Orders versions like 2027.1.2 < 2027.1.10, with prereleases (2027.1.1-rc-2) before the release.
 function compareVersions(a, b) {
   const parse = (v) => {
     const [main, pre] = v.replace(/^v/, '').split(/-(.*)/);
@@ -501,22 +448,18 @@ async function fetchSeason(year) {
       const sourcesName = path.basename(mavenUrl(jar, 'sources'));
       await download(mavenUrl(jar, 'sources'), path.join(cache, 'sources', sourcesName), true);
       // The Java language server shows these on hover and go to definition
-      if (JAVA_WEB_YEARS.includes(year)) {
-        fs.mkdirSync(path.join(runtime, 'sources'), { recursive: true });
-        fs.copyFileSync(path.join(cache, 'sources', sourcesName), path.join(runtime, 'sources', sourcesName));
-        sources.push(`sources/${sourcesName}`);
-      }
+      fs.mkdirSync(path.join(runtime, 'sources'), { recursive: true });
+      fs.copyFileSync(path.join(cache, 'sources', sourcesName), path.join(runtime, 'sources', sourcesName));
+      sources.push(`sources/${sourcesName}`);
     }
   }
   for (const zip of season.zips) {
     await download(mavenUrl(zip), path.join(runtime, 'wpilib', `${zip.artifact}.zip`), true);
   }
-  if (season.fieldImages) await download(mavenUrl(season.fieldImages), path.join(runtime, 'wpilib', 'fieldImages.jar'), true);
 
   await fetchVendorLibraries(season);
   await fetchProjectFiles(season);
   await fetchElastic(season);
-  for (const tool of season.swingTools ?? []) await download(tool.url, path.join(RUNTIME, 'tools', tool.dest), true);
 
   const provided = [...season.provided];
   fs.writeFileSync(path.join(runtime, 'manifest.json'), `${JSON.stringify({ wpilib: season.version, jdk: season.jdk, classpath, optional, provided, ...(sources.length > 0 && { sources }) }, null, 2)}\n`);

@@ -15,7 +15,6 @@ const MAX_SUGGESTIONS = 10
 const MAX_RESULTS = 8
 
 export const SOURCES: Record<string, Source> = {
-  '2026': { label: 'WPILib 2026', javadoc: `${JAVADOC}release/java/`, docs: `${DOCS}stable/` },
   '2027': { label: 'WPILib 2027 (alpha)', javadoc: `${JAVADOC}beta/java/`, docs: `${DOCS}latest/` }
 }
 

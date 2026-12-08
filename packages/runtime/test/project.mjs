@@ -40,12 +40,6 @@ const EXTRA = { romi: 'RomiVendordep.json', xrp: 'XRPVendordep.json' };
 
 // What each season's generator produces, from vscode-wpilib's generator.ts
 const SEASONS = {
-  '2026': {
-    robotPackage: 'frc/robot',
-    mainClass: (t) => (t.kind === 'template' ? `frc.robot.${t.mainclass}` : 'frc.robot.Main'),
-    commands: () => 'WPILibNewCommands.json',
-    processors: (v) => [`epilogue-processor-java-${v}.jar`, `epilogue-runtime-java-${v}.jar`],
-  },
   '2027': {
     robotPackage: 'first/robot',
     mainClass: () => 'first.Main',
@@ -183,12 +177,4 @@ test('2027: the gversion class is generated into the sources and the project fil
   const kept = await loadRobotProject(projectFiles(files), seasonAssets('2027'), 'robot');
   assert.equal(text(kept.sources['frc/robot/BuildConstants.java']), 'stale');
   assert.deepEqual(kept.generated, {});
-});
-
-test('a file that the main source set excludes is not compiled', { skip: !fs.existsSync(path.join(RUNTIME, '2026/vendor/index.json')) && 'run pnpm fetch-deps --year 2026' }, async () => {
-  const assets = seasonAssets('2026');
-  const gradle = `plugins { id "edu.wpi.first.GradleRIO" version "${assets.wpilibVersion}" }\ndef ROBOT_MAIN_CLASS = "a.Main"\nsourceSets.main.java {\n  exclude 'sim/Maple.java'\n}\n`;
-  const source = new TextEncoder().encode('class X {}\n');
-  const project = await loadRobotProject(projectFiles({ 'build.gradle': new TextEncoder().encode(gradle), 'src/main/java/a/Main.java': source, 'src/main/java/sim/Maple.java': source, 'src/main/java/sim/Other.java': source }), assets, 'robot');
-  assert.deepEqual(Object.keys(project.sources).filter((p) => p.endsWith('.java')).sort(), ['a/Main.java', 'sim/Other.java']);
 });

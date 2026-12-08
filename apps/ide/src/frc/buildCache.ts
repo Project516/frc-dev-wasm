@@ -23,13 +23,12 @@ async function sha256(parts: Uint8Array[]): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.digest('SHA-256', all))
 }
 
-// The compile driver and the JVM are served at fixed names, so their bytes go into the key. javac comes with the JVM:
-// CheerpJ is named by its loader URL, and java-web's worker changes with each release.
+// The compile driver and the JVM are served at fixed names, so their bytes go into the key. javac comes with the JVM,
+// and java-web's worker changes with each release.
 function compilerHash(assets: RuntimeAssets): Promise<Uint8Array> {
   let hash = compilerHashes.get(assets.year)
   if (!hash) {
-    const files = [assets.url('frcdevwasm-tools.jar')]
-    if (assets.jvmLoader.endsWith('/java-web.js')) files.push(new URL('java-web-worker.js', assets.jvmLoader))
+    const files = [assets.url('frcdevwasm-tools.jar'), new URL('java-web-worker.js', assets.jvmLoader)]
     hash = Promise.all(
       files.map(async (file) => {
         const res = await fetch(file)

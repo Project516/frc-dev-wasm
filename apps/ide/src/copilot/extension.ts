@@ -27,7 +27,6 @@ Answer in Markdown and keep answers short. Put code in fenced blocks with a lang
 
 // WPILib moved its packages in 2027, and models default to the 2026 names
 const SEASONS: Record<string, string> = {
-  '2026': 'This project uses WPILib 2026 and Java 17. WPILib packages are under edu.wpi.first.',
   '2027':
     'This project uses WPILib 2027, an alpha, and Java 25. WPILib packages are under org.wpilib, not edu.wpi.first, ' +
     'and many classes moved or changed since 2026.'

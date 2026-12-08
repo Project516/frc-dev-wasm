@@ -9,7 +9,7 @@ let current: FrameInput | undefined
 
 class SimGuiInput extends FrameInput {
   constructor(year: string) {
-    super('simgui', 'Simulation GUI', false)
+    super('simgui', 'Simulation GUI')
     this.frame.src = simPage(year)
   }
 

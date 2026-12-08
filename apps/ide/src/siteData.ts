@@ -4,7 +4,7 @@
 // cannot be deleted.
 const PARAM = 'clear-site-data'
 const TOKEN_KEY = 'frc-dev-wasm.clear-site-data'
-const DATABASES = ['frc-dev-wasm', 'vscode-', 'cjFS_']
+const DATABASES = ['frc-dev-wasm', 'vscode-', 'java-web', 'cjFS_']
 // vscode-resource-cache- is the webviews' resource cache
 const CACHES = ['frc-', 'vscode-resource-cache-']
 const OPFS_ENTRIES = ['frc-dev-wasm']

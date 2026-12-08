@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
-import { JAVA_WEB_YEARS, WPILIB_YEARS } from '../../../packages/runtime/src/years.ts'
+import { WPILIB_YEARS } from '../../../packages/runtime/src/years.ts'
 import { buildCode, createProject, runCommand, simulate } from './wpilib.mjs'
 import { preview } from 'vite'
 
@@ -24,7 +24,7 @@ shapes BYTE_GRAY b3f6230c
 shapes BYTE_INDEXED e3b5954b
 font SansSerif.plain ascent 18.564453 descent 4.716797 width 116.640625
 text 2960d921`
-if (!WPILIB_YEARS.includes(YEAR) || !JAVA_WEB_YEARS.includes(YEAR)) {
+if (!WPILIB_YEARS.includes(YEAR)) {
   console.log(`skipped: ${YEAR} is not in WPILIB_YEARS (packages/runtime/src/years.ts)`)
   process.exit(0)
 }
@@ -134,7 +134,7 @@ async function project(name, base, { opModeRobot = false, epilogue = false, draw
   check(`${name}: created from ${base}, opened and built the first time`, text.includes('BUILD SUCCESSFUL'), JSON.stringify(text.slice(-400)))
   console.log(`time ${name}: create and open ${((opened - started) / 1000).toFixed(1)} s, first build ${(firstBuild / 1000).toFixed(1)} s`)
   const afterOpen = requested.filter((r) => r.at >= started)
-  check(`${name}: the JVM is java-web, not CheerpJ`, afterOpen.some((r) => r.url.endsWith('/runtime/java-web/java-web.js')) && !afterOpen.some((r) => new URL(r.url).hostname === 'cjrtnc.leaningtech.com'))
+  check(`${name}: the JVM is java-web`, afterOpen.some((r) => r.url.endsWith('/runtime/java-web/java-web.js')))
 
   let build = Date.now()
   await buildCode(page, 300_000)

@@ -1,6 +1,6 @@
 // Clones a real team project that has JUnit tests, builds it and runs `./gradlew test`, and reports what Gradle's console
 // shows. It needs a build (pnpm build) and spends 3 of the 60 unauthenticated GitHub API requests per hour on the clone.
-// JUNIT_REPO=<clone url> picks the project (default: StuyPulse/StuyPlus-2026). JUNIT_HAR=<file> records the clone and replays it.
+// JUNIT_REPO=<clone url> picks the project (default: Spectrum3847/2026-FM-SystemCore). JUNIT_HAR=<file> records the clone and replays it.
 // It checks that the run finishes with a Gradle result and no JVM errors. Failing tests of the project are reported, not failed.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -10,7 +10,7 @@ import { runCommand, waitForTerminal } from './wpilib.mjs'
 import { preview } from 'vite'
 import { quickInputReady } from './quickInput.mjs'
 
-const REPO = process.env.JUNIT_REPO ?? 'https://github.com/StuyPulse/StuyPlus-2026'
+const REPO = process.env.JUNIT_REPO ?? 'https://github.com/Spectrum3847/2026-FM-SystemCore'
 const name = REPO.split('/').pop()
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')

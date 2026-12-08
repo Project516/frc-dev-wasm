@@ -2,7 +2,7 @@
 // and the log a simulated robot wrote with DataLogManager, then exports CSV
 // files back into the workspace. Needs `pnpm build:datalogtool`,
 // `pnpm fetch-deps` and `pnpm build:java` first. See harness.mjs for EXPLORE.
-import { startHarness, year } from './harness.mjs';
+import { startHarness } from './harness.mjs';
 import { WpiLog } from './wpilog.mjs';
 
 const log = new WpiLog();
@@ -14,9 +14,9 @@ log.double(speed, 2_000_000, 2.5);
 const SAMPLE = '/workspace/Logs/sample.wpilog';
 
 // The Output window in the default layout: Select Output Folder, then Export CSV.
-const [SELECT_FOLDER, EXPORT_CSV] = year === '2027' ? [[447, 422], [421, 499]] : [[464, 426], [423, 489]];
-// The 2027 Output window is too short to show Export CSV: drag its corner down.
-const GROW_OUTPUT = year === '2027' ? ['drag', 910, 506, 910, 640] : undefined;
+const [SELECT_FOLDER, EXPORT_CSV] = [[447, 422], [421, 499]];
+// The Output window is too short to show Export CSV: drag its corner down.
+const GROW_OUTPUT = ['drag', 910, 506, 910, 640];
 
 const t = await startHarness();
 const workspaceText = (path) => t.page.evaluate((p) => {
@@ -51,7 +51,7 @@ try {
 
     await answer('/workspace/Logs');
     await t.act(SELECT_FOLDER);
-    if (GROW_OUTPUT) await t.act(GROW_OUTPUT);
+    await t.act(GROW_OUTPUT);
     await t.act(EXPORT_CSV);
     const csv = await waitForText('/workspace/Logs/sample.csv');
     t.check('the export lands in the workspace as CSV', csv?.includes('"/Test/Speed",2.5') && csv.includes('"/Test/Mode","auto"'), JSON.stringify(csv));

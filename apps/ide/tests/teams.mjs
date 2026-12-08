@@ -1,11 +1,11 @@
-// Progress tracker for real team projects of one season (node tests/teams.mjs <year>, 2026 or 2027): clone a
+// Progress tracker for real team projects of one season (node tests/teams.mjs <year>): clone a
 // pinned commit, download and transform the vendor libraries, build, start the simulation and watch the robot
-// loop, in the browser. 2026 runs on CheerpJ, 2027 on java-web.
+// loop, in the browser.
 // Each stage is reported on its own. A stage that fails for a known gap (`gaps` of each repo) prints as an
 // expected failure with its first error and does not fail the run; TEAMS_STRICT=1 makes every failure real.
 //
 // It needs the season's builds (fetch-deps, build:java, build:vscode-wpilib, build:wpigui-tools, pnpm build;
-// for 2027 also build:java-web, as in wpilib2027.mjs). SMOKE_URL=<site> tests a deployed site instead of a
+// and build:java-web, as in wpilib2027.mjs). SMOKE_URL=<site> tests a deployed site instead of a
 // local build. TEAMS_REPOS=<names> runs the repos with those names, separated by commas. TEAMS_HAR=<folder> records the network
 // traffic of each repo (vendor downloads and the like; git requests always go out, since a clone makes several POSTs to one URL) to <folder>/<year>-<repo>.zip the first time and replays it after.
 // TEAMS_JOBS=<n> runs n repos at a time (default 1). TEAMS_SOAK_MS sets how long the robot runs enabled (default 20000). TEAMS_BUILD_MS sets the build limit
@@ -16,7 +16,7 @@ import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
-import { JAVA_WEB_YEARS, WPILIB_YEARS } from '../../../packages/runtime/src/years.ts'
+import { WPILIB_YEARS } from '../../../packages/runtime/src/years.ts'
 import { runCommand, shell as runShell, simulate } from './wpilib.mjs'
 import { cloneStarted, traceGit } from './gitClone.mjs'
 import { preview } from 'vite'
@@ -31,68 +31,6 @@ const BUILD_MS = Number(process.env.TEAMS_BUILD_MS ?? 1_200_000)
 // Pinned commits. Move one when a project changes the gaps. A failed stage is an expected failure when one of
 // the repo's gaps names the stage and its pattern matches the first error. gap: { name, stage, match }
 const SEASONS = {
-  2026: [
-    {
-      name: 'MechanicalAdvantage',
-      url: 'https://github.com/Mechanical-Advantage/RobotCode2026Public',
-      sha: 'c4583bec3783480ee3ac48ef866e91607aa7cfd7',
-      // 6328. Commands v2, AdvantageKit, Phoenix 6, REVLib, Choreo, Grapple, gversion, lombok, guava
-      gaps: [
-        // As on the desktop: without the SIMBOT environment variable Constants.getMode() gives REPLAY in simulation,
-        // and AdvantageKit asks for a log path on standard input
-        { name: 'AdvantageKit replay prompt', stage: 'simulate start', match: /Enter path to file/ }
-      ]
-    },
-    {
-      name: '2910',
-      url: 'https://github.com/FRCTeam2910/2026CompetitionRobot-Public',
-      sha: '921c85bf725fbd9c488eb7d557e0e065640da095',
-      // Commands v2, AdvantageKit, Phoenix 6, PathPlanner, BLine, maple-sim, gversion, errorprone plugin
-      gaps: []
-    },
-    {
-      name: '1814',
-      url: 'https://github.com/StuyPulse/StuyPlus-2026',
-      sha: '6958900cf28dc499a226c90f9485cd8ea89ebe81',
-      // Commands v2, AdvantageKit, DogLog, Phoenix 6, PathPlanner, maple-sim
-      gaps: []
-    },
-    {
-      name: '3061',
-      url: 'https://github.com/HuskieRobotics/frc-software-2026',
-      sha: '4046f42af0c46182f1231b002b6ee5afb1e37a28',
-      // Commands v2, AdvantageKit, Phoenix 6, REVLib, PathPlanner, PhotonLib, XRP, gversion, lombok
-      gaps: [
-        // As on the desktop: Constants.getMode() gives REPLAY for a simulated competition robot, and AdvantageKit's
-        // LogFileUtil.findReplayLog asks for a path on standard input unless AKIT_LOG_PATH is set
-        { name: 'AdvantageKit replay prompt', stage: 'simulate start', match: /Enter path to file/ },
-        // The team's own race: LEDs() starts a 20 ms Notifier that writes LEDsRIO's buffer, which LEDsRIO sets only
-        // after that constructor returns. When the constructor takes longer than 20 ms, the first callback finds null.
-        { name: 'LED buffer race', stage: 'simulate start', match: /LEDsRIO\.setLEDBuffer.*NullPointerException/ }
-      ]
-    },
-    {
-      name: '4915',
-      url: 'https://github.com/Spartronics4915/2026-Rebuilt',
-      sha: '4bd7492f345ffed8a4a6dc6b3498b4c684c79ff3',
-      // Commands v2, YAGSL, Phoenix 5 and 6 (replay), REVLib, ReduxLib, ThriftyLib, PathPlanner, BLine, Grapple, PhotonLib, gversion
-      gaps: []
-    },
-    {
-      name: '1155',
-      url: 'https://github.com/SciBorgs/Rebuilt-2026',
-      sha: '6d0fcdad1d2cce6ac82c7771d7be8e539f9e4c50',
-      // Commands v2, YAMS, Phoenix 6, REVLib, ReduxLib, Studica, URCL, Choreo, PathPlanner, PhotonLib, gson
-      gaps: []
-    },
-    {
-      name: '1540',
-      url: 'https://github.com/flamingchickens1540/robot2026',
-      sha: 'f59a598093d7da52bc0823b3542102b32ea6cbba',
-      // Commands v2, AdvantageKit, Phoenix 5 and 6, REVLib, Studica, URCL, Choreo, PathPlanner, Grapple, maple-sim, PhotonLib, gversion, jama
-      gaps: []
-    }
-  ],
   2027: [
     {
       name: '488',
@@ -142,9 +80,9 @@ if (!WPILIB_YEARS.includes(YEAR)) {
   console.log(`skipped: ${YEAR} is not in WPILIB_YEARS (packages/runtime/src/years.ts)`)
   process.exit(0)
 }
-const javaWeb = JAVA_WEB_YEARS.includes(YEAR)
 const needed = [
-  ...(javaWeb ? ['runtime/java-web/java-web.js', 'runtime/java-web/boot.pack'] : []),
+  'runtime/java-web/java-web.js',
+  'runtime/java-web/boot.pack',
   `runtime/${YEAR}/manifest.json`,
   `runtime/${YEAR}/vscode-wpilib/dist/browser/extension.js`,
   `runtime/${YEAR}/tools/simgui/index.wasm`
@@ -202,7 +140,7 @@ async function runRepo(repo) {
   if (har) {
     mkdirSync(dirname(har), { recursive: true })
     const replay = existsSync(har)
-    await page.routeFromHAR(har, { update: !replay, notFound: 'fallback', url: /^https:\/\/(?!cjrtnc\.leaningtech\.com|[^/]+\/git\/)/ })
+    await page.routeFromHAR(har, { update: !replay, notFound: 'fallback', url: /^https:\/\/(?![^/]+\/git\/)/ })
     // A request the browser blocked while recording (no CORS headers) is recorded as failed. Replayed, it
     // would never answer, so it is aborted as the browser did.
     if (replay) {
@@ -221,7 +159,7 @@ async function runRepo(repo) {
   const waitForWorkbench = async () => {
     await page.waitForSelector('.monaco-workbench .statusbar', { timeout: 120_000 })
     await page.locator('.statusbar-item', { hasText: 'WPILib' }).first().waitFor({ timeout: 30_000 })
-    if (YEAR === '2027') await compatibility.waitFor({ timeout: 5000 }).then(() => compatibility.locator('.monaco-button', { hasText: /^No$/ }).click(), () => {})
+    await compatibility.waitFor({ timeout: 5000 }).then(() => compatibility.locator('.monaco-button', { hasText: /^No$/ }).click(), () => {})
   }
 
   // All the scrollback of the active terminal, or of the newest terminal named `name`, through select all and copy
@@ -388,13 +326,12 @@ async function runRepo(repo) {
       return `${marker?.trim() ?? log.slice(-400)}\nErrors: ${log.match(/^.*error:/gm)?.length ?? 0}, missing symbols: ${missing.slice(0, 20).join(', ')}`
     })
 
-    // The simulation. In 2027 the robot is enabled with the Sim GUI's own buttons, so its Robot State window sits at
-    // known positions, and the Sim GUI draws small. In 2026 the driver station message of halsim_ws enables it.
-    const clickGui = YEAR === '2027'
+    // The simulation. The robot is enabled with the Sim GUI's own buttons, so its Robot State window sits at
+    // known positions, and the Sim GUI draws small.
     const layout = '{"MainWindow":{"GLOBAL":{"width":"1000","height":"400","maximized":"0","userScale":"2","style":"0","fps":"60"}}}'
     let guiHandle
     await stage('simulate start', ['build'], async () => {
-      if (clickGui) await shell(`echo '${layout}' > simgui-window.json`)
+      await shell(`echo '${layout}' > simgui-window.json`)
       // As on the desktop, the extensions are not asked for when the project's settings skip the picker
       const pick = !/"wpilib\.skipSelectSimulateExtension"\s*:\s*true/.test(await shell('cat .vscode/settings.json'))
       let note = ''
@@ -459,21 +396,14 @@ async function runRepo(repo) {
         }
         window.teamsProbe = updates
       })
-      if (clickGui) {
-        const box = await guiHandle.boundingBox()
-        await page.mouse.click(box.x + 41, box.y + 91)
-        await page.waitForTimeout(500)
-        await page.mouse.click(box.x + 27, box.y + 171)
-      } else {
-        const ds = { '>ds': true, '>enabled': true, '>autonomous': false, '>test': false, '>station': 'red1', '>new_data': true }
-        await page.evaluate((data) => window.frcDevWasmSim.send({ type: 'DriverStation', device: '', data }), ds)
-      }
+      const box = await guiHandle.boundingBox()
+      await page.mouse.click(box.x + 41, box.y + 91)
+      await page.waitForTimeout(500)
+      await page.mouse.click(box.x + 27, box.y + 171)
       await page.evaluate(() => window.teamsProbe.clear())
       await page.waitForTimeout(SOAK_MS)
       const state = await gui.evaluate(() => JSON.parse(Module.ccall('frc_sim_state', 'string', [], [])))
-      // The robot's own view: bit 0 of the driver station's control word published to NetworkTables
-      const controlWord = await page.evaluate(() => window.frcDevWasmNt4.getTopics().find((t) => t.name === '/FMSInfo/FMSControlData')?.value)
-      const enabled = clickGui ? state.enabled : (controlWord & 1) === 1
+      const { enabled } = state
       const busiest = await page.evaluate(() => {
         const [topic, times] = [...window.teamsProbe].sort((a, b) => b[1].length - a[1].length)[0] ?? ['', []]
         const gaps = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b)
@@ -483,7 +413,7 @@ async function runRepo(repo) {
       await page.screenshot({ path: join(results, `teams-${YEAR}-${repo.name}.png`) })
       console.log(`${repo.name}: enabled ${enabled}, busiest topic ${busiest.topic}: ${busiest.count} updates in ${SOAK_MS / 1000} s, median ${busiest.medianMs.toFixed(0)} ms apart`)
       if (errorLine(text)) return errorLine(text)
-      if (!enabled) return `the robot did not enable: ${JSON.stringify({ ...state, controlWord, known: undefined })}`
+      if (!enabled) return `the robot did not enable: ${JSON.stringify({ ...state, known: undefined })}`
       if (busiest.count < 10) return `only ${busiest.count} NetworkTables updates in ${SOAK_MS / 1000} s`
       return ''
     }

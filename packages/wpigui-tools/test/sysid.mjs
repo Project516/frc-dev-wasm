@@ -2,17 +2,14 @@
 // SysId tests, loads it through the workspace file dialog, picks the entries
 // and checks that the analysis shows plots. Needs `pnpm build:sysid`,
 // `pnpm fetch-deps` and `pnpm build:java` first. See harness.mjs for EXPLORE.
-import { startHarness, year } from './harness.mjs';
+import { startHarness } from './harness.mjs';
 import { sysidLog } from './sysid-fixture.mjs';
 
 const LOG = '/workspace/Logs/sysid.wpilog';
 
 // Open button, the drags from the Log Loader to the Data Selector (test state, then the three
 // signals) and the Load button, in the default layout at 1280x800.
-const [OPEN, DRAGS, LOAD] =
-  year === '2027'
-    ? [[68, 63], [['drag', 60, 236, 60, 515], ['drag', 60, 194, 60, 559], ['drag', 60, 173, 60, 577], ['drag', 60, 215, 60, 595]], [31, 695]]
-    : [[83, 61], [['drag', 80, 208, 100, 513], ['drag', 60, 174, 100, 553], ['drag', 60, 157, 100, 570], ['drag', 60, 191, 100, 587]], [29, 676]];
+const [OPEN, DRAGS, LOAD] = [[68, 63], [['drag', 60, 236, 60, 515], ['drag', 60, 194, 60, 559], ['drag', 60, 173, 60, 577], ['drag', 60, 215, 60, 595]], [31, 695]];
 
 const t = await startHarness();
 try {

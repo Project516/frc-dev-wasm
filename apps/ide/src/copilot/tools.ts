@@ -304,8 +304,8 @@ export function registerTools(api: typeof vscode, terminal: AgentTerminal): void
     if (!response.ok) throw new Error(`${url} answered ${response.status}.`)
     return response.text()
   }
-  // The open project's season, else the site's, and 2026 for one the docs do not cover
-  const source = async () => SOURCES[(await projectSeason(api)) ?? DEFAULT_YEAR] ?? SOURCES['2026']
+  // The open project's season, else the site's, and the site's for one the docs do not cover
+  const source = async () => SOURCES[(await projectSeason(api)) ?? DEFAULT_YEAR] ?? SOURCES[DEFAULT_YEAR]
 
   register<{ name: string }>('wpilib_api', {
     message: ({ name }) => `Looking up ${name}`,

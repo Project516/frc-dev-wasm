@@ -125,7 +125,7 @@ async function clearAllCaches(api: typeof vscode, host: FrcHost, services: FrcSe
     {
       modal: true,
       detail:
-        'Removes build output, Swing tool data and downloaded vendor libraries stored by the FRC tools, and any Cache Storage. Workspace files, Git data and saved credentials are not touched. The next build and tool start may take longer, and vendor libraries are downloaded again.'
+        'Removes build output, the Java language server index and downloaded vendor libraries stored by the FRC tools, and any Cache Storage. Workspace files, Git data and saved credentials are not touched. The next build and tool start may take longer, and vendor libraries are downloaded again.'
     },
     'Clear Caches'
   )

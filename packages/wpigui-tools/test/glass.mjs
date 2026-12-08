@@ -23,36 +23,18 @@ try {
 
   if (!(await t.explore('glass'))) {
     // NetworkTables menu, SmartDashboard, Field
-    const [fieldSteps, plotSteps] =
-      year === '2027'
-        ? [
-            [[152, 8], [158, 131], [345, 131]],
-            [
-              // Get the Field window off the NT tree, then Plot menu, New Plot Window, move it,
-              // Add plot, expand SmartDashboard, scroll to Sine, drag it in.
-              ['drag', 260, 211, 60, 560],
-              [211, 8], [247, 59],
-              ['drag', 400, 70, 920, 398],
-              [615, 427],
-              [270, 415],
-              ['wheel', 600, 430, 300],
-              ['drag', 290, 437, 900, 600],
-            ],
-          ]
-        : [
-            [[167, 9], [170, 122], [346, 122]],
-            [
-              // Get the Field window off the NT tree, then Plot menu, New Plot Window,
-              // move it, Add plot, expand SmartDashboard, scroll to Sine, drag it in.
-              ['drag', 300, 209, 150, 480],
-              [237, 9], [270, 54],
-              ['drag', 500, 69, 1000, 420],
-              [568, 448],
-              [268, 398],
-              ['wheel', 600, 430, 300],
-              ['drag', 291, 440, 900, 620],
-            ],
-          ];
+    const fieldSteps = [[152, 8], [158, 131], [345, 131]];
+    const plotSteps = [
+      // Get the Field window off the NT tree, then Plot menu, New Plot Window, move it,
+      // Add plot, expand SmartDashboard, scroll to Sine, drag it in.
+      ['drag', 260, 211, 60, 560],
+      [211, 8], [247, 59],
+      ['drag', 400, 70, 920, 398],
+      [615, 427],
+      [270, 415],
+      ['wheel', 600, 430, 300],
+      ['drag', 290, 437, 900, 600],
+    ];
     for (const step of fieldSteps) await act(step);
     const field = await shot('glass-2-field');
     check('NT tree and Field2d window open from the menu', !field.equals(baseline));

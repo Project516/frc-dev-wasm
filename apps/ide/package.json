@@ -94,7 +94,7 @@
     "buffer": "6.0.3",
     "fflate": "0.8.4",
     "isomorphic-git": "1.45.6",
-    "just-bash": "3.6.2",
+    "just-bash": "3.6.3",
     "modern-tar": "0.8.7",
     "monaco-editor": "npm:@codingame/monaco-vscode-editor-api@41.0.0",
     "vscode": "npm:@codingame/monaco-vscode-extension-api@41.0.0"

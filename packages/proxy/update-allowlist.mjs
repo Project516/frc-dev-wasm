@@ -31,7 +31,12 @@ function plain(value) {
   try {
     url = /^[\w.~:/%+-]+$/.test(value) ? new URL(value) : undefined
   } catch {}
-  const named = url && url.hostname.includes('.') && !/^[\d.]+$/.test(url.hostname) && !url.hostname.startsWith('[')
+  const named =
+    url &&
+    url.hostname.includes('.') &&
+    !url.hostname.endsWith('.') &&
+    !/^[\d.]+$/.test(url.hostname) &&
+    !url.hostname.startsWith('[')
   if (named && url.protocol === 'https:' && !url.port && url.href === value) return url
   console.warn(`skipped ${value}`)
 }

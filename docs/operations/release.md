@@ -24,9 +24,10 @@ are in [proxy.md](../user/proxy.md).
 
 `.github/workflows/proxy-allowlist.yml` runs `packages/proxy/update-allowlist.mjs` each day. When the vendor
 marketplace lists a repository or vendordep update URL the proxy does not allow, it opens a pull request with
-auto-merge enabled so the change lands and deploys once CI passes. Bare root prefixes on shared hosts are skipped.
-The pull request needs the `SYNC_TOKEN` secret, a token that can push branches and open pull requests, because a pull
-request opened with the workflow's own token runs no CI.
+auto-merge enabled so the change lands and deploys once CI passes. Shallow prefixes on shared hosts (such as
+`github.com/` or `github.com/<org>/`) are skipped. The pull request needs the `SYNC_TOKEN` secret, a token that can
+push branches, open pull requests, and enable auto-merge, because a pull request opened with the workflow's own token
+runs no CI.
 
 ## CI build cache
 

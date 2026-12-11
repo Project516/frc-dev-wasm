@@ -1,7 +1,7 @@
 // A mirror of the robot program's HAL simulation state, for halsim_gui.
 //
 // The robot JVM stays the authority. Its halsim_ws messages
-// (docs/bridge-protocol.md) are applied to the HAL sim data of this module, and
+// (docs/internals/bridge-protocol.md) are applied to the HAL sim data of this module, and
 // changes made in the GUI go back as the input keys ('>' and '<>') of the same
 // messages. The halsim_ws_core providers produce the outgoing messages and
 // apply the incoming input keys. Output keys ('<'), which they leave to the

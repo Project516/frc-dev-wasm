@@ -1,5 +1,5 @@
 // Loaded into the CI test processes with `node --import`. Every browser the tests start sends its requests
-// for the proxy to the same Worker at CI's own address, CI_PROXY_URL (see packages/proxy/README.md). Routes a
+// for the proxy to the same Worker at CI's own address, CI_PROXY_URL (see docs/user/proxy.md). Routes a
 // test sets itself, such as mocked sign-in, are added later and take precedence.
 import { createRequire } from 'node:module'
 

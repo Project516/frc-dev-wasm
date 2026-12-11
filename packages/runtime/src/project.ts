@@ -64,27 +64,6 @@ const WPILIB_ANNOTATIONS: Record<string, string[]> = {
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 
-export interface AvailableVendorDep {
-  name: string;
-  version: string;
-  uuid: string;
-  description: string;
-  /** The vendordep JSON file contents. */
-  json(): Promise<string>;
-}
-
-/** The newest version of each vendor library in the WPILib marketplace, for the vendor library manager. */
-export async function availableVendorDeps(assets: RuntimeAssets): Promise<AvailableVendorDep[]> {
-  const index = await loadVendorIndex(assets);
-  return index.vendordeps.map((v) => ({
-    name: v.name,
-    version: v.version,
-    uuid: v.uuid,
-    description: v.description ?? '',
-    json: async () => (await fetch(assets.url(v.file))).text(),
-  }));
-}
-
 /** Reads files a few at a time. Unreadable files are left out, and the rest keep the order of `paths`. */
 async function readAll(files: ProjectFiles, paths: string[]): Promise<Array<[string, Uint8Array]>> {
   const limit = limiter(FILE_CONCURRENCY);

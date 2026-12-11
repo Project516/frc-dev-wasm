@@ -289,7 +289,6 @@ public final class Notifiers {
     }
   }
 
-  /** HALSIM_StepTimingAsync. */
   public static void stepAsync(long delta) {
     SimTime.advance(delta);
     wakeup();

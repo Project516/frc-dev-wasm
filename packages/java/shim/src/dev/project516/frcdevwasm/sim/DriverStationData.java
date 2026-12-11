@@ -2,14 +2,12 @@ package dev.project516.frcdevwasm.sim;
 
 import dev.project516.frcdevwasm.bridge.BridgeLoop;
 import dev.project516.frcdevwasm.bridge.Json;
-import edu.wpi.first.hal.simulation.NotifyCallback;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Driver station simulation data and the DS cache, port of mockdata/DriverStationData.cpp and
@@ -114,7 +112,6 @@ public final class DriverStationData {
   private int descriptorVersion;
   private int copiedDescriptorVersion = -1;
   private MatchInfo matchInfo = new MatchInfo();
-  private final List<NotifyCallback> newDataCallbacks = new CopyOnWriteArrayList<>();
   private final List<Integer> newDataEvents = new ArrayList<>();
 
   private Snapshot pending;
@@ -150,7 +147,6 @@ public final class DriverStationData {
       matchInfo = new MatchInfo();
       descriptorVersion++;
     }
-    newDataCallbacks.clear();
     wsDevice.rebind();
   }
 
@@ -389,14 +385,6 @@ public final class DriverStationData {
 
   // New data and the robot-facing cache.
 
-  public int registerNewDataCallback(NotifyCallback callback, boolean initialNotify) {
-    newDataCallbacks.add(callback);
-    if (initialNotify) {
-      callback.callbackNative("NewData", 0, 0, 0);
-    }
-    return newDataCallbacks.size();
-  }
-
   /** HALSIM_NotifyDriverStationNewData: snapshot the state for the robot and wake waiters. */
   public void notifyNewData() {
     dsAttached.set(true);
@@ -428,9 +416,6 @@ public final class DriverStationData {
     }
     for (int handle : events) {
       Sync.setEvent(handle);
-    }
-    for (NotifyCallback cb : newDataCallbacks) {
-      cb.callbackNative("NewData", 0, 0, 0);
     }
   }
 

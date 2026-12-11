@@ -2,7 +2,6 @@ import {
   DEFAULT_YEAR,
   DeviceState,
   FILE_CONCURRENCY,
-  availableVendorDeps,
   JavaCompiler,
   Nt4JvmClient,
   Nt4Server,
@@ -10,11 +9,9 @@ import {
   SIM_HOST_GLOBAL,
   SwingApp,
   TestRun,
-  generateProject,
   isLogFile,
   isRobotProject,
   limiter,
-  listProjectTemplates,
   loadRobotProject,
   loadRuntimeAssets,
   loadTestSources,
@@ -30,7 +27,6 @@ import {
   type CompileResult,
   type FileChange,
   type ProjectFiles,
-  type ProjectTemplate,
   type ProjectYear,
   type RuntimeAssets,
   type SimHost,
@@ -96,7 +92,6 @@ export function createWpilibServices(host: FrcHost): FrcServices {
   const runtimes = new Map<string, Promise<RuntimeAssets>>()
   const compilers = new Map<string, Promise<JavaCompiler>>()
   const vendorSupport = new Map<string, VendorSupport>()
-  const templates = new Map<string, Promise<ProjectTemplate[]>>()
   let robot: RobotSession | undefined
   let status: SimStatus = 'stopped'
   let simRoot: string | undefined
@@ -181,7 +176,6 @@ export function createWpilibServices(host: FrcHost): FrcServices {
     },
     snapshot: () => devices.snapshot(),
     status: () => status,
-    year: () => simYear,
     projectRoot: () => simRoot,
     onStatus(listener) {
       statusListeners.add(listener)
@@ -376,28 +370,6 @@ export function createWpilibServices(host: FrcHost): FrcServices {
 
     runtimeYear: openYear,
 
-    async listTemplates(year) {
-      return (await memo(templates, year, () => runtime(year).then(listProjectTemplates))).map((t) => ({
-        id: `${t.kind}:${t.id}`,
-        label: t.name,
-        description: t.tags.join(', '),
-        kind: t.kind
-      }))
-    },
-
-    async createProject(year, templateId, folder, teamNumber) {
-      const [kind, id] = templateId.split(':')
-      const all = await memo(templates, year, () => runtime(year).then(listProjectTemplates))
-      const template = all.find((t) => t.kind === kind && t.id === id)
-      if (!template) throw new Error(`Unknown template ${templateId}`)
-      const root = api.Uri.file(folder)
-      const existing = await api.workspace.fs.readDirectory(root).then((entries) => entries.length, () => 0)
-      if (existing > 0) throw new Error(`Cannot create into non empty folder ${folder}`)
-      const files = await generateProject(await runtime(year), template, teamNumber)
-      for (const [path, data] of Object.entries(files)) await api.workspace.fs.writeFile(api.Uri.joinPath(root, path), data)
-      host.write(`Created ${template.name} project in ${folder}\n`)
-    },
-
     async build(options) {
       return (await build(options)) !== undefined
     },
@@ -522,12 +494,6 @@ export function createWpilibServices(host: FrcHost): FrcServices {
       if (folder && (await isRobotProject(workspaceFiles(api, folder)))) await (await getCompiler((await yearOf(folder)).year)).warmUp()
     },
 
-    async manageVendorLibraries() {
-      const root = await projectRoot()
-      await manageVendorLibraries(api, root, await runtime((await yearOf(root)).year), host.write)
-      void prepareVendorLibraries()
-    },
-
     prepareVendorLibraries,
 
     async importVendorJars() {
@@ -566,87 +532,6 @@ export function createWpilibServices(host: FrcHost): FrcServices {
         host.write(`Could not start ${tool.label}: ${message}\n`)
         void api.window.showErrorMessage(plainText(`WPILib: could not start ${tool.label}: ${message}`))
       })
-    }
-  }
-}
-
-interface InstalledVendorDep {
-  uri: vscode.Uri
-  name: string
-  version: string
-  uuid: string
-}
-
-async function installedVendorDeps(api: typeof vscode, root: vscode.Uri): Promise<InstalledVendorDep[]> {
-  const dir = api.Uri.joinPath(root, 'vendordeps')
-  const entries = await api.workspace.fs.readDirectory(dir).then(undefined, () => [] as [string, vscode.FileType][])
-  const out: InstalledVendorDep[] = []
-  for (const [name] of entries.filter(([n, t]) => t === api.FileType.File && n.endsWith('.json'))) {
-    const uri = api.Uri.joinPath(dir, name)
-    try {
-      const json = JSON.parse(new TextDecoder().decode(await api.workspace.fs.readFile(uri)))
-      out.push({ uri, name: json.name, version: json.version, uuid: json.uuid })
-    } catch {
-      // Not a vendordep file
-    }
-  }
-  return out
-}
-
-// Mirrors the install, update and uninstall actions of the WPILib vendor dependencies view.
-async function manageVendorLibraries(api: typeof vscode, root: vscode.Uri, rt: RuntimeAssets, write: (text: string) => void) {
-  const title = 'Manage Vendor Libraries'
-  const action = await api.window.showQuickPick(
-    [
-      { label: 'Install new libraries', id: 'install' },
-      { label: 'Check for updates', id: 'update' },
-      { label: 'Manage current libraries', description: 'Uninstall', id: 'remove' }
-    ],
-    { title, placeHolder: basename(root) }
-  )
-  if (!action) return
-  const installed = await installedVendorDeps(api, root)
-  const available = await availableVendorDeps(rt)
-  const writeVendorDep = async (dep: (typeof available)[number]) => {
-    const text = await dep.json()
-    const fileName = JSON.parse(text).fileName ?? `${dep.name}-${dep.version}.json`
-    await api.workspace.fs.writeFile(api.Uri.joinPath(root, 'vendordeps', fileName), new TextEncoder().encode(text))
-  }
-
-  if (action.id === 'install') {
-    const picks = await api.window.showQuickPick(
-      available
-        .filter((a) => !installed.some((i) => i.uuid === a.uuid))
-        .map((a) => ({ label: a.name, description: a.version, detail: a.description, dep: a })),
-      { title, placeHolder: 'Libraries to install', canPickMany: true, matchOnDetail: true }
-    )
-    for (const pick of picks ?? []) {
-      await writeVendorDep(pick.dep)
-      write(`Installed ${pick.dep.name} ${pick.dep.version}\n`)
-    }
-  } else if (action.id === 'update') {
-    const updates = installed.flatMap((i) => {
-      const newer = available.find((a) => a.uuid === i.uuid && a.version !== i.version)
-      return newer ? [{ label: i.name, description: `${i.version} to ${newer.version}`, installed: i, dep: newer, picked: true }] : []
-    })
-    if (updates.length === 0) {
-      void api.window.showInformationMessage('All vendor libraries are up to date.')
-      return
-    }
-    const picks = await api.window.showQuickPick(updates, { title, placeHolder: 'Libraries to update', canPickMany: true })
-    for (const pick of picks ?? []) {
-      await api.workspace.fs.delete(pick.installed.uri)
-      await writeVendorDep(pick.dep)
-      write(`Updated ${pick.dep.name} to ${pick.dep.version}\n`)
-    }
-  } else {
-    const picks = await api.window.showQuickPick(
-      installed.map((i) => ({ label: i.name, description: i.version, installed: i })),
-      { title, placeHolder: 'Libraries to uninstall', canPickMany: true }
-    )
-    for (const pick of picks ?? []) {
-      await api.workspace.fs.delete(pick.installed.uri)
-      write(`Uninstalled ${pick.installed.name}\n`)
     }
   }
 }

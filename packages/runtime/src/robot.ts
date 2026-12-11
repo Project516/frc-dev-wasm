@@ -3,7 +3,7 @@ import { Jvm } from './jvm.ts';
 import { isLogFile } from './logs.ts';
 import { vendorJarPath, type VendorJar } from './vendor.ts';
 
-/** A bridge message, see docs/bridge-protocol.md. */
+/** A bridge message, see docs/internals/bridge-protocol.md. */
 export interface BridgeMessage {
   type: string;
   device: string;

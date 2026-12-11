@@ -34,7 +34,7 @@ public final class REVPHData {
     bindWs();
   }
 
-  // Not in halsim_ws. The keys follow its CTREPCM ones, see docs/bridge-protocol.md.
+  // Not in halsim_ws. The keys follow its CTREPCM ones, see docs/internals/bridge-protocol.md.
   private void bindWs() {
     ws.bindEcho(">on", compressorOn)
         .bind("<config", compressorConfigType)
@@ -82,7 +82,6 @@ public final class REVPHData {
     return mask;
   }
 
-  /** Resets values and drops callbacks, as HALSIM_ResetREVPHData. */
   public void reset() {
     for (BoolValue s : solenoidOutput) {
       s.reset(false);

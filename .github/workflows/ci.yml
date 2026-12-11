@@ -79,11 +79,11 @@ jobs:
         run: pnpm install --frozen-lockfile
       # Each check runs even when an earlier one failed, so one run lists every failure
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm lint
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm --filter @frc-dev-wasm/ide typecheck
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm --filter @frc-dev-wasm/runtime typecheck
-      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: pnpm --filter @frc-dev-wasm/sim-gui typecheck
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm --filter @frc-dev-wasm/proxy test
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -118,8 +118,6 @@ jobs:
         run: pnpm --filter @frc-dev-wasm/runtime test:nt4
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm --filter @frc-dev-wasm/runtime test:msgpack
-      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: pnpm --filter @frc-dev-wasm/sim-gui test:protocol
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm --filter @frc-dev-wasm/wpigui-tools test:source
 

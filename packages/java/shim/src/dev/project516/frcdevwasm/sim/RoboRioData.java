@@ -58,7 +58,6 @@ public final class RoboRioData {
     return INSTANCE;
   }
 
-  /** Resolver for Ws.type. */
   static Ws.Device ws(String id) {
     return INSTANCE.ws;
   }

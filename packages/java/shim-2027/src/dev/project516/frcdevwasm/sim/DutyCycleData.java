@@ -21,7 +21,6 @@ public final class DutyCycleData {
     return ALL[index];
   }
 
-  /** Resets values and drops callbacks, as HALSIM_ResetDutyCycleData. */
   public void reset() {
     initialized.reset(false);
     simDevice = 0;

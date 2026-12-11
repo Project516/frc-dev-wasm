@@ -13,7 +13,6 @@ final class Ldlt {
   private int n;
   private boolean ok = true;
   private double prevDelta;
-  private double prevGamma;
 
   Ldlt(int numVars, int numEq, double gammaMin) {
     this.numVars = numVars;
@@ -32,20 +31,11 @@ final class Ldlt {
     return ok;
   }
 
-  double hessianRegularization() {
-    return prevDelta;
-  }
-
-  double constraintJacobianRegularization() {
-    return prevGamma;
-  }
-
   /** lhs is dense row-major with its lower triangle set; it is not modified. */
   Ldlt compute(double[] lhs, int size) {
     factor(lhs, size);
     if (ok && idealInertia() && minAbsD() >= 1e-4) {
       prevDelta = 0.0;
-      prevGamma = 0.0;
       return this;
     }
     double delta = prevDelta == 0.0 ? 1e-4 : Vec.max(prevDelta / 2.0, Vec.EPSILON);
@@ -61,7 +51,6 @@ final class Ldlt {
         int[] inertia = inertia();
         if (inertia[0] == numVars && inertia[1] == numEq && inertia[2] == 0) {
           prevDelta = delta;
-          prevGamma = gamma;
           return this;
         } else if (inertia[2] > 0) {
           if (gamma == 0.0) {
@@ -82,7 +71,6 @@ final class Ldlt {
       if (delta > 1e20 || gamma > 1e20) {
         ok = false;
         prevDelta = delta;
-        prevGamma = gamma;
         return this;
       }
     }

@@ -35,7 +35,6 @@ export interface Controller {
   logout(): Promise<boolean>
 }
 
-// What the terminal uses
 export type TerminalGit = Pick<Controller, 'cli' | 'realGit' | 'token' | 'login' | 'logout'>
 
 // With `scm` unset, VS Code's Git extension provides Source Control and this only runs git for others.

@@ -63,6 +63,9 @@ final class NtInstance {
   private static final int MAX_ENDPOINTS = 512;
 
   private static final AtomicReferenceArray<NtInstance> INSTANCES = new AtomicReferenceArray<>(NUM_INSTANCES);
+  // Where the next instance in each slot starts its poller indexes. WPILib's listener thread outlives a closed
+  // instance and keeps waiting on its poller handle, so a reused handle would let it take the new poller's signal.
+  private static final int[] NEXT_POLLER = new int[NUM_INSTANCES];
   private static int defaultIndex = -1;
 
   static int handle(int inst, int index, int type) {
@@ -126,7 +129,7 @@ final class NtInstance {
     }
     NtInstance ii = INSTANCES.getAndSet(inst, null);
     if (ii != null) {
-      ii.shutdown();
+      NEXT_POLLER[inst] = ii.shutdown();
     }
   }
 
@@ -134,13 +137,19 @@ final class NtInstance {
   static final class Slots<T> {
     private final int inst;
     private final int type;
-    private Object[] arr = new Object[8];
+    private Object[] arr;
     private int size;
     private final ArrayDeque<Integer> free = new ArrayDeque<>();
 
     Slots(int inst, int type) {
+      this(inst, type, 0);
+    }
+
+    Slots(int inst, int type, int first) {
       this.inst = inst;
       this.type = type;
+      arr = new Object[first + 8];
+      size = first;
     }
 
     int alloc() {
@@ -205,12 +214,6 @@ final class NtInstance {
         }
       }
       return n;
-    }
-
-    void clear() {
-      arr = new Object[8];
-      size = 0;
-      free.clear();
     }
   }
 
@@ -673,11 +676,12 @@ final class NtInstance {
     entries = new Slots<>(index, H_ENTRY);
     multiSubscribers = new Slots<>(index, H_MULTISUB);
     dataloggers = new Slots<>(index, H_DATALOGGER);
-    pollers = new Slots<>(index, H_POLLER);
+    pollers = new Slots<>(index, H_POLLER, NEXT_POLLER[index]);
     listeners = new Slots<>(index, H_LISTENER);
   }
 
-  private synchronized void shutdown() {
+  /** Returns where the next instance in this slot starts its poller indexes. */
+  private synchronized int shutdown() {
     for (int i = 0; i < pollers.size(); i++) {
       Poller p = pollers.at(i);
       if (p != null) {
@@ -685,6 +689,7 @@ final class NtInstance {
       }
     }
     bridgeActive = false;
+    return pollers.size();
   }
 
   int instanceHandle() {

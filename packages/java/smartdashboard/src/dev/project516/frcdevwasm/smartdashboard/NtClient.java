@@ -14,7 +14,7 @@ import java.util.Map;
  * The entry table behind SmartDashboard's NetworkTables 3 API, kept in step with the NT4 server
  * in the page. Entries are named values, as in ntcore 2020: a remote topic shows up once it has a
  * value, and a local set publishes it to the server. See "NetworkTables client" in
- * docs/bridge-protocol.md.
+ * docs/internals/bridge-protocol.md.
  */
 public final class NtClient {
   public static final int UNASSIGNED = 0;
@@ -590,7 +590,6 @@ public final class NtClient {
     outgoing.add(Json.write(m));
   }
 
-  /** Handles a message from the page. */
   @SuppressWarnings("unchecked")
   synchronized void receive(String type, Map<String, Object> data) {
     switch (type) {

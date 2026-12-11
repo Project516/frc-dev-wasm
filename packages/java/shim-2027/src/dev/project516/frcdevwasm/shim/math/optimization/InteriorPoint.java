@@ -332,7 +332,6 @@ final class InteriorPoint {
     return Status.SUCCESS;
   }
 
-  /** std::clamp. */
   static double clamp(double v, double lo, double hi) {
     return v < lo ? lo : hi < v ? hi : v;
   }

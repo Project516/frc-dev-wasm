@@ -29,7 +29,6 @@ public final class DigitalPwmData {
     return ALL[index];
   }
 
-  /** Resolver for Ws.type. */
   static Ws.Device ws(String id) {
     int i = Ws.index(id, ALL.length);
     return i < 0 ? null : ALL[i].ws;
@@ -45,7 +44,6 @@ public final class DigitalPwmData {
     return -1;
   }
 
-  /** Resets values and drops callbacks, as HALSIM_ResetDigitalPWMData. */
   public void reset() {
     initialized.reset(false);
     dutyCycle.reset(0);

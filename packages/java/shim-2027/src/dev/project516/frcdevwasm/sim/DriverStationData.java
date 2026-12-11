@@ -571,7 +571,6 @@ public final class DriverStationData {
 
   // New data and the robot-facing cache.
 
-  /** HAL_MakeControlWord. */
   public static long makeControlWord(
       long opModeHash, int robotMode, boolean enabled, boolean eStop, boolean fms, boolean ds) {
     return (opModeHash & OPMODE_HASH_MASK)

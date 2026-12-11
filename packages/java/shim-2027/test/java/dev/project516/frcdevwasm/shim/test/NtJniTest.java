@@ -442,4 +442,16 @@ public final class NtJniTest {
     T.check(first != second, "indexes are not reused before 16 are free");
     NetworkTablesJNIImpl.destroyInstance(inst);
   }
+
+  // WPILib's listener thread keeps waiting on a closed instance's poller handle
+  public static void testPollerHandleNotReusedByNextInstance() {
+    int first = newInst();
+    int firstPoller = NetworkTablesJNIImpl.createListenerPoller(first);
+    NetworkTablesJNIImpl.destroyInstance(first);
+    int second = newInst();
+    int secondPoller = NetworkTablesJNIImpl.createListenerPoller(second);
+    T.eq(first, second, "the next instance takes the same slot");
+    T.check(firstPoller != secondPoller, "poller handle reused: " + secondPoller);
+    NetworkTablesJNIImpl.destroyInstance(second);
+  }
 }

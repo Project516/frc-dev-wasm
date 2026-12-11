@@ -115,7 +115,6 @@ export async function openFrame(key: string, create: () => FrameInput): Promise<
   return input
 }
 
-// Dashboards and other web tools.
 class ToolInput extends FrameInput {
   constructor(url: string, name: string) {
     super(`tool:${url}`, name, false)

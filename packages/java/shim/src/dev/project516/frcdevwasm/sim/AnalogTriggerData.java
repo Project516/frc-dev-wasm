@@ -29,7 +29,6 @@ public final class AnalogTriggerData {
     return ALL[index];
   }
 
-  /** HALSIM_FindAnalogTriggerForChannel. */
   public static int findForChannel(int channel) {
     for (int i = 0; i < ALL.length; i++) {
       if (ALL[i].initialized.get() && ALL[i].inputPort == channel) {

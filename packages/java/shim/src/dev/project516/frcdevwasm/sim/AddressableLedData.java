@@ -93,7 +93,6 @@ public final class AddressableLedData {
     return ALL[index];
   }
 
-  /** Resolver for Ws.type. */
   static Ws.Device ws(String id) {
     int i = Ws.index(id, ALL.length);
     return i < 0 ? null : ALL[i].ws;

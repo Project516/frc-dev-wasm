@@ -26,7 +26,7 @@ public final class PowerDistributionData {
     bindWs();
   }
 
-  // Not in halsim_ws. The keys follow its conventions, see docs/bridge-protocol.md.
+  // Not in halsim_ws. The keys follow its conventions, see docs/internals/bridge-protocol.md.
   private void bindWs() {
     ws.bindEcho(">temperature", temperature).bindEcho(">voltage", voltage);
     for (int i = 0; i < channelWs.length; i++) {

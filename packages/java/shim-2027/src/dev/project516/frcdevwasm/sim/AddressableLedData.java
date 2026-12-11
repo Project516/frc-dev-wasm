@@ -89,7 +89,6 @@ public final class AddressableLedData {
     return ALL[index];
   }
 
-  /** Resolver for Ws.type. */
   static Ws.Device ws(String id) {
     int i = Ws.index(id, ALL.length);
     return i < 0 ? null : ALL[i].ws;
@@ -146,7 +145,7 @@ public final class AddressableLedData {
     DATA_CALLBACKS.cancel(uid);
   }
 
-  /** Resets values and drops callbacks, as HALSIM_ResetAddressableLEDData. The buffer is kept. */
+  /** The color buffer is kept. */
   public void reset() {
     initialized.reset(false);
     start.reset(0);

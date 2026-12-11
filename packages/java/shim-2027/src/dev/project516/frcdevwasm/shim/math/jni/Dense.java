@@ -40,7 +40,6 @@ final class Dense {
     return a;
   }
 
-  /** Frobenius norm. */
   static double norm(double[] a) {
     double s = 0.0;
     for (double v : a) {

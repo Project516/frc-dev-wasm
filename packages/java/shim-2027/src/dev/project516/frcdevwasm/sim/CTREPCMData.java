@@ -70,7 +70,6 @@ public final class CTREPCMData {
     return mask;
   }
 
-  /** Resets values and drops callbacks, as HALSIM_ResetCTREPCMData. */
   public void reset() {
     for (BoolValue s : solenoidOutput) {
       s.reset(false);

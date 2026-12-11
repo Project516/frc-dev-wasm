@@ -1,5 +1,5 @@
 // Connects a JVM that has no sockets to the NT4 server in the page. The JVM sends
-// NetworkTables client messages (docs/bridge-protocol.md); this turns them into
+// NetworkTables client messages (docs/internals/bridge-protocol.md); this turns them into
 // NT4 frames on a connection like any dashboard's, and the server's frames back.
 import type { BridgeMessage } from './robot.ts';
 import type { SwingBridge } from './swing.ts';

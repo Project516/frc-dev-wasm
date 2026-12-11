@@ -37,7 +37,7 @@ while IFS= read -r file; do
     # test:2027, the 2027 tools test and the Java language server run on java-web
     packages/java-web/*) ide=1 java=1 jb=1 tools=1 ;;
     # smoke and test:2027 open the Sim GUI
-    packages/sim-gui/* | packages/wpigui-tools/*) ide=1 jb=1 tools=1 ;;
+    packages/wpigui-tools/*) ide=1 jb=1 tools=1 ;;
     packages/git-wasm/*) ide=1 java=1 ;;
     packages/java/* | packages/vscode-wpilib/*) ide=1 java=1 jb=1 tools=1 teams=1 ;;
     # Everything else: the workbench setup, dependencies, build scripts, CI itself

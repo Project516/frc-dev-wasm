@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * Bridge side of the HAL simulation, in the halsim_ws message format (docs/bridge-protocol.md).
+ * Bridge side of the HAL simulation, in the halsim_ws message format (docs/internals/bridge-protocol.md).
  *
  * <p>A {@link Device} binds JSON keys to {@link SimValue}s. Keys starting with "&lt;" are robot
  * outputs and "&gt;" are robot inputs; "&lt;&gt;" is both. Outputs are sent as deltas while the

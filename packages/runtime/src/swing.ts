@@ -11,7 +11,7 @@ export interface FileChange {
   data: Uint8Array | null;
 }
 
-/** The page's end of a bridge (docs/bridge-protocol.md) between an app's Java code and the page. */
+/** The page's end of a bridge (docs/internals/bridge-protocol.md) between an app's Java code and the page. */
 export interface SwingBridge {
   /** Receives the messages the app sends. `reply` queues a message for the app. */
   onMessages(messages: BridgeMessage[], reply: (message: BridgeMessage) => void): void;

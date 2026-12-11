@@ -10,7 +10,7 @@ const encode = (write) => {
   return [...w.finish()];
 };
 
-// What the 64-bit branch wrote before it avoided BigInt
+// Reference encoder with BigInt
 function reference64(v) {
   const view = new DataView(new ArrayBuffer(8));
   view.setBigInt64(0, BigInt(v));

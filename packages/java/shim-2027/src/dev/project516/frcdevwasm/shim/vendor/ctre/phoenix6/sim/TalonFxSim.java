@@ -305,7 +305,6 @@ public final class TalonFxSim extends Device {
 
   // control
 
-  /** Sends a control request. */
   public void control(Request next) {
     synchronized (PhoenixSim.LOCK) {
       sync();

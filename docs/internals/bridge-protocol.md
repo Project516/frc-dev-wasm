@@ -49,8 +49,6 @@ Examples:
 ## HAL devices in WPILib 2027
 
 The 2027 shim follows halsim_ws_core at `v2027.0.0-alpha-8`, so some keys differ.
-The page picks the keys by the robot project's year (`SimHost.year()`). The
-classic Sim GUI keeps the differences in `packages/sim-gui/src/protocol.ts`.
 Everything not listed here is as in 2026.
 
 - Removed devices: `Accel`, `AO` and `Relay`.
@@ -66,19 +64,19 @@ Everything not listed here is as in 2026.
   or `<running`. The buffer is shared by all outputs, 3 bytes per LED, at most
   1024 LEDs. `<data` is a list of `{"r", "g", "b"}`: the `<length` LEDs of the
   output's own range, from its `<start`. A write sends it to each initialized
-  output whose range overlaps the write. (halsim_ws_core sends the written bytes,
-  without their start, to every output, so a client cannot tell outputs apart.)
+  output whose range overlaps the write. halsim_ws_core sends the written bytes,
+  without their start, to every output, so a client cannot tell outputs apart.
 - `RoboRIO`: `>vin_voltage`, `>3v3_voltage`, `>3v3_current`, `>3v3_active` and
   `>3v3_faults` only.
 - `PowerDistribution`, `PDChannel`, `REVPH` and `REVPHSolenoid` are ours, as in
   2026.
 - `DriverStation`: `>robotMode` replaces `>autonomous` and `>test`. It is 0
   unknown, 1 autonomous, 2 teleoperated and 3 utility (test), as upstream's
-  `WSProvider_DriverStation` sends and applies it. (From alpha-8 upstream also
+  `WSProvider_DriverStation` sends and applies it. From alpha-8 upstream also
   sends `>autonomous` and `>test` for older consumers such as the Romi server,
-  and ignores them as input. The shim sends neither.) `>new_data` is also sent to
+  and ignores them as input. The shim sends neither. `>new_data` is also sent to
   the page. Upstream has no op mode keys, so ours extend it (the Sim GUI mirror
-  and the classic GUI use them, 2027 only):
+  uses them, 2027 only):
   - `>opmode` is the selected op mode id as a decimal string, `"0"` for none. It
     sets the op mode bits of the control word, and a change on the robot side is
     sent back like the other `>` keys. A string that is not a number is ignored.
@@ -89,9 +87,9 @@ Everything not listed here is as in 2026.
     robot sets the options and in the full state on `hello`.
   - `<program_state` is the control word the program observed with
     `observeUserProgram`, as a decimal string. It is sent when it changes, and in
-    the full state. Both GUIs compare its op mode with the selection to show GOOD,
-    BAD or NONE. halsim_gui blocks Enable until it shows GOOD (when the robot
-    publishes options); the classic GUI blocks nothing.
+    the full state. The Sim GUI compares its op mode with the selection to show
+    GOOD, BAD or NONE, and blocks Enable until it shows GOOD when the robot
+    publishes options.
   The strings are there because ids and control words go past 2^53, which a JSON
   number cannot keep.
 - `Joystick`: `>povs` are POVDirection bitmasks (1 up, 2 right, 4 down, 8 left,

@@ -71,12 +71,13 @@ export default defineConfig({
     __APP_DATE__: JSON.stringify(new Date().toISOString())
   },
   base: process.env.BASE_PATH ?? './',
+  // A missing file must be a 404, not index.html: java-web (the 2027 JVM) and the Java language server look files up
+  appType: 'mpa',
   build: {
     target: 'esnext',
     rollupOptions: {
       input: {
-        main: fileURLToPath(new URL('index.html', import.meta.url)),
-        sim: fileURLToPath(new URL('sim.html', import.meta.url))
+        main: fileURLToPath(new URL('index.html', import.meta.url))
       }
     }
   },

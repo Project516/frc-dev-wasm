@@ -71,7 +71,6 @@ export class GitHost {
     return opts
   }
 
-  // Runs `args` in an instance and returns the exit status
   main(opts, args, parentFs) {
     let status
     try {

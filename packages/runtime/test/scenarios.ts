@@ -4,19 +4,6 @@ import type { RuntimeAssets } from '../src/assets.ts';
 
 const decoder = new TextDecoder();
 
-async function templateSources(name: string): Promise<Record<string, string>> {
-  const assets = await loadRuntimeAssets('2026', '/runtime/');
-  const zip = unzipSync(new Uint8Array(await (await fetch(assets.url('wpilib/templates.zip'))).arrayBuffer()));
-  const prefix = `templates/${name}/`;
-  const sources: Record<string, string> = {};
-  for (const [path, data] of Object.entries(zip)) {
-    if (!path.startsWith(prefix) || !path.endsWith('.java')) continue;
-    const text = decoder.decode(data).replaceAll(`edu.wpi.first.wpilibj.templates.${name}`, 'frc.robot');
-    sources[`frc/robot/${path.slice(prefix.length)}`] = text;
-  }
-  return sources;
-}
-
 const VENDOR_ROBOT = `package frc.robot;
 
 import com.ctre.phoenix6.Utils;
@@ -451,31 +438,6 @@ const scenarios = {
     return result;
   },
 
-  async nt4Server() {
-    const server = new Nt4Server();
-    const toRobot: BridgeMessage[] = [];
-    server.attachRobot((m) => toRobot.push(m));
-    (window as unknown as { frcDevWasmNt4: Nt4Server }).frcDevWasmNt4 = server;
-    const robot = (type: string, data: Record<string, unknown>) => server.handleRobotMessage({ type, device: '', data });
-    robot('nt.announce', { id: 1, name: '/SmartDashboard/speed', type: 'double', properties: {} });
-    robot('nt.value', { id: 1, ts: 1000, value: 0.5 });
-    robot('nt.announce', { id: 2, name: '/SmartDashboard/mode', type: 'string', properties: {} });
-    robot('nt.value', { id: 2, ts: 1000, value: 'teleop' });
-
-    const frame = document.createElement('iframe');
-    frame.src = './dashboard.html';
-    document.body.append(frame);
-    await wait(2000);
-    robot('nt.announce', { id: 3, name: '/Robot/pose', type: 'double[]', properties: {} });
-    robot('nt.value', { id: 3, ts: 2000, value: [1, 2, 3] });
-    robot('nt.value', { id: 1, ts: 2000, value: 3 });
-    await wait(3000);
-    const client = frame.contentWindow as unknown as { ntSeen: Record<string, unknown>; ntConnected: boolean };
-    const result = { connected: client.ntConnected, seen: { ...client.ntSeen }, toRobot, topics: server.getTopics().map((t) => t.name) };
-    frame.remove();
-    return result;
-  },
-
   async elastic(year: string) {
     const server = new Nt4Server();
     const connections: string[] = [];
@@ -573,7 +535,6 @@ const scenarios = {
       },
       snapshot: () => devices.snapshot(),
       status: () => status,
-      year: () => year,
       projectRoot: () => '/workspace/MyRobot',
       onStatus: (listener) => (statusListeners.add(listener), () => statusListeners.delete(listener)),
       nt,
@@ -648,21 +609,6 @@ public class Robot extends TimedRobot {
     await wait(2000);
     await robot.stop();
     return { built: true, started: output.includes('sim log started'), saved };
-  },
-
-  async compileTemplate() {
-    const assets = await loadRuntimeAssets('2026', '/runtime/');
-    const compiler = new JavaCompiler(assets);
-    const sources = await templateSources('commandbased');
-    const first = await compiler.compile(sources);
-    const second = await compiler.compile(sources);
-    const broken = await compiler.compile({ ...sources, 'frc/robot/Robot.java': `${sources['frc/robot/Robot.java']}\nclass Broken { int x = "no"; }` });
-    compiler.dispose();
-    return {
-      first: { success: first.success, millis: first.millis, jarBytes: first.jar?.length ?? 0, diagnostics: first.diagnostics },
-      secondMillis: second.millis,
-      broken: { success: broken.success, diagnostics: broken.diagnostics },
-    };
   },
 
   // A robot using REVLib, ReduxLib and Phoenix 6, resolved from vendordeps the way a real project is.
@@ -977,8 +923,7 @@ public class Robot extends TimedRobot {
   },
 
   // DogLog publishing to NetworkTables with Spectrum's logging load. The loop must stay near its period
-  // and the log queue must never fill, which printed [DogLog] MAX_QUEUED_LOGS errors and slowed the loop
-  // to 0.2 s when string concatenation compiled to invokedynamic.
+  // and the log queue must never fill. String concatenation through invokedynamic slows the loop.
   async simulateDogLog() {
     const assets = await loadRuntimeAssets('2026', '/runtime/');
     const index = (await (await fetch(assets.url('vendor/index.json'))).json()) as { vendordeps: Array<{ file: string; name: string }> };
@@ -1027,47 +972,10 @@ public class Robot extends TimedRobot {
     const periods = settled.map((r) => r.periodMs).sort((a, b) => a - b);
     const medianMs = periods[Math.floor(periods.length / 2)];
     const queueFull = lines.filter((l) => l.includes('MAX_QUEUED_LOGS')).length;
-    // 20 ms asked; 25 ms measured on a slow computer. Concatenation through invokedynamic gave 56 ms.
+    // Twice the period leaves room for a slow computer
     if (medianMs > 40) throw new Error(`the loop takes ${medianMs} ms for a 20 ms period: ${JSON.stringify(settled)}`);
     if (queueFull > 0) throw new Error(`DogLog's queue filled ${queueFull} times: ${lines.filter((l) => l.includes('MAX_QUEUED_LOGS')).slice(0, 3).join(' | ')}`);
     return { loops: settled.at(-1)?.loops, medianMs, minRoom: Math.min(...settled.map((r) => r.minRoom)), queueFull };
-  },
-
-  async simulateTemplate() {
-    const assets = await loadRuntimeAssets('2026', '/runtime/');
-    const compiler = new JavaCompiler(assets);
-    const built = await compiler.compile(await templateSources('commandbased'));
-    compiler.dispose();
-    if (!built.jar) return { built: false, diagnostics: built.diagnostics };
-
-    const messages: BridgeMessage[] = [];
-    const output: string[] = [];
-    let exitCode: number | null = null;
-    const started = performance.now();
-    const robot = await RobotSession.start({
-      assets,
-      jar: built.jar,
-      onMessages: (batch) => messages.push(...batch),
-      onOutput: (text) => output.push(text),
-      onExit: (code) => (exitCode = code),
-    });
-    await wait(8000);
-    robot.send({ type: 'DriverStation', device: '', data: { '>enabled': true, '>autonomous': false, '>new_data': true } });
-    await wait(4000);
-    const stopCode = await robot.stop();
-    const types: Record<string, number> = {};
-    for (const m of messages) types[m.type] = (types[m.type] ?? 0) + 1;
-    const consoleText = messages.filter((m) => m.type === 'console').map((m) => m.data.text).join('');
-    return {
-      built: true,
-      startMillis: Math.round(performance.now() - started),
-      types,
-      console: consoleText.slice(0, 4000),
-      cheerpjOutput: output.join('\n').slice(0, 2000),
-      ntTopics: messages.filter((m) => m.type === 'nt.announce').map((m) => m.data.name).slice(0, 40),
-      exitCode,
-      stopCode,
-    };
   },
 
   // `./gradlew test` on a project with JUnit 5 tests: resolves, compiles and runs them in a JVM of their own

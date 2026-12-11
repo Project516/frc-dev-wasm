@@ -1,6 +1,6 @@
 // Makes the requests a browser page cannot: downloads from vendor maven repositories that send no
 // CORS headers, git requests, and GitHub's device sign-in.
-//   /maven/<repository path>/<artifact>   GET or HEAD, repositories in MAVEN_REPOSITORIES only
+//   /maven/<repository path>/<artifact>   GET or HEAD, MAVEN_REPOSITORIES and VENDORDEP_JSON only
 //   /git/<host>/<repo>/<git endpoint>      what a git client sends to a CORS proxy
 //   /github/login/device/code             POST, the two steps of GitHub's device flow
 //   /github/login/oauth/access_token
@@ -37,6 +37,17 @@ export const MAVEN_REPOSITORIES = [
   'https://yet-another-software-suite.github.io/YAMS/releases/'
 ]
 
+// Where marketplace vendordeps' jsonUrls point, for the WPILib extension's online update check, when
+// the host sends no CORS headers. JSON files only.
+export const VENDORDEP_JSON = [
+  'https://doglog.dev/',
+  'https://frcsdk.reduxrobotics.com/',
+  'https://github.com/Mechanical-Advantage/AdvantageKit/releases/',
+  'https://software-metadata.revrobotics.com/',
+  'https://software.thethriftybot.com/frcvendor/',
+  'https://www.playingwithfusion.com/frc/'
+]
+
 // Maven Central blocks Cloudflare's shared outgoing addresses, so its files come from Google's copy.
 const CENTRAL_MIRROR = 'https://maven-central.storage-download.googleapis.com/maven2/'
 const MIRRORS = { 'https://repo.maven.apache.org/maven2/': CENTRAL_MIRROR, 'https://repo1.maven.org/maven2/': CENTRAL_MIRROR }
@@ -47,7 +58,6 @@ const GIT_HEADERS = ['accept', 'authorization', 'content-type', 'git-protocol']
 const LOCALHOST = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/
 const GITHUB_LOGIN = ['/login/device/code', '/login/oauth/access_token']
 
-const MARKETPLACE = 'https://frcmaven.wpi.edu/artifactory/vendordeps/'
 // A public git host by name: no address literal, port or credentials, which would let the proxy reach
 // anything else. URL parsing has already turned hex, octal and short IPv4 forms into dotted decimal.
 const gitHost = (target) =>
@@ -60,7 +70,7 @@ function gitEndpoint(target, method) {
   return method === 'POST' && !target.search && GIT_SERVICES.some((s) => target.pathname.endsWith(`/${s}`))
 }
 
-const mutable = (target) => target.pathname.endsWith('/maven-metadata.xml') || target.href.startsWith(MARKETPLACE)
+const mutable = (target) => /(\.json|\/maven-metadata\.xml)$/.test(target.pathname)
 
 function allowedOrigin(origin, env) {
   if (!origin) return undefined
@@ -82,7 +92,8 @@ export function upstream(url, method) {
       (method === 'GET' || method === 'HEAD') &&
       !url.search &&
       ARTIFACT.test(target.pathname) &&
-      MAVEN_REPOSITORIES.some((repository) => target.href.startsWith(repository))
+      (MAVEN_REPOSITORIES.some((repository) => target.href.startsWith(repository)) ||
+        (target.pathname.endsWith('.json') && VENDORDEP_JSON.some((host) => target.href.startsWith(host))))
     if (!ok) return undefined
     for (const [repository, mirror] of Object.entries(MIRRORS)) {
       if (target.href.startsWith(repository)) return { kind: 'maven', target: new URL(mirror + target.href.slice(repository.length)) }
@@ -108,7 +119,7 @@ async function send(route, request, headers) {
       headers,
       redirect: 'follow',
       // Released artifacts never change, so the edge cache answers repeat downloads. Version lists
-      // and the vendordep marketplace do change.
+      // and vendordep JSON files do change.
       cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': mutable(route.target) ? 3600 : 604800, 404: 60, '500-599': 0 } }
     })
   }

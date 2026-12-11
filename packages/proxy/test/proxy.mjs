@@ -52,6 +52,13 @@ await test('forwards what the WPILib extension reads: the vendordep marketplace 
   assert.equal(upstreamRequests.at(-1).init.cf.cacheTtlByStatus['200-299'], 604800, 'released artifacts are cached for a week')
 })
 
+await test("forwards a vendordep's jsonUrl for the online update check, and nothing else from its host", async () => {
+  const path = '/maven/software-metadata.revrobotics.com/REVLib-2026.json'
+  assert.equal((await call(path)).status, 200)
+  assert.equal(upstreamRequests.at(-1).init.cf.cacheTtlByStatus['200-299'], 3600)
+  assert.equal((await call('/maven/software-metadata.revrobotics.com/REVLib-2026.jar')).status, 403)
+})
+
 await test('allows the IDE on localhost', async () => {
   const response = await call(PHOENIX, { origin: 'http://localhost:5173' })
   assert.equal(response.headers.get('access-control-allow-origin'), 'http://localhost:5173')

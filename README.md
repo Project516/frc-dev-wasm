@@ -8,6 +8,8 @@ of this runs client-side.
 Status: alpha. Expect rough edges, and report what breaks. Java only. WPILib 2026 (2026.2.1) is the default
 season, and WPILib 2027 (the newest alpha) is offered too.
 
+![WPILib 2027's SimpleDifferentialDriveSimulation example in Chromium: Robot.java, a ./gradlew build in the FRC Shell, the Sim GUI with the robot on the field, and Glass showing its pose](docs/images/simulation.png)
+
 ## Using it
 
 Open [frcdev.project516.dev](https://frcdev.project516.dev) in a Chromium browser (Chrome, Edge or a Chromebook). It opens a VS Code workbench with the WPILib

@@ -172,19 +172,34 @@ public final class DataLogJNIImpl {
     }
 
     // Without a file (it could not be opened or a write failed) records are dropped, so memory stays bounded.
-    synchronized void flushToFile() {
-      if (memory) {
-        return;
+    void flushToFile() {
+      FileOutputStream written = null;
+      synchronized (this) {
+        if (memory) {
+          return;
+        }
+        if (out != null) {
+          try {
+            out.write(buf, 0, size);
+            out.flush();
+            if (size > 0 && out instanceof FileOutputStream file) {
+              written = file;
+            }
+          } catch (IOException e) {
+            out = null;
+          }
+        }
+        size = 0;
       }
-      if (out != null) {
+      // java-web keeps written bytes in the descriptor until a sync or close, and the page reads the log
+      // after the program has stopped, without closing it. Outside the lock, so records do not wait for it.
+      if (written != null) {
         try {
-          out.write(buf, 0, size);
-          out.flush();
+          written.getFD().sync();
         } catch (IOException e) {
-          out = null;
+          // The bytes are written, or the log was closed meanwhile.
         }
       }
-      size = 0;
     }
   }
 

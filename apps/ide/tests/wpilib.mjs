@@ -22,6 +22,9 @@ export async function runCommand(page, title, timeout = 60_000) {
     } catch (error) {
       if (Date.now() - start > timeout) throw error
       await page.keyboard.press('Escape')
+      // A closing palette returns the focus to the active editor. A tool frame (the Sim GUI) gets it a moment later,
+      // and would close a palette opened before then.
+      await page.waitForTimeout(500)
     }
   }
 }

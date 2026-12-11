@@ -15,6 +15,8 @@ export { FILE_CONCURRENCY, limiter } from './limit.ts';
 export { ROBOT_DEBUG_PORT, RobotSession, type BridgeMessage, type RobotSessionOptions } from './robot.ts';
 export { DeviceState, SIM_HOST_GLOBAL, type SimHost, type SimStatus } from './sim-host.ts';
 export {
+  KOTLIN_BUILD_SCRIPT_ERROR,
+  hasKotlinBuildScript,
   isRobotProject,
   loadRobotProject,
   loadTestSources,

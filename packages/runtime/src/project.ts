@@ -86,9 +86,15 @@ export async function loadTestSources(files: ProjectFiles): Promise<Record<strin
   return Object.keys(sources).some((path) => path.endsWith('.java')) ? sources : {};
 }
 
+export const KOTLIN_BUILD_SCRIPT_ERROR = 'Kotlin build scripts (build.gradle.kts) are not supported. Only Groovy build.gradle projects are supported.';
+
 export async function isRobotProject(files: ProjectFiles): Promise<boolean> {
   const gradle = await files.read('build.gradle');
   return gradle !== undefined && /(edu\.wpi\.first|org\.wpilib)\.GradleRIO/.test(decoder.decode(gradle));
+}
+
+export async function hasKotlinBuildScript(files: ProjectFiles): Promise<boolean> {
+  return (await files.read('build.gradle')) === undefined && (await files.read('build.gradle.kts')) !== undefined;
 }
 
 export interface ProjectYear {
@@ -115,7 +121,10 @@ export interface LoadOptions {
 
 export async function loadRobotProject(files: ProjectFiles, assets: RuntimeAssets, name: string, load: LoadOptions = {}): Promise<RobotProject> {
   const gradleBytes = await files.read('build.gradle');
-  if (!gradleBytes) throw new Error('build.gradle not found');
+  if (!gradleBytes) {
+    if ((await files.read('build.gradle.kts')) !== undefined) throw new Error(KOTLIN_BUILD_SCRIPT_ERROR);
+    throw new Error('build.gradle not found');
+  }
   const gradle = stripComments(decoder.decode(gradleBytes));
   const warnings: string[] = [];
 

@@ -10,6 +10,8 @@ import {
   SwingApp,
   TestRun,
   isLogFile,
+  KOTLIN_BUILD_SCRIPT_ERROR,
+  hasKotlinBuildScript,
   isRobotProject,
   limiter,
   loadRobotProject,
@@ -202,9 +204,12 @@ export function createWpilibServices(host: FrcHost): FrcServices {
   }
 
   async function projectRoot(root?: string): Promise<vscode.Uri> {
-    if (root) return api.Uri.file(root)
-    const folder = api.workspace.workspaceFolders?.[0]?.uri
-    if (folder && (await isRobotProject(workspaceFiles(api, folder)))) return folder
+    const folder = root ? api.Uri.file(root) : api.workspace.workspaceFolders?.[0]?.uri
+    if (folder) {
+      const files = workspaceFiles(api, folder)
+      if (await hasKotlinBuildScript(files)) throw new Error(KOTLIN_BUILD_SCRIPT_ERROR)
+      if (root || (await isRobotProject(files))) return folder
+    }
     throw new NotRobotProject(`${folder ? basename(folder) : 'The open folder'} is not a robot project.`)
   }
 

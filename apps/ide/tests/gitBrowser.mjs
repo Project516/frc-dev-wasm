@@ -8,7 +8,7 @@ import { chromium } from 'playwright-core'
 import { unzipSync, zipSync } from 'fflate'
 import { preview } from 'vite'
 import { cloneStarted, traceGit } from './gitClone.mjs'
-import { quickInputReady } from './quickInput.mjs'
+import { enterCommand, quickInputReady } from './quickInput.mjs'
 
 const SMALL_REPO = 'octocat/Hello-World'
 const BIG_REPO = process.env.GIT_TEST_BIG_REPO ?? 'Spectrum3847/2026-Spectrum'
@@ -51,11 +51,8 @@ export async function browserTests({ root, check }) {
     // The palette lists the commands registered when it opens, so reopen it until one that an extension
     // registers after a reload shows up
     for (const start = Date.now(); ; ) {
-      await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined))
-      await page.keyboard.press('F1')
-      // F1 prefills the prompt with ">" once it opens, so set the whole value instead of typing
-      await page.locator('.quick-input-widget input').fill(`> ${title}`)
       try {
+        await enterCommand(page, title, 5_000)
         await row.waitFor({ timeout: 5_000 })
         break
       } catch (error) {

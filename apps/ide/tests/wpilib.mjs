@@ -1,6 +1,7 @@
 // Drives the WPILib extension's UI in browser tests: the command palette, the project creator
 // webview and the simulation extension picker.
 import { DEFAULT_YEAR, WPILIB_YEARS } from '../../../packages/runtime/src/years.ts'
+import { enterCommand } from './quickInput.mjs'
 
 // Extensions register their commands once the workbench has restored, so a command can take a
 // moment to show up in the palette
@@ -8,11 +9,8 @@ export async function runCommand(page, title, timeout = 60_000) {
   const row = page.locator('.quick-input-list .monaco-list-row', { hasText: title }).first()
   for (const start = Date.now(); ; ) {
     await declineSubfolderProjects(page)
-    // Take focus back from tool iframes so F1 reaches the workbench
-    await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined))
-    await page.keyboard.press('F1')
-    await page.keyboard.type(`> ${title}`)
     try {
+      await enterCommand(page, title, 5_000)
       // Fuzzy matching can rank another command first, so pick the row by its title
       await row.waitFor({ timeout: 5_000 })
       await page.waitForTimeout(300)

@@ -7,10 +7,12 @@
 
 // The mavenUrls of the WPILib vendor library marketplace, the repository GradleRIO adds to every
 // project, and what the WPILib extension reads: the marketplace itself and GradleRIO's releases.
-// Each ends with a slash, so a prefix match pins the host.
+// Each ends with a slash, so a prefix match pins the host. update-allowlist.mjs adds new marketplace
+// entries to both lists.
 export const MAVEN_REPOSITORIES = [
   'https://3015rangerrobotics.github.io/pathplannerlib/repo/',
   'https://andymarkproductsoftware.github.io/amlib-vendordep/repo/2026/',
+  'https://andymarkproductsoftware.github.io/amlib-vendordep/repo/2027_alpha5/',
   'https://cdn.yassrobotics.com/',
   'https://dev.studica.com/maven/release/2026/',
   'https://dev.studica.com/maven/release/2027/',
@@ -37,15 +39,23 @@ export const MAVEN_REPOSITORIES = [
   'https://yet-another-software-suite.github.io/YAMS/releases/'
 ]
 
-// Where marketplace vendordeps' jsonUrls point, for the WPILib extension's online update check, when
-// the host sends no CORS headers. JSON files only.
+// The folders of marketplace vendordeps' jsonUrls, for the WPILib extension's online update check.
+// JSON files only.
 export const VENDORDEP_JSON = [
+  'https://3015rangerrobotics.github.io/pathplannerlib/',
+  'https://andymarkproductsoftware.github.io/amlib-vendordep/vendordeps/2026/',
+  'https://andymarkproductsoftware.github.io/amlib-vendordep/vendordeps/2027alpha5/',
+  'https://choreo.autos/lib/',
   'https://doglog.dev/',
   'https://frcsdk.reduxrobotics.com/',
   'https://github.com/Mechanical-Advantage/AdvantageKit/releases/',
+  'https://packages.lumynlabs.com/',
+  'https://raw.githubusercontent.com/Mechanical-Advantage/URCL/main/',
+  'https://shenzhen-robotics-alliance.github.io/maple-sim/vendordep/',
   'https://software-metadata.revrobotics.com/',
   'https://software.thethriftybot.com/frcvendor/',
-  'https://www.playingwithfusion.com/frc/'
+  'https://www.playingwithfusion.com/frc/',
+  'https://yet-another-software-suite.github.io/YAMS/'
 ]
 
 // Maven Central blocks Cloudflare's shared outgoing addresses, so its files come from Google's copy.

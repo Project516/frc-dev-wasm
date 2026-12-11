@@ -7,8 +7,12 @@ because the server sends no CORS headers:
   repositories in the WPILib marketplace (CTRE, REV, AdvantageKit, DogLog and
   others). Only GET and HEAD of artifact files (`.jar`, `.pom`, `.json`,
   checksums, `maven-metadata.xml`) under the repositories listed in
-  `packages/proxy/src/index.js` are allowed. Responses are cached at the edge for a week. Maven
-  Central blocks Cloudflare's addresses, so its files come from Google's mirror of it.
+  `packages/proxy/src/index.js` are allowed, plus the vendordep files the WPILib extension
+  reads to check for library updates. Released files are cached at the edge for a week,
+  and JSON files and version lists for an hour. Maven Central blocks Cloudflare's
+  addresses, so its files come from Google's mirror of it. Run
+  `node packages/proxy/update-allowlist.mjs` to add hosts the marketplace has gained since
+  your copy.
 - `/git/<host>/<repository>/<git endpoint>`: git clone, fetch and push, GitHub
   included. Only git's three smart HTTP endpoints on a public host name (no
   address, port or user name) are allowed, redirects are followed only to the

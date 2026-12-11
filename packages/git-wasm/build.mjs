@@ -22,11 +22,21 @@ const sha256 = (data) => createHash('sha256').update(data).digest('hex')
 async function sources() {
   const archive = path.join(CACHE, 'downloads', `git-${GIT_VERSION}.tar.xz`)
   if (!fs.existsSync(archive)) {
-    const url = `https://mirrors.edge.kernel.org/pub/software/scm/git/git-${GIT_VERSION}.tar.xz`
-    const res = await fetch(url)
-    if (!res.ok) throw new Error(`GET ${url}: ${res.status}`)
-    const data = Buffer.from(await res.arrayBuffer())
-    if (sha256(data) !== GIT_SHA256) throw new Error(`${url} does not match its checksum`)
+    // A mirror can be unreachable from one network, so the CDN is tried too
+    const urls = ['mirrors.edge.kernel.org', 'cdn.kernel.org'].map((host) => `https://${host}/pub/software/scm/git/git-${GIT_VERSION}.tar.xz`)
+    let data
+    for (const url of urls) {
+      try {
+        const res = await fetch(url, { signal: AbortSignal.timeout(120_000) })
+        if (!res.ok) throw new Error(`GET ${url}: ${res.status}`)
+        data = Buffer.from(await res.arrayBuffer())
+        break
+      } catch (error) {
+        if (url === urls.at(-1)) throw error
+        console.warn(`${url}: ${error.cause?.code ?? error.message}, trying the next mirror`)
+      }
+    }
+    if (sha256(data) !== GIT_SHA256) throw new Error(`git-${GIT_VERSION}.tar.xz does not match its checksum`)
     fs.mkdirSync(path.dirname(archive), { recursive: true })
     fs.writeFileSync(archive, data)
   }

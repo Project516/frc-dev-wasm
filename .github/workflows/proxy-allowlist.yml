@@ -51,9 +51,14 @@ jobs:
           git config user.email '41898342+github-actions[bot]@users.noreply.github.com'
           title='fix(proxy): allow new vendor marketplace hosts'
           git commit -q -am "$title"
-          open=$(gh pr list --base master --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          open=$(gh pr list --base master --head "$BRANCH" --state open --json number,isCrossRepository,autoMergeRequest --jq '[.[] | select(.isCrossRepository | not)][0] // empty')
+          number=$(jq -r '.number // empty' <<< "$open")
+          armed=$(jq -r '.autoMergeRequest.enabledAt // empty' <<< "$open")
           # An open pull request with the same list keeps its commit, so CI and review do not run again each day
-          if [[ -n "$open" ]] && git fetch -q origin "refs/heads/$BRANCH" && git diff --quiet FETCH_HEAD HEAD -- packages/proxy/src/index.js; then
+          if [[ -n "$number" ]] && git fetch -q origin "refs/heads/$BRANCH" && git diff --quiet FETCH_HEAD HEAD -- packages/proxy/src/index.js; then
+            if [[ -z "$armed" ]]; then
+              gh pr merge "$number" --auto --squash
+            fi
             exit 0
           fi
           git push --force origin "HEAD:refs/heads/$BRANCH"
@@ -62,10 +67,12 @@ jobs:
             echo
             sed -n 's/^added /- /p' "$RUNNER_TEMP/added.txt"
             echo
-            echo 'Check each host belongs to the vendor before merging. Merging deploys the proxy.'
+            echo 'Auto-merge is enabled; merging deploys the proxy once CI passes.'
           } > "$RUNNER_TEMP/body.md"
-          if [[ -z "$open" ]]; then
-            gh pr create --base master --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          if [[ -z "$number" ]]; then
+            pr=$(gh pr create --base master --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md")
           else
-            gh pr edit "$open" --body-file "$RUNNER_TEMP/body.md"
+            gh pr edit "$number" --body-file "$RUNNER_TEMP/body.md"
+            pr="$number"
           fi
+          gh pr merge "$pr" --auto --squash

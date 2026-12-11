@@ -8,6 +8,15 @@ const OLDEST_SEASON = 2026
 const MARKETPLACE = 'https://frcmaven.wpi.edu/artifactory/vendordeps/vendordep-marketplace/'
 const LISTING = 'https://frcmaven.wpi.edu/artifactory/api/storage/vendordeps/vendordep-marketplace'
 const SOURCE = path.join(import.meta.dirname, 'src', 'index.js')
+// Multi-tenant hosts must be scoped to a repo or bucket, not the bare host root.
+const SHARED_HOST_DEPTH = {
+  'github.com': 2,
+  'raw.githubusercontent.com': 2,
+  'gitlab.com': 2,
+  'bitbucket.org': 2,
+  'storage.googleapis.com': 1,
+  's3.amazonaws.com': 1
+}
 
 async function json(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(30000) })
@@ -25,6 +34,13 @@ function plain(value) {
   const named = url && url.hostname.includes('.') && !/^[\d.]+$/.test(url.hostname) && !url.hostname.startsWith('[')
   if (named && url.protocol === 'https:' && !url.port && url.href === value) return url
   console.warn(`skipped ${value}`)
+}
+
+function scoped(folder) {
+  const url = new URL(folder)
+  const min = SHARED_HOST_DEPTH[url.hostname] ?? 0
+  if (url.pathname.split('/').filter(Boolean).length >= min) return folder
+  console.warn(`skipped broad prefix ${folder}`)
 }
 
 const marketplaces = (await json(LISTING)).children
@@ -47,11 +63,13 @@ const jsonFolders = new Set()
 for (const vendordep of vendordeps) {
   for (const value of vendordep.mavenUrls ?? []) {
     const url = plain(value.endsWith('/') ? value : `${value}/`)
-    if (url && !MAVEN_REPOSITORIES.includes(url.href)) repositories.add(url.href)
+    const folder = url && scoped(url.href)
+    if (folder && !MAVEN_REPOSITORIES.includes(folder)) repositories.add(folder)
   }
   const url = vendordep.jsonUrl && plain(vendordep.jsonUrl)
   if (url && url.pathname.endsWith('.json') && !upstream(new URL(`https://proxy/maven/${url.href.slice('https://'.length)}`), 'GET')) {
-    jsonFolders.add(url.href.slice(0, url.href.lastIndexOf('/') + 1))
+    const folder = scoped(url.href.slice(0, url.href.lastIndexOf('/') + 1))
+    if (folder) jsonFolders.add(folder)
   }
 }
 

@@ -27,14 +27,14 @@ What the browser IDE does not do yet, or does differently from the desktop WPILi
 
 ## Building
 
-- Gradle does not run. The IDE reads `build.gradle` and does what GradleRIO would for building and simulating:
+- Gradle does not run. The IDE reads Groovy `build.gradle` files and does what GradleRIO would for building and simulating:
   dependencies, repositories, annotation processors, the gversion plugin and `./gradlew build` and `simulateJava` (`run` in 2027).
-  Other plugins and custom tasks (Spotless and the like) are skipped, and the build prints a warning for lines it
-  cannot read.
+  Kotlin build scripts (`build.gradle.kts`) are not supported. Other plugins and custom tasks (Spotless and the like) are
+  skipped, and the build prints a warning for lines it cannot read.
 - `./gradlew test` and Test Robot Code run JUnit 4, 5 and 6 tests. Mockito does not work yet. Mockito 5 needs an instrumentation
   agent that neither JVM has, and Mockito 4 fails on a CheerpJ gap in 2026. `build` and `check` do not run the tests,
   and no HTML report or `build/test-results` is written.
-- No C++, deploy to a robot or RioLog. Java debugging works for WPILib 2027 simulation only. See Java debugger below.
+- Java projects only. No Kotlin, C++, deploy to a robot or RioLog. Java debugging works for WPILib 2027 simulation only. See Java debugger below.
 - A WPILib 2027 project builds with the newest 2027 alpha the site serves, even when `build.gradle` names an older
   one. The build warns when the versions differ.
 

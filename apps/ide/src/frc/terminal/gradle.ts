@@ -1,3 +1,4 @@
+import { KOTLIN_BUILD_SCRIPT_ERROR, hasKotlinBuildScript } from '@frc-dev-wasm/runtime'
 import type * as vscode from 'vscode'
 import type { FrcServices } from '../services'
 import { basename, join } from './paths'
@@ -69,6 +70,23 @@ export async function gradlew(args: string[], io: Io, ctx: GradleContext): Promi
   if (tasks.length === 0 || tasks.includes('tasks') || tasks.includes('help')) {
     io.stdout.write(`${BOLD}Gradle in the browser terminal${RESET}\n\nUsage: ./gradlew <task>...\n\n${TASK_LIST}`)
     return 0
+  }
+  const readFile = ctx.api?.workspace?.fs?.readFile
+  if (readFile) {
+    const rootFiles = {
+      async read(path: string) {
+        try {
+          return new Uint8Array(await readFile.call(ctx.api.workspace.fs, ctx.api.Uri.file(join(ctx.root, path))))
+        } catch {
+          return undefined
+        }
+      },
+      list: async () => []
+    }
+    if (await hasKotlinBuildScript(rootFiles)) {
+      io.stderr.write(`${KOTLIN_BUILD_SCRIPT_ERROR}\n`)
+      return 1
+    }
   }
   const runTask = tasks.some((t) => t === 'simulateJava' || t === 'run') && RUN_TASK_YEARS.has(await ctx.services.runtimeYear())
   const simulateTask = runTask ? 'run' : 'simulateJava'

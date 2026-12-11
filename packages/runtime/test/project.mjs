@@ -7,7 +7,7 @@ import test from 'node:test';
 import { unzipSync } from 'fflate';
 import { gradleRioYear, robotMainClass } from '../src/gradle.ts';
 import { generateProject, listProjectTemplates } from '../src/new-project.ts';
-import { isRobotProject, loadRobotProject, projectYear } from '../src/project.ts';
+import { KOTLIN_BUILD_SCRIPT_ERROR, hasKotlinBuildScript, isRobotProject, loadRobotProject, projectYear } from '../src/project.ts';
 
 const RUNTIME = path.resolve(import.meta.dirname, '../../../apps/ide/public/runtime');
 const decoder = new TextDecoder();
@@ -191,4 +191,15 @@ test('a file that the main source set excludes is not compiled', { skip: !fs.exi
   const source = new TextEncoder().encode('class X {}\n');
   const project = await loadRobotProject(projectFiles({ 'build.gradle': new TextEncoder().encode(gradle), 'src/main/java/a/Main.java': source, 'src/main/java/sim/Maple.java': source, 'src/main/java/sim/Other.java': source }), assets, 'robot');
   assert.deepEqual(Object.keys(project.sources).filter((p) => p.endsWith('.java')).sort(), ['a/Main.java', 'sim/Other.java']);
+});
+
+test('a folder with build.gradle.kts and no build.gradle reports that Kotlin build scripts are not supported', async () => {
+  const kts = new TextEncoder().encode('plugins { id("org.wpilib.GradleRIO").version("2027.0.0-alpha-8") }\n');
+  const groovy = new TextEncoder().encode('plugins { id "org.wpilib.GradleRIO" version "2027.0.0-alpha-8" }\n');
+  const onlyKts = projectFiles({ 'build.gradle.kts': kts });
+  assert.equal(await hasKotlinBuildScript(onlyKts), true);
+  assert.equal(await hasKotlinBuildScript(projectFiles({ 'build.gradle': groovy, 'build.gradle.kts': kts })), false);
+  assert.equal(await hasKotlinBuildScript(projectFiles({})), false);
+  await assert.rejects(() => loadRobotProject(onlyKts, undefined, 'robot'), { message: KOTLIN_BUILD_SCRIPT_ERROR });
+  await assert.rejects(() => loadRobotProject(projectFiles({}), undefined, 'robot'), { message: 'build.gradle not found' });
 });

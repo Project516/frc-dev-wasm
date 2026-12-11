@@ -3,11 +3,9 @@ import {
   DeviceState,
   FILE_CONCURRENCY,
   JavaCompiler,
-  Nt4JvmClient,
   Nt4Server,
   RobotSession,
   SIM_HOST_GLOBAL,
-  SwingApp,
   TestRun,
   isLogFile,
   isRobotProject,
@@ -22,10 +20,8 @@ import {
   robotMainClass,
   simulationSettings,
   testClassNames,
-  appPath,
   type BridgeMessage,
   type CompileResult,
-  type FileChange,
   type ProjectFiles,
   type ProjectYear,
   type RuntimeAssets,
@@ -41,19 +37,14 @@ import { compileKey, storeBuild, storedBuild } from './buildCache'
 import { writeGeneratedSources } from './generatedSources'
 import { batchWrites } from './output'
 import { serveToolFiles } from './toolFiles'
-import { openSwingTool, openTool } from './toolView'
+import { openTool } from './toolView'
 import { createVendorSupport, type VendorSupport } from './vendorLibraries'
 import { workspaceFolder } from '../workspace'
-import { plainText } from '../plainText'
 
 const RUNTIME_BASE = new URL(`${import.meta.env.BASE_URL}runtime/`, window.location.href)
 
-// Web tools are pages. Swing tools are jars that run in CheerpJ. `shim` is a jar for the tool's
-// classpath ahead of its own, and `networkTables` connects the tool to the NT4 server in the page.
-// `years` are the seasons a tool has a release for, when not all; a Swing tool runs on the first one's runtime.
 // `perYear` tools have a build for each season, under runtime/<year>/.
-type Tool = FrcTool & { years?: string[]; perYear?: boolean } &
-  ({ path: string } | { jar: string; mainClass: string; shim?: string; args?: string[]; networkTables?: boolean })
+type Tool = FrcTool & { path: string; perYear?: boolean }
 
 const TOOLS: Tool[] = [
   { id: 'advantagescope', label: 'AdvantageScope', path: 'tools/advantagescope/index.html' },
@@ -61,17 +52,6 @@ const TOOLS: Tool[] = [
   { id: 'elastic', label: 'Elastic', path: 'tools/elastic/index.html', perYear: true },
   { id: 'glass', label: 'Glass', path: 'tools/glass/index.html', perYear: true },
   { id: 'outlineviewer', label: 'OutlineViewer', path: 'tools/outlineviewer/index.html', perYear: true },
-  { id: 'robotbuilder', label: 'RobotBuilder', years: ['2026'], jar: 'tools/robotbuilder/RobotBuilder.jar', mainClass: 'robotbuilder.RobotBuilder' },
-  {
-    id: 'smartdashboard',
-    label: 'SmartDashboard',
-    years: ['2026'],
-    jar: 'tools/smartdashboard/SmartDashboard.jar',
-    mainClass: 'edu.wpi.first.smartdashboard.SmartDashboard',
-    shim: 'tools/smartdashboard/frcdevwasm-smartdashboard.jar',
-    args: ['-ip', 'localhost'],
-    networkTables: true
-  },
   { id: 'sysid', label: 'SysId', path: 'tools/sysid/index.html', perYear: true }
 ]
 
@@ -241,8 +221,7 @@ export function createWpilibServices(host: FrcHost): FrcServices {
     const root = await projectRoot(options.root)
     const started = performance.now()
     write(`\r\n> Task :compileJava (${basename(root)})\n`)
-    const { year, warning } = await yearOf(root)
-    if (warning) write(`${YELLOW}warning: ${warning}${RESET}\n`)
+    const { year } = await yearOf(root)
     const rt = await runtime(year)
     const project = await loadRobotProject(workspaceFiles(api, root), rt, basename(root), { git: (args) => host.git(args, root.path) })
     for (const warning of project.warnings) write(`${YELLOW}warning: ${warning}${RESET}\n`)
@@ -435,7 +414,7 @@ export function createWpilibServices(host: FrcHost): FrcServices {
         options.onExit?.()
       }
       endRun = end
-      write(`\r\n> Task :${built.assets.year === '2026' ? 'simulateJava' : 'run'}\n`)
+      write('\r\n> Task :run\n')
       nt.attachRobot((message) => robot?.send(message))
       try {
         robot = await RobotSession.start({
@@ -504,34 +483,7 @@ export function createWpilibServices(host: FrcHost): FrcServices {
       const tool = TOOLS.find((t) => t.id === toolId)
       if (!tool) throw new Error(`Unknown tool ${toolId}`)
       const year = await openYear()
-      if (tool.years && !tool.years.includes(year)) throw new Error(`${tool.label} has no WPILib ${year} release`)
-      if ('path' in tool) {
-        await openTool(new URL(tool.perYear ? `${year}/${tool.path}` : tool.path, RUNTIME_BASE).href, tool.label)
-        return
-      }
-      const root = api.workspace.workspaceFolders?.[0]?.uri ?? api.Uri.file('/workspace')
-      const start = async (frame: HTMLIFrameElement, onExit: () => void) => {
-        host.write(`Starting ${tool.label}\n`)
-        const [assets, files] = await Promise.all([runtime(tool.years?.[0] ?? year), readWorkspaceFiles(api, root)])
-        return SwingApp.start({
-          assets,
-          frame,
-          classpath: [tool.shim, tool.jar].flatMap((file) => (file ? [appPath(new URL(file, RUNTIME_BASE))] : [])),
-          mainClass: tool.mainClass,
-          args: tool.args,
-          bridge: tool.networkTables ? new Nt4JvmClient(nt) : undefined,
-          id: tool.id,
-          files,
-          onFileChanges: (changes) => writeWorkspaceChanges(api, root, changes),
-          onError: host.write,
-          onExit
-        })
-      }
-      await openSwingTool(tool.id, tool.label, start, (error) => {
-        const message = error instanceof Error ? error.message : String(error)
-        host.write(`Could not start ${tool.label}: ${message}\n`)
-        void api.window.showErrorMessage(plainText(`WPILib: could not start ${tool.label}: ${message}`))
-      })
+      await openTool(new URL(tool.perYear ? `${year}/${tool.path}` : tool.path, RUNTIME_BASE).href, tool.label)
     }
   }
 }
@@ -559,35 +511,15 @@ async function findRobotProjects(api: typeof vscode): Promise<vscode.Uri[]> {
 }
 
 // Every file below `dir` (relative to `root`, ending in `/` or empty), in directory order
-async function listFiles(api: typeof vscode, root: vscode.Uri, dir: string, skip?: ReadonlySet<string>): Promise<string[]> {
+async function listFiles(api: typeof vscode, root: vscode.Uri, dir: string): Promise<string[]> {
   const limit = limiter(FILE_CONCURRENCY)
   const walk = async (rel: string): Promise<string[]> => {
     const entries = await limit(() => api.workspace.fs.readDirectory(api.Uri.joinPath(root, rel)).then(undefined, () => [] as [string, vscode.FileType][]))
     const found = entries
-      .filter(([name]) => !skip?.has(name))
       .map(async ([name, type]) => (type === api.FileType.Directory ? walk(`${rel}${name}/`) : type === api.FileType.File ? [`${rel}${name}`] : []))
     return (await Promise.all(found)).flat()
   }
   return walk(dir)
-}
-
-const NOT_MIRRORED = new Set(['.git', '.gradle', 'build', 'node_modules'])
-
-// Everything in the workspace except folders that are large and generated.
-async function readWorkspaceFiles(api: typeof vscode, root: vscode.Uri): Promise<Record<string, Uint8Array>> {
-  const limit = limiter(FILE_CONCURRENCY)
-  const paths = await listFiles(api, root, '', NOT_MIRRORED)
-  const data = await Promise.all(paths.map((path) => limit(() => api.workspace.fs.readFile(api.Uri.joinPath(root, path)))))
-  return Object.fromEntries(paths.map((path, i) => [path, data[i]]))
-}
-
-async function writeWorkspaceChanges(api: typeof vscode, root: vscode.Uri, changes: FileChange[]) {
-  for (const { path, data } of changes) {
-    const uri = api.Uri.joinPath(root, path)
-    if (data) await api.workspace.fs.writeFile(uri, data)
-    else await api.workspace.fs.delete(uri).then(undefined, () => undefined)
-  }
-  await api.commands.executeCommand('workbench.files.action.refreshFilesExplorer')
 }
 
 function workspaceFiles(api: typeof vscode, root: vscode.Uri): ProjectFiles {

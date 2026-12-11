@@ -17,10 +17,8 @@ const files = (dir) =>
     .map((entry) => path.relative(PKG, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'));
 
 export function sourceHash(year) {
-  // src/2027 is the 2027 build's own; the rest of src is 2026's, and src/shell is shared
-  const own = files('src').filter((file) =>
-    year === '2026' ? !file.startsWith('src/2027/') : file.startsWith(`src/${year}/`) || file.startsWith('src/shell/'),
-  );
+  // src/<year> is the season's own, and src/shell is shared
+  const own = files('src').filter((file) => file.startsWith(`src/${year}/`) || file.startsWith('src/shell/'));
   const hash = createHash('sha256').update(SEASONS[year].tag);
   for (const file of ['build.mjs', 'toolchain.mjs', `targets/${year}.mjs`, ...files(`patches/${year}`), ...own].sort()) {
     hash.update(`\0${file}\0`).update(fs.readFileSync(path.join(PKG, file)));

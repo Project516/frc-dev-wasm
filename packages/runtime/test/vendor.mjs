@@ -14,12 +14,12 @@ const INDEX = {
 };
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url) => {
-  assert.match(String(url), /^http:\/\/test\/runtime\/(2026|2027)\/vendor\/index\.json$/);
+  assert.match(String(url), /^http:\/\/test\/runtime\/2027\/vendor\/index\.json$/);
   return Response.json(INDEX);
 };
 test.after(() => (globalThis.fetch = realFetch));
 
-const assets = { year: '2026', provided: new Set(['edu.wpi.first.wpiutil:wpiutil-java']), url: (file) => new URL(file, 'http://test/runtime/2026/') };
+const assets = { year: '2027', provided: new Set(['org.wpilib.wpiutil:wpiutil-java']), url: (file) => new URL(file, 'http://test/runtime/2027/') };
 const repo = 'https://maven.acme.test/release';
 const HOST = 'maven.acme.test';
 const req = (artifact, version, group = 'com.acme', repos = [repo]) => ({ group, artifact, version, repos });
@@ -179,7 +179,7 @@ test('downloads a jar and its known dependency, transforms and caches them', asy
 test('reads dependencies from the pom when the index does not know the jar', async () => {
   const pom = `<project><dependencies>
     <dependency><groupId>com.acme</groupId><artifactId>extra</artifactId><version>3.1</version></dependency>
-    <dependency><groupId>edu.wpi.first.wpiutil</groupId><artifactId>wpiutil-java</artifactId><version>2026.2.1</version></dependency>
+    <dependency><groupId>org.wpilib.wpiutil</groupId><artifactId>wpiutil-java</artifactId><version>2027.0.0-alpha-8</version></dependency>
     <dependency><groupId>com.acme</groupId><artifactId>test-only</artifactId><version>1</version><scope>test</scope></dependency>
   </dependencies></project>`;
   const net = network({
@@ -191,7 +191,7 @@ test('reads dependencies from the pom when the index does not know the jar', asy
   assert.deepEqual(jars.map((j) => j.name), ['other-5.0.jar', 'extra-3.1.jar']);
 });
 
-test('in 2027 the dependencies in the org.wpilib groups are left out, as edu.wpi.first ones are in 2026', async () => {
+test('the dependencies in the org.wpilib groups are left out', async () => {
   const pom = `<project><dependencies>
     <dependency><groupId>com.acme</groupId><artifactId>extra</artifactId><version>3.1</version></dependency>
     <dependency><groupId>org.wpilib.commandsv2</groupId><artifactId>commandsv2-java</artifactId><version>2027.0.0-alpha-7</version></dependency>
@@ -202,8 +202,7 @@ test('in 2027 the dependencies in the org.wpilib groups are left out, as edu.wpi
     [`${repo}/com/acme/other/5.0/other-5.0.pom`]: pom,
     [`${repo}/com/acme/extra/3.1/extra-3.1.jar`]: jar('extra'),
   });
-  const assets2027 = { year: '2027', provided: new Set(), url: (file) => new URL(file, 'http://test/runtime/2027/') };
-  const jars = await libraries(net, { assets: assets2027 }).lib.resolve([req('other', '5.0')]);
+  const jars = await libraries(net, { assets: { ...assets, provided: new Set() } }).lib.resolve([req('other', '5.0')]);
   assert.deepEqual(jars.map((j) => j.name), ['other-5.0.jar', 'extra-3.1.jar']);
   assert.ok(net.calls.every((url) => !url.includes('/org/wpilib/')));
 });
@@ -356,7 +355,7 @@ test('keeps the classpath in requirement order and names each download, whicheve
 
 test('skips jars that are already on the WPILib classpath', async () => {
   const net = network({});
-  const jars = await libraries(net).lib.resolve([req('wpiutil-java', '2026.2.1', 'edu.wpi.first.wpiutil')]);
+  const jars = await libraries(net).lib.resolve([req('wpiutil-java', '2027.0.0-alpha-8', 'org.wpilib.wpiutil')]);
   assert.deepEqual(jars, []);
   assert.deepEqual(net.calls, []);
 });

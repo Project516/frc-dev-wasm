@@ -9,7 +9,7 @@
   `*Test` class runs.
 - **Browser suites** (`apps/ide/tests`, `packages/*/test`) drive the real IDE in headless Chromium against the built
   runtime. They need `pnpm build:all` first.
-- **Team suites** (`test:teams2026`, `test:teams2027`) clone real team projects at pinned commits and report each
+- **Team suites** (`test:teams2027`) clone real team projects at pinned commits and report each
   stage on its own. Known gaps print as expected failures; `TEAMS_STRICT=1` fails on them. `TEAMS_HAR=<folder>`
   records and replays the network, `TEAMS_REPOS` picks repos, `TEAMS_JOBS` runs several at a time.
 
@@ -40,6 +40,6 @@ it passes.
 - A suite that fails runs once more, since browser suites have timing failures on a loaded runner. A pass on the
   second try is reported as a warning. A suite that keeps needing it has a flaky test to fix or delete.
 - The `teams` group reports without failing the run, because it depends on outside servers.
-- Suites for 2026 alone (RobotBuilder, SmartDashboard, the runtime scenarios, 2026 team projects) run by hand.
+- `test:junit-team` and the runtime scenarios (`packages/runtime/test/run.mjs`) run by hand.
 - CI reaches the proxy at an address kept in a secret (`scripts/ci-proxy.mjs`). Pull requests from forks get no
   secrets, so their clones and vendor downloads can fail.

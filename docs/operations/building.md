@@ -9,7 +9,7 @@ is needed: `pnpm fetch-deps` downloads each season's into `.cache/jdk/`.
 
 | Step | What it builds | Notes |
 | --- | --- | --- |
-| `pnpm fetch-deps` | WPILib jars, templates, examples, vendordep descriptions, JDKs, Elastic, RobotBuilder, SmartDashboard | `--year <y>` for one season |
+| `pnpm fetch-deps` | WPILib jars, templates, examples, vendordep descriptions, JDKs, Elastic | `--year <y>` for one season |
 | `pnpm build:java` | shim, tools and JUnit jars, `vendor/transform.json` | `--year <y>` for one season |
 | `pnpm build:advantagescope` | AdvantageScope Lite | needs npm, takes about 2 GB of memory |
 | `pnpm build:terminal` | uutils coreutils for WASI | installs Rust into `.cache/rust`; `TERMINAL_JOBS=N` |

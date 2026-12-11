@@ -1,7 +1,7 @@
 // Loads the built OutlineViewer against a simulated robot and checks that it
 // connects and shows the robot's topics. Needs `pnpm build:outlineviewer` and
 // `pnpm fetch-deps` first. See harness.mjs for EXPLORE.
-import { startHarness, year } from './harness.mjs';
+import { startHarness } from './harness.mjs';
 
 const t = await startHarness();
 try {
@@ -16,7 +16,7 @@ try {
 
   if (!(await t.explore('outlineviewer'))) {
     // Expand SmartDashboard, then set Enabled to false with its dropdown.
-    const [expand, dropdown, falseOption] = year === '2027' ? [[20, 222], [523, 247], [500, 270]] : [[18, 194], [515, 214], [485, 238]];
+    const [expand, dropdown, falseOption] = [[20, 222], [523, 247], [500, 270]];
     await t.act(expand);
     const expanded = await t.shot('outlineviewer-2-expanded');
     t.check('the robot topics show in the table', !expanded.equals(baseline));

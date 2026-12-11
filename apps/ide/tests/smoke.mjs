@@ -3,8 +3,9 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
-import { buildCode, createProject as createWpilibProject, enableTeleoperated, quickInputState, runCommand as runWpilibCommand, simulate } from './wpilib.mjs'
+import { buildCode, createProject as createWpilibProject, enableTeleoperated, quickInputState, runCommand as runWpilibCommand, shell, SIM_GUI_LAYOUT, simulate } from './wpilib.mjs'
 import { preview } from 'vite'
+import { DEFAULT_YEAR } from '../../../packages/runtime/src/years.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const results = join(root, 'test-results')
@@ -32,7 +33,7 @@ await context.addInitScript(() => {
 })
 // The webview can become visible before its scripts arrive. Keep this slower than its
 // 200 ms reveal timeout so project creation exercises that ordering even on a local server.
-await context.route('**/runtime/2026/vscode-wpilib/resources/dist/projectcreatorpage.js', async (route) => {
+await context.route(`**/runtime/${DEFAULT_YEAR}/vscode-wpilib/resources/dist/projectcreatorpage.js`, async (route) => {
   await new Promise((resolve) => setTimeout(resolve, 1000))
   await route.continue()
 })
@@ -66,7 +67,7 @@ async function waitForWorkbench() {
 
 // Creating a project reloads the page into the new project folder
 async function createProject(name) {
-  await createWpilibProject(page, { name, base: 'Command Robot' })
+  await createWpilibProject(page, { name, base: 'Command v2 Robot' })
   await waitForWorkbench()
 }
 
@@ -94,20 +95,18 @@ try {
   await page.keyboard.press('Escape')
   await about.waitFor({ state: 'hidden', timeout: 10_000 })
 
-  if (existsSync(join(root, 'dist/runtime/2026/manifest.json'))) {
-    await expectPoll(() => [...requested].some((p) => p.endsWith('/runtime/2026/wpilib/templates.zip')))
+  if (existsSync(join(root, `dist/runtime/${DEFAULT_YEAR}/manifest.json`))) {
+    await expectPoll(() => [...requested].some((p) => p.endsWith(`/runtime/${DEFAULT_YEAR}/wpilib/templates.zip`)))
     check('runtime files are prefetched in the background', true)
   }
 
   await createProject('MyRobot')
-  check('project created from the Command Robot template opens as the workspace folder', true)
+  check('project created from the Command v2 Robot template opens as the workspace folder', true)
 
   await buildCode(page, 240_000)
   let text = await terminalText()
   check('robot code builds with javac in the browser', text.includes('BUILD SUCCESSFUL'), JSON.stringify(text.slice(-300)))
-  // Only the project's season downloads; the other's manifest and transform version are small reads
-  check('a 2026 window downloads nothing else of 2027', ![...requested].some((p) => /\/runtime\/(java-web\/|2027\/(?!manifest\.json|vendor\/transform\.json))/.test(p)))
-
+  await shell(page, `echo '${SIM_GUI_LAYOUT}' > simgui-window.json`)
   await simulate(page)
   const frameHandle = await page.waitForSelector('iframe[title="Simulation GUI"]', { timeout: 60_000 })
   const gui = await frameHandle.contentFrame()

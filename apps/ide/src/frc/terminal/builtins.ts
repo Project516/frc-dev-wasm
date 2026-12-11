@@ -37,7 +37,7 @@ const HELP = `FRC Dev shell. A bash shell in your browser, on the workspace file
             sed awk jq diff tree tar gzip xargs, and the rest of coreutils
   Git       git status add commit log diff branch checkout restore reset remote config pull push clone init
   GitHub    gh api auth repo issue pr
-  Build     ./gradlew build, ./gradlew simulateJava (2026) or run (2027), ./gradlew clean
+  Build     ./gradlew build, ./gradlew run, ./gradlew clean
   Shell     cd pwd echo export type which help history clear code <file>
   Keys      Tab completes, Up and Down walk the history, Ctrl+C interrupts, Ctrl+L clears
 

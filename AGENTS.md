@@ -4,9 +4,9 @@ A development and learning environment for FRC robot code that runs in a web bro
 WPILib Java project, javac compiles it, and the robot program runs in simulation, all in the page. There is no
 backend: the app is a static site. The only server-side piece is a small CORS proxy (`packages/proxy`).
 
-It supports WPILib 2026 and 2027 side by side. 2026 runs on CheerpJ (Java 17) and 2027 on java-web (Java 25). A
-project runs with the season of its GradleRIO plugin. 2027 is the priority: 2026 is removed once 2027 is stable, so
-spend tests and CI time on 2027 first. C++ comes later.
+It supports WPILib 2027 (Java 25), which runs on java-web. WPILib 2026 projects are not supported. Seasons stay
+apart in the code (`WPILIB_YEARS`, `runtime/<year>/`), so a later season can be served beside 2027, and a project runs
+with the season of its GradleRIO plugin. C++ comes later.
 
 ## What we keep
 
@@ -19,9 +19,8 @@ spend tests and CI time on 2027 first. C++ comes later.
    (git, VS Code's extensions, halsim_gui) before writing an imitation.
 4. **The real WPILib Java API.** User code compiles against the unmodified WPILib jars. Only JNI classes are
    replaced.
-5. **Static and self-hostable.** Everything except the CheerpJ runtime and vendor libraries is served from this
-   site. The CheerpJ community license allows loading it only from its CDN. Vendor jars (CTRE, REV and others) may
-   not be redistributed, so the user's browser downloads and transforms them.
+5. **Static and self-hostable.** Everything except vendor libraries is served from this site. Vendor jars (CTRE,
+   REV and others) may not be redistributed, so the user's browser downloads and transforms them.
 6. **Feels like opening VS Code.** The page loads straight into the workbench and downloads run in the background.
    FRC features use stock VS Code surfaces: commands, the status bar, notifications, the terminal and editor tabs.
    No custom landing pages or dashboards.
@@ -39,16 +38,16 @@ Domain terms (season, shim, bridge, robot JVM, HAL mirror, FRC Shell, snapshot):
    and browser tests one at a time, close the headless browser when a test ends, and never use docker or container
    builds.
 2. **Killing by pattern.** Kill processes by PID, never with `pkill -f`: it matches your own shell.
-3. **Redistributing what we may not.** Never serve vendor jars or a copy of the CheerpJ runtime from the site.
+3. **Redistributing what we may not.** Never serve vendor jars from the site.
 4. **Widening the proxy.** Requests through `packages/proxy` carry users' GitHub tokens. It forwards allowlisted
    repositories and endpoints only. Keep it that way.
 
-## Hit every season
+## Hit every path
 
-The most common miss is a change that works for one season or one storage mode and is missing in the other.
+The most common miss is a change that works for one storage mode or entry point and is missing in another.
 
-- **Seasons.** The shim, the WPILib tools and the WPILib extension have one tree per season (`shim/` and
-  `shim-2027/`, `src/` and `src/2027/`, `patches/2026/` and `patches/2027/`). A fix in one usually needs the other.
+- **Seasons.** The shim, the WPILib tools and the WPILib extension keep one tree per season (`shim-2027/`,
+  `src/2027/`, `patches/2027/`). A new season gets its own tree beside them.
 - **Storage.** Projects live in the origin private file system, in IndexedDB where the page cannot write to it, or
   in a folder opened from disk. git, the terminal and the build must work on all three.
 - **Entry points.** A WPILib command and its `./gradlew` task in the FRC Shell run the same services. Fix both paths.
@@ -97,17 +96,16 @@ Most code changes do not need a doc change. Agents can read the code.
 - `apps/ide`: the static site. A Vite app on `@codingame/monaco-vscode-api` with a built-in FRC extension that runs
   in the page's extension host, so it can call the JVMs directly. The FRC Shell is in `src/frc/terminal`, Copilot in
   `src/copilot`, Java language support in `src/java`, git glue in `src/git`.
-- `packages/runtime`: TypeScript host for the JVMs. Compile, robot and test JVMs, Swing tools, bridge natives, the
-  NT4 server, vendor and Maven library downloads, and the reading of `build.gradle`.
-- `packages/java`: Java that runs in the browser JVMs. The shim of each season, vendor `Impl` classes, the
-  `NativeStubber` transform, OpenCV natives, the compile driver, the JUnit launcher, the bridge, SmartDashboard's
-  NetworkTables client and the language server launcher.
+- `packages/runtime`: TypeScript host for java-web. Compile, robot and test JVMs, bridge natives, the NT4 server,
+  vendor and Maven library downloads, and the reading of `build.gradle`.
+- `packages/java`: Java that runs in java-web. The shim of each season, vendor `Impl` classes, the `NativeStubber`
+  transform, OpenCV natives, the compile driver, the JUnit launcher, the bridge and the language server launcher.
 - `packages/wpigui-tools`: WPILib's ImGui tools (Glass, OutlineViewer, DataLogTool, SysId, the Sim GUI) built from
   allwpilib C++ to WebAssembly with Emscripten, once per season.
 - `packages/git-wasm`: git built to WebAssembly.
 - `packages/vscode-git`, `packages/vscode-wpilib`, `packages/vscode-java`: VS Code's Git extensions, the WPILib
   extension and the Java extensions, built for the browser from pinned sources with small patches.
-- `packages/java-web`: builds java-web, the 2027 JVM, from a pinned commit.
+- `packages/java-web`: builds java-web, the browser JVM, from a pinned commit.
 - `packages/proxy`: the Cloudflare Worker CORS proxy.
 - `scripts/`: dependency download (`fetch-deps.mjs`), the terminal build, CI helpers and the lint.
 

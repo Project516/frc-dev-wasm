@@ -11,16 +11,13 @@ the browser needs.
 as its desktop extension does.
 
 - A window loads the extension of the open project's season, or the default season without a project. The season is
-  read before the workbench starts (`apps/ide/src/frc/wpilibYear.ts`). Create a New Project asks for the season. For
-  the other season it stores `frc-dev-wasm.creatorYear` and reloads, and that season's extension opens its creator.
+  read before the workbench starts (`apps/ide/src/frc/wpilibYear.ts`). Create a New Project asks for the season when the site
+  serves more than one. For another season it stores `frc-dev-wasm.creatorYear` and reloads, and that season's extension opens its creator.
 - The extension calls the IDE through `frcDevWasmWpilib` (`host.d.ts`, set in `apps/ide/src/frc/vscodeWpilib.ts`).
   Gradle command lines run in the FRC Shell in a task terminal, as VS Code runs shell tasks. Simulate runs the robot
   JVM on the jar its Gradle task just built, without a second build.
 - There is no C++, deploy or RioLog.
 - Its commands need the `isWorkspaceTrusted` context key, which the IDE sets.
-- When a pick closes, VS Code hands focus back to the webview that opened it, with a message that can arrive after
-  the next pick has opened. That pick loses focus and closes. The 2026 project creator asks three picks in a row,
-  so its picks set `ignoreFocusOut` (`patches/2026/browser.patch`).
 
 ## Java language support
 

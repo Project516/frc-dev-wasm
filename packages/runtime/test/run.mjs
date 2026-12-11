@@ -7,22 +7,8 @@ import { createServer } from 'vite';
 
 const here = import.meta.dirname;
 
-// The files of the robot project in PROJECT_DIR that a build reads, for the buildProject scenario
-function projectFiles(dir) {
-  const files = {};
-  const walk = (rel) => {
-    for (const entry of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
-      const file = rel ? `${rel}/${entry.name}` : entry.name;
-      if (entry.isDirectory()) walk(file);
-      else if (/^(build\.gradle|gradle\.properties|vendordeps\/.*\.json|src\/main\/java\/.*\.java)$/.test(file)) files[file] = fs.readFileSync(path.join(dir, file), 'utf8');
-    }
-  };
-  for (const top of ['build.gradle', 'gradle.properties']) if (fs.existsSync(path.join(dir, top))) files[top] = fs.readFileSync(path.join(dir, top), 'utf8');
-  for (const sub of ['vendordeps', 'src/main/java']) if (fs.existsSync(path.join(dir, sub))) walk(sub);
-  return files;
-}
 const names = process.argv.slice(2);
-const all = ['nt4RobotOnly', 'robotStartupFailure', 'simulateVendors', 'simulateMaven', 'simulatePhoenixMotion', 'simulateOverrun', 'simulateDogLog'];
+const all = ['nt4RobotOnly', 'robotStartupFailure'];
 
 const server = await createServer({
   root: path.resolve(here, '..'),
@@ -48,9 +34,8 @@ try {
     const started = Date.now();
     try {
       const arg =
-        name === 'buildProject' ? [projectFiles(process.env.PROJECT_DIR), Number(process.env.SIMULATE_MS ?? 0)]
-        : name === 'elastic' ? [process.env.WPILIB_YEAR ?? '2026']
-        : name === 'junit' ? [process.env.WPILIB_YEAR ?? '2026', process.env.JUNIT_VARIANT ?? '']
+        name === 'elastic' ? [process.env.WPILIB_YEAR ?? '2027']
+        : name === 'junit' ? [process.env.WPILIB_YEAR ?? '2027', process.env.JUNIT_VARIANT ?? '']
         : [];
       const result = await page.evaluate(([n, a]) => window.scenarios[n](...a), [name, arg]);
       console.log(`== ${name} (${Date.now() - started} ms)\n${JSON.stringify(result, null, 2)}`);

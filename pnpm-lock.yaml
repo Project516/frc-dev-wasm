@@ -381,8 +381,8 @@ importers:
         specifier: 1.45.7
         version: 1.45.7
       just-bash:
-        specifier: 3.6.3
-        version: 3.6.3
+        specifier: 3.6.4
+        version: 3.6.4
       modern-tar:
         specifier: 0.8.7
         version: 0.8.7
@@ -1323,8 +1323,8 @@ packages:
   jsonc-parser@2.3.1:
     resolution: {integrity: sha512-H8jvkz1O50L3dMZCsLqiuB2tA7muqbSg1AtGEkN0leAqGjsUzDJir3Zwr02BhqdcITPg3ei3mZ+HjMocAknhhg==}
 
-  just-bash@3.6.3:
-    resolution: {integrity: sha512-XR/t1qjutspzN0BTVn/epk/P0hYz21GRzk2S0eNz/4QkHoK5exhkBRQDZTgvXWCC3F36m0WmnTAv8+cepHhXrg==}
+  just-bash@3.6.4:
+    resolution: {integrity: sha512-tNow4cXa+Qi8CG4XgwRN2icCW6jt4cHE+GUGxIlS1+j82y7zZFSo6PA17JLCvhPIODadOOX4q/f/BNOKd5qpYw==}
     engines: {node: '>=20.19'}
     hasBin: true
 
@@ -2482,7 +2482,7 @@ snapshots:
 
   jsonc-parser@2.3.1: {}
 
-  just-bash@3.6.3:
+  just-bash@3.6.4:
     dependencies:
       diff: 8.0.4
       fast-xml-parser: 5.12.1

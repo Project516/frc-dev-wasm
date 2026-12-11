@@ -1,6 +1,6 @@
 // Providers for the devices halsim_ws_core has none for: power distribution
 // modules and REV PHs. The keys follow its CTREPCM and Solenoid providers, see
-// docs/bridge-protocol.md. There are too many modules and channels to create
+// docs/internals/bridge-protocol.md. There are too many modules and channels to create
 // them all up front, so a provider is made when the robot first mentions its
 // device.
 

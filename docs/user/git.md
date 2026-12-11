@@ -37,7 +37,7 @@ passes through the proxy. Use one you trust.
   isomorphic-git project. It only forwards git requests. It is shared and
   rate limited, and you are trusting its operator with your credentials.
 - Your own proxy keeps credentials between you and the remote. The Worker in
-  `packages/proxy` is free to run on Cloudflare; its README has the steps.
+  `packages/proxy` is free to run on Cloudflare; [proxy.md](proxy.md) has the steps.
   Set `wpilib.vendorProxy` to `https://<your proxy>`; git then uses its `/git` route.
   `git.corsProxy` overrides that for git alone.
 

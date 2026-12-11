@@ -145,7 +145,6 @@ public final class Status {
     return status == 0;
   }
 
-  /** CheckStatusForceThrow. */
   public static boolean checkForceThrow(int status) {
     if (status != 0) {
       throwError(status);

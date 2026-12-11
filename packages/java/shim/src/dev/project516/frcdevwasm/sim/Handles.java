@@ -68,16 +68,6 @@ public final class Handles {
     return type(handle) == PORT ? handle & 0xff : -1;
   }
 
-  /** Module of a port handle, or -1 if not a port handle. */
-  public static int portModule(int handle) {
-    return type(handle) == PORT ? (handle >> 8) & 0xff : -1;
-  }
-
-  /** SPI enable bits of an SPI port handle, as getPortHandleSPIEnable. */
-  public static int portSpiEnable(int handle) {
-    return type(handle) == PORT ? (handle >> 16) & 0xff : -1;
-  }
-
   /** Fixed size table, like LimitedHandleResource. */
   public static final class Limited<T> {
     private final int type;

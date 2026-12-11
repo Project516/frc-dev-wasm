@@ -5,7 +5,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * Mirrors a NetworkTables instance to the page (docs/bridge-protocol.md).
+ * Mirrors a NetworkTables instance to the page (docs/internals/bridge-protocol.md).
  *
  * <p>The bridge loop calls {@link #setSink} once, then {@link #handleMessage} for every message
  * from the page whose type starts with "nt." or is "hello". Output is queued until

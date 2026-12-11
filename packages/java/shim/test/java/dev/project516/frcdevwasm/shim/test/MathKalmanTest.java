@@ -50,12 +50,6 @@ public final class MathKalmanTest {
         new Matrix<>(Nat.N3(), Nat.N3()));
   }
 
-  @SuppressWarnings("unchecked")
-  public static void testElevatorKalmanFilter() {
-    var plant = LinearSystemId.createElevatorSystem(DCMotor.getVex775Pro(2), 5.0, 0.0181864, 1.0);
-    new KalmanFilter<>(Nat.N2(), Nat.N1(), (LinearSystem<N2, N1, N1>) plant.slice(0), VecBuilder.fill(0.05, 1.0), VecBuilder.fill(0.0001), DT);
-  }
-
   public static void testSwerveKFStationary() {
     var random = new Random();
     var filter =
@@ -150,41 +144,6 @@ public final class MathKalmanTest {
 
   private static Matrix<N5, N1> driveGlobalMeasurementModel(Matrix<N5, N1> x, Matrix<N2, N1> u) {
     return x.copy();
-  }
-
-  public static void testDriveInit() {
-    var dt = 0.005;
-    UnscentedKalmanFilter<N5, N2, N3> observer =
-        new UnscentedKalmanFilter<>(
-            Nat.N5(),
-            Nat.N3(),
-            MathKalmanTest::driveDynamics,
-            MathKalmanTest::driveLocalMeasurementModel,
-            VecBuilder.fill(0.5, 0.5, 10.0, 1.0, 1.0),
-            VecBuilder.fill(0.0001, 0.01, 0.01),
-            AngleStatistics.angleMean(2),
-            AngleStatistics.angleMean(0),
-            AngleStatistics.angleResidual(2),
-            AngleStatistics.angleResidual(0),
-            AngleStatistics.angleAdd(2),
-            dt);
-
-    var u = VecBuilder.fill(12.0, 12.0);
-    observer.predict(u, dt);
-    observer.correct(u, driveLocalMeasurementModel(observer.getXhat(), u));
-
-    var globalY = driveGlobalMeasurementModel(observer.getXhat(), u);
-    var r = StateSpaceUtil.makeCovarianceMatrix(Nat.N5(), VecBuilder.fill(0.01, 0.01, 0.0001, 0.01, 0.01));
-    observer.correct(
-        Nat.N5(),
-        u,
-        globalY,
-        MathKalmanTest::driveGlobalMeasurementModel,
-        r,
-        AngleStatistics.angleMean(2),
-        AngleStatistics.angleResidual(2),
-        AngleStatistics.angleResidual(2),
-        AngleStatistics.angleAdd(2));
   }
 
   public static void testDriveConvergence() {

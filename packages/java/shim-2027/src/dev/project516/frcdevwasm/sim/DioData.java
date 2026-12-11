@@ -32,13 +32,11 @@ public final class DioData {
     return ALL[index];
   }
 
-  /** Resolver for Ws.type. */
   static Ws.Device ws(String id) {
     int i = Ws.index(id, ALL.length);
     return i < 0 ? null : ALL[i].ws;
   }
 
-  /** Resets values and drops callbacks, as HALSIM_ResetDIOData. */
   public void reset() {
     initialized.reset(false);
     simDevice = 0;

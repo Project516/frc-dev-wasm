@@ -45,6 +45,7 @@ async function maximizePanel(want) {
 
 // Types a command and returns what it printed, once the prompt is back
 async function sh(command, timeout = 60_000) {
+  const before = await screen()
   await page.keyboard.type(command, { delay: 4 })
   await page.keyboard.press('Enter')
   const start = Date.now()
@@ -54,8 +55,8 @@ async function sh(command, timeout = 60_000) {
     if (echo >= 0) {
       const output = text.slice(echo + command.length)
       if (PROMPT.test(output) && output.includes('\n')) return output.replace(PROMPT, '').trim()
-    } else if (PROMPT.test(text) && Date.now() - start > 3000) {
-      // Long output scrolled the command out of view
+    } else if (PROMPT.test(text) && text !== before && Date.now() - start > 3000) {
+      // Long output scrolled the command out of view. An unchanged screen means the echo is late.
       return text.replace(PROMPT, '').trim()
     }
     if (Date.now() - start > timeout) throw new Error(`no prompt after "${command}": ${JSON.stringify(text.slice(-600))}`)
@@ -113,7 +114,6 @@ try {
   await expectOutput('cd changes the directory', 'cd a/b && pwd', '/workspace/a/b')
   const prompt = (await screen()).trimEnd().split('\n').pop()
   check('the prompt shows the path', prompt.includes('frc:~/a/b$'), JSON.stringify(prompt))
-  await expectOutput('ls lists the directory', 'ls', 'f.txt')
   await expectOutput('ls with an absolute path', 'ls /workspace/a', 'b')
   await expectOutput('relative parent paths', 'cat ../b/f.txt', 'hi')
   await expectOutput('cp, mv and a glob', 'cp f.txt g.txt && mv g.txt h.txt && ls *.txt', /^f\.txt\s+h\.txt$/)

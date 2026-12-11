@@ -44,7 +44,6 @@ public final class SimDevicesWs {
 
   private SimDevicesWs() {}
 
-  /** Starts mirroring devices to the page. */
   static void start() {
     BridgeLoop.onUnknown(SimDevicesWs::receive);
     BridgeLoop.onHello(SimDevicesWs::resend);

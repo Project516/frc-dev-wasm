@@ -85,7 +85,6 @@ public final class Sim {
     BridgeLoop.send("sim.timing", "", data);
   }
 
-  /** HALSIM_PauseTiming. */
   public static void pauseTiming() {
     boolean was = SimTime.isPaused();
     SimTime.pause();
@@ -95,7 +94,6 @@ public final class Sim {
     }
   }
 
-  /** HALSIM_ResumeTiming. */
   public static void resumeTiming() {
     boolean was = SimTime.isPaused();
     SimTime.resume();
@@ -110,7 +108,6 @@ public final class Sim {
     Notifiers.step(delta);
   }
 
-  /** HALSIM_StepTimingAsync. */
   public static void stepTimingAsync(long delta) {
     Notifiers.stepAsync(delta);
   }
@@ -135,7 +132,6 @@ public final class Sim {
     return programState;
   }
 
-  /** HALSIM_WaitForProgramStart. */
   public static void waitForProgramStart(boolean waitForFirstNotifier) {
     int count = 0;
     while (!programStarted) {

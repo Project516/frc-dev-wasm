@@ -148,7 +148,6 @@ public final class CanData {
     getCanStatus.reset();
   }
 
-  /** HAL_CAN_SendMessage. */
   public static void send(int busId, int messageId, Message message, int periodMs, int[] status) {
     sendMessage.invoke(
         cb -> cb.callback(sendMessage.name, busId, messageId, message, periodMs, status));
@@ -165,7 +164,6 @@ public final class CanData {
     }
   }
 
-  /** HAL_CAN_OpenStreamSession. */
   public static void openStream(
       int[] sessionHandle,
       int busId,
@@ -185,12 +183,10 @@ public final class CanData {
                 status));
   }
 
-  /** HAL_CAN_CloseStreamSession. */
   public static void closeStream(int sessionHandle) {
     closeStreamSession.invoke(cb -> cb.callback(closeStreamSession.name, sessionHandle));
   }
 
-  /** HAL_CAN_ReadStreamSession. */
   public static void readStream(
       int sessionHandle,
       StreamMessage[] messages,
@@ -208,7 +204,6 @@ public final class CanData {
                 status));
   }
 
-  /** HAL_CAN_GetCANStatus. */
   public static void busStatus(int busId, BusStatus out) {
     getCanStatus.invoke(cb -> cb.callback(getCanStatus.name, busId, out));
   }

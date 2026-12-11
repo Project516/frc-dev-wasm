@@ -2,7 +2,7 @@ package dev.project516.frcdevwasm.bridge;
 
 /**
  * Message channel between the robot JVM and the page. The natives are implemented in JS by
- * packages/runtime. Protocol: docs/bridge-protocol.md.
+ * packages/runtime. Protocol: docs/internals/bridge-protocol.md.
  */
 public final class Bridge {
   private Bridge() {}

@@ -5,17 +5,9 @@ import dev.project516.frcdevwasm.sim.SimTime;
 
 /** Simulation timing and lifecycle control (SimulatorJNI.cpp, MockHooks.cpp). */
 public final class SimulatorJNIImpl {
-  private static volatile int runtimeType = 2;
-
   private SimulatorJNIImpl() {}
 
-  public static void setRuntimeType(int type) {
-    runtimeType = type;
-  }
-
-  public static int runtimeType() {
-    return runtimeType;
-  }
+  public static void setRuntimeType(int type) {}
 
   public static void waitForProgramStart() {
     Sim.waitForProgramStart();

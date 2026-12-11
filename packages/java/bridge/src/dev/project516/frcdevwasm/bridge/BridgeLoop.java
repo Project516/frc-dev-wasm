@@ -13,7 +13,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Message loop between the robot JVM and the page. A daemon thread flushes queued output and
- * polls input every 10 ms. Protocol: docs/bridge-protocol.md.
+ * polls input every 10 ms. Protocol: docs/internals/bridge-protocol.md.
  *
  * <p>System property dev.project516.frcdevwasm.bridge=js selects the Bridge natives; otherwise messages go to an
  * in-process {@link LocalTransport}.
@@ -76,11 +76,6 @@ public final class BridgeLoop {
       throw new IllegalStateException("bridge uses the js transport");
     }
     return l;
-  }
-
-  /** Replaces the transport. Must be called before start. */
-  public static synchronized void setTransport(Transport t) {
-    transport = t;
   }
 
   /** Starts the loop thread, console redirect and exit hook. Safe to call repeatedly. */

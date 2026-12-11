@@ -22,7 +22,6 @@ public final class DutyCycleData {
     return ALL[index];
   }
 
-  /** HALSIM_FindDutyCycleForChannel. */
   public static int findForChannel(int channel) {
     for (int i = 0; i < ALL.length; i++) {
       if (ALL[i].initialized.get() && ALL[i].digitalChannel == channel) {

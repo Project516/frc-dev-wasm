@@ -31,8 +31,6 @@ export class Collector implements Sink {
   }
 }
 
-export const nullSink: Sink = { write() {} }
-
 // Writes to the terminal. A terminal wants \r\n, and a chunk can end in the middle of a UTF-8 character.
 export class TtySink implements Sink {
   private readonly decoder = new TextDecoder()

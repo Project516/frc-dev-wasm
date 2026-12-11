@@ -1,13 +1,6 @@
 import type { RuntimeAssets, VendorJar } from '@frc-dev-wasm/runtime'
 import type * as vscode from 'vscode'
 
-export interface FrcTemplate {
-  id: string
-  label: string
-  description?: string
-  kind: 'template' | 'example'
-}
-
 export interface FrcTool {
   id: string
   label: string
@@ -48,9 +41,6 @@ export interface FrcServices {
   readonly tools: readonly FrcTool[]
   // The WPILib season of the open robot project, or the default one
   runtimeYear(): Promise<string>
-  listTemplates(year: string): Promise<FrcTemplate[]>
-  // folder is an absolute path in the workspace file system, for example /workspace/MyRobot. The caller opens it.
-  createProject(year: string, templateId: string, folder: string, teamNumber: number): Promise<void>
   // Resolves to true when the build succeeded
   build(options?: RunOptions): Promise<boolean>
   // Builds, then runs the JUnit tests of src/test. Resolves to true when the build and every test passed.
@@ -61,7 +51,6 @@ export interface FrcServices {
   simulationInfo(root: string): Promise<SimulationInfo>
   stop(): Promise<void>
   startTool(toolId: string): Promise<void>
-  manageVendorLibraries(): Promise<void>
   // Downloads the vendor jars that the open robot projects need and the cache lacks
   prepareVendorLibraries(): Promise<void>
   // Takes vendor jars from disk, for when they cannot be downloaded

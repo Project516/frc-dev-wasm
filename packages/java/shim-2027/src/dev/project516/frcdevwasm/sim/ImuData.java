@@ -21,7 +21,6 @@ public final class ImuData {
     return INSTANCE;
   }
 
-  /** Resets values and drops callbacks. */
   public void reset() {
     angleX.reset(0);
     angleY.reset(0);

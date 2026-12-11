@@ -15,8 +15,6 @@ export interface SimHost {
   /** Current state of every initialized HAL device, one merged message per device. */
   snapshot(): BridgeMessage[];
   status(): SimStatus;
-  /** WPILib year of the robot project, which decides the keys of the HAL messages. */
-  year(): string;
   /** Workspace path of the robot project being simulated, where the Sim GUI keeps its layout. */
   projectRoot?(): string | undefined;
   onStatus(listener: (status: SimStatus) => void): () => void;

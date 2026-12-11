@@ -2,7 +2,6 @@ import { registerExtension, type IExtensionManifest } from '@codingame/monaco-vs
 import { ExtensionHostKind } from '@codingame/monaco-vscode-extensions-service-override'
 import type * as vscode from 'vscode'
 import gettingStartedUrl from './getting-started.md?url'
-import { DEFAULT_YEAR, WPILIB_YEARS } from '@frc-dev-wasm/runtime'
 import { cleanStaleCaches, clearCaches, formatBytes } from './cache'
 import { requestClearSiteData } from '../siteData'
 import { gitContributions } from '../git/manifest'
@@ -11,30 +10,26 @@ import { registerLocalFolder } from './localFolder'
 import { createOutput } from './output'
 import { openGitHubLink, takeGitHubLink } from './githubLink'
 import { prefetchRuntime, whenIdle } from './prefetch'
-import { offerStoredProjects, openFolder, openRobotProject, suggestRobotProject } from './projects'
+import { offerStoredProjects, openRobotProject, suggestRobotProject } from './projects'
 import { NotRobotProject, type FrcHost, type FrcServices, type FrcServicesFactory } from './services'
-import { closeSimGui, getSimFrame, openSimGui, WASM_SIM_YEARS, type SimGuiKind } from './simView'
+import { closeSimGui, getSimFrame, openSimGui } from './simView'
 import { createAgentTerminal, registerShell } from './terminal'
 import { OPEN_IN_TERMINAL } from './terminal/profile'
 import { IMPORT_VENDOR_JARS } from './vendorLibraries'
 import { exportProjectAsZip, importProjectFromZip } from './zip'
-import { realGitFolder, workspaceFolder } from '../workspace'
+import { realGitFolder } from '../workspace'
 import { registerGitHubSessions } from '../git/githubSessions'
 import { registerVscodeGit, vscodeGitBuilt } from '../git/vscodeGit'
 import { registerVscodeWpilib, type VscodeWpilib } from './vscodeWpilib'
 import { registerCopilot } from '../copilot/extension'
 import { registerVscodeJava } from '../java/vscodeJava'
-import { seasonChoices } from './wpilibYear'
 import { plainText } from '../plainText'
 
 const CATEGORY = 'WPILib'
-const RUNTIME_BASE = new URL(`${import.meta.env.BASE_URL}runtime/`, window.location.href)
 
-// With ownGit unset, VS Code's Git extension contributes the Git commands and views. With ownWpilib
-// unset, the WPILib extension contributes project creation, build, simulate, tools and vendor libraries.
-function frcManifest(ownGit: boolean, ownWpilib: boolean): IExtensionManifest {
-  // Where the walkthrough's commands come from
-  const wpilib = ownWpilib ? 'wpilib' : 'wpilibcore'
+// With ownGit unset, VS Code's Git extension contributes the Git commands and views. The WPILib
+// extension contributes project creation, build, simulate, tools and vendor libraries.
+function frcManifest(ownGit: boolean): IExtensionManifest {
   return {
     name: 'wpilib',
     publisher: 'frc-dev-wasm',
@@ -46,17 +41,6 @@ function frcManifest(ownGit: boolean, ownWpilib: boolean): IExtensionManifest {
       // Breakpoints in Java files, which the Java debugger's own manifest allows only once Java language support runs
       breakpoints: [{ language: 'java' }],
       commands: [
-        ...(ownWpilib
-          ? [
-              { command: 'wpilib.showCommands', title: 'Show WPILib Commands', category: CATEGORY, icon: '$(circuit-board)' },
-              { command: 'wpilib.createNewProject', title: 'Create a New Project', category: CATEGORY },
-              { command: 'wpilib.buildCode', title: 'Build Robot Code', category: CATEGORY },
-              { command: 'wpilib.simulateCode', title: 'Simulate Robot Code', category: CATEGORY },
-              { command: 'wpilib.testCode', title: 'Test Robot Code', category: CATEGORY },
-              { command: 'wpilib.startTool', title: 'Start Tool', category: CATEGORY },
-              { command: 'wpilib.manageVendorLibs', title: 'Manage Vendor Libraries', category: CATEGORY }
-            ]
-          : []),
         { command: 'wpilib.openRobotProject', title: 'Open Robot Project', category: CATEGORY },
         { command: 'wpilib.stopSimulation', title: 'Stop Robot Simulation', category: CATEGORY },
         { command: 'wpilib.openSimGui', title: 'Open Simulation GUI', category: CATEGORY },
@@ -71,7 +55,6 @@ function frcManifest(ownGit: boolean, ownWpilib: boolean): IExtensionManifest {
         ...(ownGit ? gitContributions.commands! : [])
       ],
       menus: {
-        'editor/title': ownWpilib ? [{ command: 'wpilib.showCommands', group: 'navigation@1' }] : [],
         'explorer/context': [{ command: OPEN_IN_TERMINAL, group: 'navigation@30', when: 'resourceScheme == file' }],
         ...(ownGit ? gitContributions.menus : {}),
         commandPalette: [...((ownGit && gitContributions.menus?.commandPalette) || []), { command: OPEN_IN_TERMINAL, when: 'false' }]
@@ -82,13 +65,6 @@ function frcManifest(ownGit: boolean, ownWpilib: boolean): IExtensionManifest {
         {
           title: CATEGORY,
           properties: {
-            'wpilib.simGui': {
-              type: 'string',
-              enum: ['wasm', 'classic'],
-              enumDescriptions: ['The WPILib Sim GUI (halsim_gui), built to WebAssembly. WPILib 2027 projects use the classic one.', 'The earlier hand-written Sim GUI.'],
-              default: 'wasm',
-              description: 'Which Simulation GUI to open. Takes effect the next time the GUI is opened.'
-            },
             'wpilib.javaLanguageSupport': {
               type: 'boolean',
               default: false,
@@ -118,22 +94,22 @@ function frcManifest(ownGit: boolean, ownWpilib: boolean): IExtensionManifest {
             {
               id: 'create',
               title: 'Create a project',
-              description: `Pick a template and a team number.\n[Create a New Project](command:${wpilib}.createNewProject)`,
-              completionEvents: [`onCommand:${wpilib}.createNewProject`],
+              description: `Pick a template and a team number.\n[Create a New Project](command:wpilibcore.createNewProject)`,
+              completionEvents: [`onCommand:wpilibcore.createNewProject`],
               media: { markdown: 'media/getting-started.md' }
             },
             {
               id: 'build',
               title: 'Build the robot code',
-              description: `Compile the project with javac.\n[Build Robot Code](command:${wpilib}.buildCode)`,
-              completionEvents: [`onCommand:${wpilib}.buildCode`],
+              description: `Compile the project with javac.\n[Build Robot Code](command:wpilibcore.buildCode)`,
+              completionEvents: [`onCommand:wpilibcore.buildCode`],
               media: { markdown: 'media/getting-started.md' }
             },
             {
               id: 'simulate',
               title: 'Simulate the robot',
-              description: `Run the robot program and open the simulation GUI.\n[Simulate Robot Code](command:${wpilib}.simulateCode)`,
-              completionEvents: [`onCommand:${wpilib}.simulateCode`],
+              description: `Run the robot program and open the simulation GUI.\n[Simulate Robot Code](command:wpilibcore.simulateCode)`,
+              completionEvents: [`onCommand:wpilibcore.simulateCode`],
               media: { markdown: 'media/getting-started.md' }
             }
           ]
@@ -141,62 +117,6 @@ function frcManifest(ownGit: boolean, ownWpilib: boolean): IExtensionManifest {
       ]
     }
   }
-}
-
-function simGuiKind(api: typeof vscode, year: string): SimGuiKind {
-  const classic = api.workspace.getConfiguration('wpilib').get<SimGuiKind>('simGui') === 'classic'
-  return classic || !WASM_SIM_YEARS.includes(year) ? 'classic' : 'wasm'
-}
-
-const TEAM_NUMBER_PATTERN = /^\d{1,5}$/
-
-async function createNewProject(api: typeof vscode, services: FrcServices): Promise<void> {
-  const title = 'Create a New Project'
-  const year =
-    WPILIB_YEARS.length > 1
-      ? (
-          await api.window.showQuickPick(
-            await seasonChoices([DEFAULT_YEAR, ...WPILIB_YEARS.filter((y) => y !== DEFAULT_YEAR)], RUNTIME_BASE),
-            { title, placeHolder: 'WPILib year' }
-          )
-        )?.year
-      : DEFAULT_YEAR
-  if (!year) return
-  const kind = await api.window.showQuickPick(
-    [
-      { label: 'Template', description: 'A starting point with the basic robot structure', projectKind: 'template' as const },
-      { label: 'Example', description: 'A complete project that shows how to use a feature', projectKind: 'example' as const }
-    ],
-    { title, placeHolder: 'Project type' }
-  )
-  if (!kind) return
-  const templates = (await services.listTemplates(year)).filter((t) => t.kind === kind.projectKind)
-  const template = await api.window.showQuickPick(
-    templates.map((t) => ({ label: t.label, description: t.description, id: t.id })),
-    { title, placeHolder: kind.projectKind === 'template' ? 'Project template' : 'Example project', matchOnDescription: true }
-  )
-  if (!template) return
-  const name = await api.window.showInputBox({
-    title,
-    prompt: 'Project folder name',
-    value: 'MyRobot',
-    validateInput: async (v) =>
-      !/^[\w.-]+$/.test(v)
-        ? 'Use letters, digits, dot, dash and underscore'
-        : (await api.workspace.fs.stat(api.Uri.file(`${workspaceFolder.path}/${v}`)).then(() => true, () => false))
-          ? 'A folder with this name exists'
-          : undefined
-  })
-  if (!name) return
-  const team = await api.window.showInputBox({
-    title,
-    prompt: 'Team number',
-    validateInput: (v) => (TEAM_NUMBER_PATTERN.test(v) ? undefined : 'Enter a team number')
-  })
-  if (!team) return
-  const folder = `${workspaceFolder.path}/${name}`
-  await services.createProject(year, template.id, folder, Number(team))
-  await openFolder(api, folder)
 }
 
 async function clearAllCaches(api: typeof vscode, host: FrcHost, services: FrcServices): Promise<void> {
@@ -238,18 +158,10 @@ async function clearSiteData(api: typeof vscode, services: FrcServices): Promise
   requestClearSiteData()
 }
 
-async function startTool(api: typeof vscode, services: FrcServices): Promise<void> {
-  const tool = await api.window.showQuickPick(
-    services.tools.map((t) => ({ label: t.label, id: t.id })),
-    { title: 'Start Tool', placeHolder: 'Tool' }
-  )
-  if (tool) await services.startTool(tool.id)
-}
-
 // vscodeWpilib: the WPILib extension, when it is built (loadVscodeWpilib)
 export async function registerFrcExtension(createServices: FrcServicesFactory, vscodeWpilib: VscodeWpilib | undefined): Promise<void> {
   const vscodeGit = realGitFolder && (await vscodeGitBuilt())
-  const extension = registerExtension(frcManifest(!vscodeGit, !vscodeWpilib), ExtensionHostKind.LocalProcess)
+  const extension = registerExtension(frcManifest(!vscodeGit), ExtensionHostKind.LocalProcess)
   extension.registerFileUrl('media/getting-started.md', gettingStartedUrl)
   const api = await extension.getApi()
 
@@ -259,7 +171,7 @@ export async function registerFrcExtension(createServices: FrcServicesFactory, v
     write: output.write,
     log: output.log,
     showTerminal: output.showTerminal,
-    showSimGui: (year) => openSimGui(simGuiKind(api, year), year),
+    showSimGui: openSimGui,
     closeSimGui,
     getSimFrame,
     async git(args, cwd) {
@@ -292,26 +204,6 @@ export async function registerFrcExtension(createServices: FrcServicesFactory, v
     // What the IDE's own prompts open
     api.commands.registerCommand('wpilib.showCommands', () => api.commands.executeCommand('wpilibcore.openCommandPalette'))
     api.commands.registerCommand('wpilib.createNewProject', () => api.commands.executeCommand('wpilibcore.createNewProject'))
-  } else {
-    api.commands.registerCommand(
-      'wpilib.showCommands',
-      () => api.commands.executeCommand('workbench.action.quickOpen', '>WPILib: ')
-    )
-    api.commands.registerCommand('wpilib.createNewProject', run(() => createNewProject(api, services)))
-    api.commands.registerCommand('wpilib.buildCode', run(() => {
-      host.showTerminal()
-      return services.build()
-    }))
-    api.commands.registerCommand('wpilib.simulateCode', run(() => {
-      host.showTerminal()
-      return services.simulate()
-    }))
-    api.commands.registerCommand('wpilib.testCode', run(() => {
-      host.showTerminal()
-      return services.test()
-    }))
-    api.commands.registerCommand('wpilib.startTool', run(() => startTool(api, services)))
-    api.commands.registerCommand('wpilib.manageVendorLibs', run(() => services.manageVendorLibraries()))
   }
   api.commands.registerCommand('wpilib.openRobotProject', run(() => openRobotProject(api, services)))
   api.commands.registerCommand('wpilib.stopSimulation', run(() => services.stop()))
@@ -319,7 +211,7 @@ export async function registerFrcExtension(createServices: FrcServicesFactory, v
     'wpilib.openSimGui',
     run(async () => {
       const year = await services.runtimeYear()
-      await openSimGui(simGuiKind(api, year), year)
+      await openSimGui(year)
     })
   )
   api.commands.registerCommand(IMPORT_VENDOR_JARS, run(() => services.importVendorJars()))

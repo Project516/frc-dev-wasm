@@ -66,10 +66,6 @@ export class Writer {
     this.byte(v ? 0xc3 : 0xc2);
   }
 
-  nil() {
-    this.byte(0xc0);
-  }
-
   str(v: string) {
     const bytes = encoder.encode(v);
     const n = bytes.length;

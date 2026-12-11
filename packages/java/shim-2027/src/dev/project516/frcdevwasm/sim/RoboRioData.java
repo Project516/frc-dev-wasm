@@ -39,7 +39,6 @@ public final class RoboRioData {
     return INSTANCE;
   }
 
-  /** Resolver for Ws.type. */
   static Ws.Device ws(String id) {
     return INSTANCE.ws;
   }
@@ -64,7 +63,6 @@ public final class RoboRioData {
     return value.length() > max ? value.substring(0, max) : value;
   }
 
-  /** Resets values and drops callbacks, as HALSIM_ResetRoboRioData. */
   public void reset() {
     vInVoltage.reset(12.0);
     userVoltage3V3.reset(3.3);

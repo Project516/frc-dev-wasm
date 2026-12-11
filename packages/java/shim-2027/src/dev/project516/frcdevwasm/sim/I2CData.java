@@ -29,7 +29,6 @@ public final class I2CData {
     }
   }
 
-  /** Resets values and drops callbacks, as HALSIM_ResetI2CData. */
   public void reset() {
     initialized.reset(false);
     read.reset();

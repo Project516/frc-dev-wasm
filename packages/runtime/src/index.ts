@@ -14,15 +14,12 @@ export { isLogFile } from './logs.ts';
 export { FILE_CONCURRENCY, limiter } from './limit.ts';
 export { ROBOT_DEBUG_PORT, RobotSession, type BridgeMessage, type RobotSessionOptions } from './robot.ts';
 export { DeviceState, SIM_HOST_GLOBAL, type SimHost, type SimStatus } from './sim-host.ts';
-export { generateProject, listProjectTemplates, type ProjectTemplate } from './new-project.ts';
 export {
-  availableVendorDeps,
   isRobotProject,
   loadRobotProject,
   loadTestSources,
   loadVendorRequirements,
   projectYear,
-  type AvailableVendorDep,
   type LoadOptions,
   type ProjectFiles,
   type ProjectYear,

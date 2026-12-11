@@ -89,13 +89,11 @@ public final class EncoderData {
     return ALL[index];
   }
 
-  /** Resolver for Ws.type. */
   static Ws.Device ws(String id) {
     int i = Ws.index(id, ALL.length);
     return i < 0 ? null : ALL[i].ws;
   }
 
-  /** HALSIM_FindEncoderForChannel. */
   public static int findForChannel(int channel) {
     for (int i = 0; i < ALL.length; i++) {
       if (ALL[i].initialized.get()
@@ -106,29 +104,24 @@ public final class EncoderData {
     return -1;
   }
 
-  /** HALSIM_SetEncoderCount. */
   public void setCount(int value) {
     count.set(value);
     reset.set(false);
   }
 
-  /** HALSIM_SetEncoderDistance. */
   public void setDistance(double distance) {
     count.set((int) (distance / distancePerPulse.get()));
     reset.set(false);
   }
 
-  /** HALSIM_GetEncoderDistance. */
   public double getDistance() {
     return count.get() * distancePerPulse.get();
   }
 
-  /** HALSIM_SetEncoderRate. */
   public void setRate(double rate) {
     period.set(rate == 0 ? Double.POSITIVE_INFINITY : distancePerPulse.get() / rate);
   }
 
-  /** HALSIM_GetEncoderRate. */
   public double getRate() {
     return distancePerPulse.get() / period.get();
   }

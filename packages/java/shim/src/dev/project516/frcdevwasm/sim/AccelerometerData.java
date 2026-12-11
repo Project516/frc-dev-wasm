@@ -49,7 +49,6 @@ public final class AccelerometerData {
     return ALL[index];
   }
 
-  /** Resolver for Ws.type. */
   static Ws.Device ws(String id) {
     return WS_DEVICE.equals(id) ? ALL[0].ws : null;
   }

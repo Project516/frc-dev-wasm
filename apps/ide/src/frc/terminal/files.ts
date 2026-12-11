@@ -6,7 +6,6 @@ export interface Stat {
   mtime: number
 }
 
-// The workspace file system, by absolute path
 export class Files {
   constructor(private readonly api: typeof vscode) {}
 

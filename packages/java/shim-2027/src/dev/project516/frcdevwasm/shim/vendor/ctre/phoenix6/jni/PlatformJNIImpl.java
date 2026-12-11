@@ -2,7 +2,7 @@ package dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.jni;
 
 import dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.sim.PhoenixSim;
 
-/** The sim state classes' window into the simulated devices. */
+/** Gives the sim state classes access to the simulated devices. */
 public final class PlatformJNIImpl {
   private PlatformJNIImpl() {}
 

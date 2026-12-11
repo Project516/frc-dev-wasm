@@ -46,6 +46,7 @@ export const VENDORDEP_JSON = [
   'https://andymarkproductsoftware.github.io/amlib-vendordep/vendordeps/2026/',
   'https://andymarkproductsoftware.github.io/amlib-vendordep/vendordeps/2027alpha5/',
   'https://choreo.autos/lib/',
+  'https://doglog.dev/',
   'https://frcsdk.reduxrobotics.com/',
   'https://github.com/Mechanical-Advantage/AdvantageKit/releases/',
   'https://packages.lumynlabs.com/',

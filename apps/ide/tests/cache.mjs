@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 import { buildCode, createProject as createWpilibProject } from './wpilib.mjs'
 import { preview } from 'vite'
+import { enterCommand } from './quickInput.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const results = join(root, 'test-results')
@@ -31,9 +32,7 @@ async function poll(read, timeout = 120_000) {
 }
 
 async function runCommand(title) {
-  await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined))
-  await page.keyboard.press('F1')
-  await page.keyboard.type(`> ${title}`)
+  await enterCommand(page, title)
   await page.waitForSelector('.quick-input-list .monaco-list-row', { timeout: 10_000 })
   await page.keyboard.press('Enter')
 }

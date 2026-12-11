@@ -10,7 +10,7 @@ import { chromium } from 'playwright-core'
 import { zipSync } from 'fflate'
 import { preview } from 'vite'
 import { WpiLog } from '../../../packages/wpigui-tools/test/wpilog.mjs'
-import { quickInputReady } from './quickInput.mjs'
+import { enterCommand, quickInputReady } from './quickInput.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const results = join(root, 'test-results')
@@ -36,9 +36,7 @@ page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
 page.on('console', (m) => m.type() === 'error' && errors.push(`console: ${m.text().slice(0, 300)}`))
 
 async function runCommand(title) {
-  await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined))
-  await page.keyboard.press('F1')
-  await page.keyboard.type(`> ${title}`)
+  await enterCommand(page, title)
   const row = page.locator('.quick-input-list .monaco-list-row', { hasText: title }).first()
   await row.waitFor({ timeout: 10_000 })
   await page.waitForTimeout(300)

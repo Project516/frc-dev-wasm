@@ -24,6 +24,8 @@ while IFS= read -r file; do
     apps/ide/src/java/* | packages/vscode-java/*) ide=1 ;;
     # test:git runs in the java group, git in the terminal in ide
     apps/ide/src/git/* | packages/vscode-git/*) ide=1 java=1 ;;
+    # Helpers that the suites of every group use
+    apps/ide/tests/wpilib.mjs | apps/ide/tests/quickInput.mjs) ide=1 java=1 jb=1 tools=1 teams=1 ;;
     apps/ide/tests/teams.mjs) teams=1 ;;
     apps/ide/tests/wpilib2027.mjs | apps/ide/tests/junit.mjs | apps/ide/tests/maven.mjs) jb=1 ;;
     apps/ide/tests/git.mjs | apps/ide/tests/gitBrowser.mjs) java=1 ;;

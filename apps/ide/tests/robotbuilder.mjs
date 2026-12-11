@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 import { buildCode, simulate } from './wpilib.mjs'
 import { preview } from 'vite'
-import { quickInputReady } from './quickInput.mjs'
+import { enterCommand, quickInputReady } from './quickInput.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const results = join(root, 'test-results')
@@ -36,8 +36,7 @@ async function runCommand(title) {
     await page.waitForTimeout(1000)
     if (await page.evaluate(() => document.activeElement?.tagName !== 'IFRAME')) break
   }
-  await page.keyboard.press('F1')
-  await page.keyboard.type(`> ${title}`)
+  await enterCommand(page, title)
   // Enter before the list filters would run the recently used command instead.
   await page.waitForSelector(`.quick-input-list .monaco-list-row.focused[aria-label^="${title}"]`, { timeout: 10_000 })
   await page.keyboard.press('Enter')

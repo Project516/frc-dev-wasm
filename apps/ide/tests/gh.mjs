@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
-import { quickInputReady } from './quickInput.mjs'
+import { enterCommand, quickInputReady } from './quickInput.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 mkdirSync(join(root, 'test-results'), { recursive: true })
@@ -84,9 +84,7 @@ const screen = () => page.locator('.terminal-wrapper:visible .xterm-rows').first
 const PROMPT = /frc:\S*\$\s*$/
 
 async function runCommand(title) {
-  await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined))
-  await page.keyboard.press('F1')
-  await page.keyboard.type(`> ${title}`)
+  await enterCommand(page, title)
   const row = page.locator('.quick-input-list .monaco-list-row', { hasText: title }).first()
   await row.waitFor({ timeout: 10_000 })
   await page.waitForTimeout(300)

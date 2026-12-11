@@ -522,7 +522,8 @@ comes later. 2027 runs on java-web (Java 25), 2026 on CheerpJ (Java 17).
   its own address, the `CI_PROXY_URL` secret: `scripts/ci-proxy.mjs` (loaded with `NODE_OPTIONS=--import`) sends
   the test browsers' proxy requests there, and pull requests from forks, which get no secrets, can fail on
   clones and vendor downloads. Tests that type into a VS Code input box
-  first wait for `quickInputReady` (`apps/ide/tests/quickInput.mjs`): keys sent before the box has focus are lost. On master it only builds, which keeps the cache warm, and uploads the site to
+  first wait for `quickInputReady` (`apps/ide/tests/quickInput.mjs`): keys sent before the box has focus are lost.
+  They open the command palette with `enterCommand`, which sets the title on the palette's input instead of typing it. On master it only builds, which keeps the cache warm, and uploads the site to
   the R2 bucket behind `frcdev-nightly.project516.dev`, the nightly, which calls itself `X.Y.Z-nightly`
   in Help: About (`FRC_DEV_CHANNEL`). Secrets live in the `cloudflare`
   environment, which only master can use.

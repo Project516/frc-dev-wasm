@@ -394,8 +394,8 @@ importers:
         version: '@codingame/monaco-vscode-extension-api@41.0.0'
     devDependencies:
       '@types/node':
-        specifier: 26.6.11
-        version: 26.6.11
+        specifier: 26.6.12
+        version: 26.6.12
       playwright-core:
         specifier: 1.65.0
         version: 1.65.0
@@ -404,7 +404,7 @@ importers:
         version: 7.0.2
       vite:
         specifier: 8.4.2
-        version: 8.4.2(@types/node@26.6.11)(yaml@2.9.1)
+        version: 8.4.2(@types/node@26.6.12)(yaml@2.9.1)
 
   packages/git-wasm: {}
 
@@ -431,7 +431,7 @@ importers:
         version: 7.0.2
       vite:
         specifier: 8.4.2
-        version: 8.4.2(@types/node@26.6.11)(yaml@2.9.1)
+        version: 8.4.2(@types/node@26.6.12)(yaml@2.9.1)
 
   packages/sim-gui:
     dependencies:
@@ -456,7 +456,7 @@ importers:
         version: 7.0.2
       vite:
         specifier: 8.4.2
-        version: 8.4.2(@types/node@26.6.11)(yaml@2.9.1)
+        version: 8.4.2(@types/node@26.6.12)(yaml@2.9.1)
 
   packages/vscode-git:
     dependencies:
@@ -597,7 +597,7 @@ importers:
         version: 1.65.0
       vite:
         specifier: 8.4.2
-        version: 8.4.2(@types/node@26.6.11)(yaml@2.9.1)
+        version: 8.4.2(@types/node@26.6.12)(yaml@2.9.1)
 
 packages:
 
@@ -949,8 +949,8 @@ packages:
   '@tokenizer/token@0.3.0':
     resolution: {integrity: sha512-OvjF+z51L3ov0OyAU0duzsYuvO01PH7x4t6DJx+guahgTnBHkhJdG7soQeTSFLWN3efnHyibZ4Z8l2EuWwJN3A==}
 
-  '@types/node@26.6.11':
-    resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
+  '@types/node@26.6.12':
+    resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
 
   '@types/trusted-types@2.0.7':
     resolution: {integrity: sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==}
@@ -2194,7 +2194,7 @@ snapshots:
 
   '@tokenizer/token@0.3.0': {}
 
-  '@types/node@26.6.11':
+  '@types/node@26.6.12':
     dependencies:
       undici-types: 8.9.0
 
@@ -2852,7 +2852,7 @@ snapshots:
   util-deprecate@1.0.2:
     optional: true
 
-  vite@8.4.2(@types/node@26.6.11)(yaml@2.9.1):
+  vite@8.4.2(@types/node@26.6.12)(yaml@2.9.1):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -2860,7 +2860,7 @@ snapshots:
       rolldown: 1.4.0
       tinyglobby: 0.2.17
     optionalDependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
       fsevents: 2.3.3
       napi-windows-process-start-time: 0.1.0
       yaml: 2.9.1

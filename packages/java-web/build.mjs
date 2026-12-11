@@ -9,7 +9,7 @@ import { JAVA_WEB_YEARS, WPILIB_YEARS } from '../runtime/src/years.ts'
 
 // Built from source because npm does not serve the releases after 0.1.3
 const REPO = 'https://github.com/Project516/java-web.git'
-const COMMIT = '226cf22cee0edca39edbdaaa9ee3dbc4d5df0018'
+const COMMIT = 'fd51e346f08410a3fd6d9ab8d1c872822b6e0c5f'
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..')
 const OUT = path.join(ROOT, 'apps', 'ide', 'public', 'runtime', 'java-web')

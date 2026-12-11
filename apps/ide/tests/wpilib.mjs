@@ -114,7 +114,8 @@ export async function createProject(page, { name, base, team = 1234, example = f
   await page.locator('.quick-input-widget .monaco-button', { hasText: 'Select Folder' }).click()
   await creator.locator('#projectName').fill(name)
   await creator.locator('#teamNumber').fill(String(team))
-  await creator.locator('#desktopCB').check({ force: wizard })
+  // 2027's input is clipped to 1 px under its label, so a forced mouse click can miss it while the layout settles
+  await creator.locator('#desktopCB').evaluate((box) => box.checked || box.click())
   if (wizard) await creator.locator('#next-to-step-4').click()
   await creator.locator('#generateProject').click()
   await page.locator('.monaco-dialog-box .monaco-button', { hasText: 'Yes (Current Window)' }).click({ timeout: 60_000 })

@@ -1,8 +1,6 @@
 // Runs the Worker's fetch handler under Node with a stubbed upstream fetch.
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
-import path from 'node:path'
-import proxy, { MAVEN_REPOSITORIES } from '../src/index.js'
+import proxy from '../src/index.js'
 
 const env = { ALLOWED_ORIGINS: 'https://frcdev.project516.dev,https://frcdev-nightly.project516.dev' }
 const IDE = 'https://frcdev.project516.dev'
@@ -197,27 +195,6 @@ await test('rejects other GitHub requests', async () => {
   assert.equal((await call('/github/login/device/code?x=1', { method: 'POST', body: 'x' })).status, 403)
   assert.equal((await call('/github/settings/tokens', { method: 'POST', body: 'x' })).status, 403)
 })
-
-// fetch-deps mirrors each season's marketplace into .cache/<year>/vendordeps. A new repository there needs adding.
-const cache = path.resolve(import.meta.dirname, '../../../.cache')
-const vendordeps = fs.existsSync(cache)
-  ? fs.readdirSync(cache).filter((d) => /^\d{4}$/.test(d)).map((d) => path.join(cache, d, 'vendordeps')).filter((d) => fs.existsSync(d))
-  : []
-if (vendordeps.length) {
-  await test('lists every repository in the vendor marketplace', async () => {
-    const missing = new Set()
-    for (const file of vendordeps.flatMap((dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => path.join(dir, f)))) {
-      const urls = JSON.parse(fs.readFileSync(file, 'utf8')).mavenUrls ?? []
-      for (const url of urls) {
-        const repository = url.endsWith('/') ? url : `${url}/`
-        if (!MAVEN_REPOSITORIES.includes(repository)) missing.add(repository)
-      }
-    }
-    assert.deepEqual([...missing], [])
-  })
-} else {
-  console.log('skip marketplace check: run pnpm fetch-deps first')
-}
 
 if (failures) {
   console.log(`${failures} failed`)

@@ -1,0 +1,71 @@
+name: Proxy allowlist
+
+# Opens a pull request when the WPILib vendor marketplace lists a repository or update URL the proxy does not
+# allow. The pull request uses SYNC_TOKEN, since one opened with the workflow token runs no CI.
+on:
+  schedule:
+    - cron: '23 11 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: proxy-allowlist
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.repository == 'Project516/frc-dev-wasm'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      BRANCH: proxy-allowlist
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - id: update
+        run: |
+          set -o pipefail
+          node packages/proxy/update-allowlist.mjs | tee "$RUNNER_TEMP/added.txt"
+          git diff --quiet || echo "changed=true" >> "$GITHUB_OUTPUT"
+      - run: node packages/proxy/test/proxy.mjs
+        if: steps.update.outputs.changed == 'true'
+      - if: steps.update.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo '::error::Set the SYNC_TOKEN Actions secret to open proxy allowlist pull requests.'
+            exit 1
+          fi
+          gh auth setup-git --hostname github.com
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898342+github-actions[bot]@users.noreply.github.com'
+          title='fix(proxy): allow new vendor marketplace hosts'
+          git commit -q -am "$title"
+          open=$(gh pr list --base master --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          # An open pull request with the same list keeps its commit, so CI and review do not run again each day
+          if [[ -n "$open" ]] && git fetch -q origin "refs/heads/$BRANCH" && git diff --quiet FETCH_HEAD HEAD -- packages/proxy/src/index.js; then
+            exit 0
+          fi
+          git push --force origin "HEAD:refs/heads/$BRANCH"
+          {
+            echo 'The WPILib vendor marketplace lists hosts the proxy does not allow yet:'
+            echo
+            sed -n 's/^added /- /p' "$RUNNER_TEMP/added.txt"
+            echo
+            echo 'Check each host belongs to the vendor before merging. Merging deploys the proxy.'
+          } > "$RUNNER_TEMP/body.md"
+          if [[ -z "$open" ]]; then
+            gh pr create --base master --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr edit "$open" --body-file "$RUNNER_TEMP/body.md"
+          fi

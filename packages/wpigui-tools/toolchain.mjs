@@ -40,7 +40,10 @@ export function ensureEmsdk() {
 export async function ensureAllwpilib(year) {
   const { tag, work } = SEASONS[year];
   const dir = path.join(CACHE, work, 'allwpilib');
-  if (fs.existsSync(path.join(dir, 'wpiutil'))) return dir;
+  // A restored cache can hold the tree of an earlier tag
+  const tagFile = path.join(dir, '.tag');
+  if (fs.existsSync(tagFile) && fs.readFileSync(tagFile, 'utf8') === tag) return dir;
+  fs.rmSync(dir, { recursive: true, force: true });
   const url = `https://github.com/wpilibsuite/allwpilib/archive/refs/tags/${tag}.tar.gz`;
   const archive = path.join(CACHE, 'downloads', `allwpilib-${tag}.tar.gz`);
   if (!fs.existsSync(archive)) {
@@ -52,5 +55,6 @@ export async function ensureAllwpilib(year) {
   }
   fs.mkdirSync(dir, { recursive: true });
   run('tar', ['-xzf', archive, '-C', dir, '--strip-components=1']);
+  fs.writeFileSync(tagFile, tag);
   return dir;
 }

@@ -369,6 +369,7 @@ async function fetchVendorLibraries(season) {
   const newest = [];
   const vendorDir = path.join(runtime, 'vendor');
   fs.rmSync(vendorDir, { recursive: true, force: true });
+  fs.rmSync(path.join(runtime, 'bundled'), { recursive: true, force: true });
   fs.mkdirSync(path.join(vendorDir, 'vendordeps'), { recursive: true });
   for (const { json, file: name, description, website, newest: isNewest } of await vendordepList(season)) {
     // The newest version of each library is what the vendor library manager offers.
@@ -454,7 +455,10 @@ const NT4_SHIM = path.join(ROOT, 'packages', 'runtime', 'src', 'nt4-socket-shim.
 
 async function fetchElastic({ runtime, elastic }) {
   const dir = path.join(runtime, 'tools', 'elastic');
-  if (fs.existsSync(path.join(dir, 'index.html'))) return;
+  // The release it was unpacked from, so a restored runtime folder gets a new release
+  const source = path.join(dir, '.source');
+  if (fs.existsSync(source) && fs.readFileSync(source, 'utf8') === elastic.url) return;
+  fs.rmSync(dir, { recursive: true, force: true });
   const archive = await download(elastic.url, path.join(DOWNLOADS, `elastic-${elastic.url.split('/').at(-2)}-${path.basename(elastic.url)}`));
   if (createHash('sha256').update(fs.readFileSync(archive)).digest('hex') !== elastic.sha256) {
     fs.rmSync(archive);
@@ -469,6 +473,7 @@ async function fetchElastic({ runtime, elastic }) {
   const html = fs.readFileSync(index, 'utf8');
   if (!html.includes('<head>')) throw new Error('elastic: index.html has no <head>');
   fs.writeFileSync(index, html.replace('<head>', '<head>\n  <script src="../../../nt4-socket-shim.js"></script>'));
+  fs.writeFileSync(source, elastic.url);
   console.log(`unpacked ${path.basename(runtime)}/tools/elastic`);
 }
 
@@ -488,6 +493,11 @@ async function fetchSeason(year) {
   };
   season.javaHome = await fetchJdk(season.jdk);
   const { runtime } = season;
+  // The templates, examples and project files of another WPILib version, as a restored runtime folder has them
+  const manifest = path.join(runtime, 'manifest.json');
+  if (fs.existsSync(manifest) && JSON.parse(fs.readFileSync(manifest, 'utf8')).wpilib !== season.version) {
+    fs.rmSync(path.join(runtime, 'wpilib'), { recursive: true, force: true });
+  }
   fs.mkdirSync(path.join(runtime, 'lib'), { recursive: true });
 
   const classpath = [];

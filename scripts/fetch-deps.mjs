@@ -509,6 +509,12 @@ async function fetchSeason(year) {
       }
     }
   }
+  // A runtime folder from an earlier version, as CI restores it, keeps the jars this season no longer lists
+  for (const [dir, kept] of [['lib', [...classpath, ...optional]], ['sources', sources]]) {
+    for (const file of fs.existsSync(path.join(runtime, dir)) ? fs.readdirSync(path.join(runtime, dir)) : []) {
+      if (!kept.includes(`${dir}/${file}`)) fs.rmSync(path.join(runtime, dir, file), { force: true });
+    }
+  }
   for (const zip of season.zips) {
     await download(mavenUrl(zip), path.join(runtime, 'wpilib', `${zip.artifact}.zip`), true);
   }

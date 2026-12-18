@@ -122,7 +122,7 @@ async function shell(command) {
 const GUI = { teleop: [41, 91], opMode: [41, 131], firstOpMode: [41, 153], enable: [27, 171] }
 
 // Creates a project of this season, builds it again, makes the teleop code print, simulates it and drives the
-// Sim GUI. A timed or command robot prints from teleopInit. An OpModeRobot has no teleopInit: its teleop is the
+// Sim GUI. A timed or command robot prints from teleopStart. An OpModeRobot has no teleopStart: its teleop is the
 // ExampleTeleop op mode, which the Sim GUI selects before it enables the robot.
 async function project(name, base, { opModeRobot = false, epilogue = false, drawCheck = false } = {}) {
   const started = Date.now()
@@ -151,9 +151,9 @@ async function project(name, base, { opModeRobot = false, epilogue = false, draw
     const edited = await shell(`echo '${layout}' > simgui-window.json && ${geom} && f=$(find src -name ExampleTeleop.java) && sed -i 's/public ExampleTeleop(Robot robot) {/int n; @Override public void periodic() { if (n++ % 50 == 0) System.out.println("op mode periodic"); } public ExampleTeleop(Robot robot) {/' $f && grep -c "op mode periodic" $f`)
     check(`${name}: ExampleTeleop prints from periodic`, edited.split('\n').at(-1) === '1', JSON.stringify(edited))
   } else {
-    const edited = await shell(`echo '${layout}' > simgui-window.json && ${geom} && f=$(find src -name Robot.java) && sed -i 's/public void teleopInit() {}/public void teleopInit() { System.out.println("teleop enabled"); }/' $f && grep -c "teleop enabled" $f && grep -c annotationProcessor build.gradle`)
+    const edited = await shell(`echo '${layout}' > simgui-window.json && ${geom} && f=$(find src -name Robot.java) && sed -i 's/public void teleopStart() {}/public void teleopStart() { System.out.println("teleop enabled"); }/' $f && grep -c "teleop enabled" $f && grep -c annotationProcessor build.gradle`)
     const [printed, processors] = edited.split('\n').slice(-2)
-    check(`${name}: Robot.java prints from teleopInit`, printed === '1', JSON.stringify(edited))
+    check(`${name}: Robot.java prints from teleopStart`, printed === '1', JSON.stringify(edited))
     if (epilogue) {
       // @Logged makes the annotation processor write META-INF/services, where Epilogue.update looks for the logger.
       // The leading space is for the first character, which a new terminal drops.

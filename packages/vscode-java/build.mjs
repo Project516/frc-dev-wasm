@@ -2,15 +2,14 @@
 // for the browser into apps/ide/public/runtime/vscode-java/<name>/: their sources at the release tag with
 // patches/<name>/ applied, bundled with Node's modules replaced by shims/, plus the resources of the released
 // vsix (the language server, schemas, snippets, webview pages). The language server's classes that patches/jdtls/
-// changes are recompiled with the JDK of a java-web season, so fetch-deps runs first. Skips unless a season of
-// WPILIB_YEARS runs on java-web, since the language server needs Java 21 and CheerpJ is Java 17; `--force` builds anyway.
+// changes are recompiled with the JDK of a season, so fetch-deps runs first.
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { unzipSync, zipSync } from 'fflate'
 import { rolldown } from 'rolldown'
-import { JAVA_WEB_YEARS, WPILIB_YEARS } from '../runtime/src/years.ts'
+import { WPILIB_YEARS } from '../runtime/src/years.ts'
 
 // The release of each extension: its repository and the commit of its tag, and the vsix to take resources from
 // with its sha256. `keep` picks the vsix files that the browser needs.
@@ -79,11 +78,6 @@ const ROOT = path.resolve(HERE, '..', '..')
 const WORK = path.join(ROOT, '.cache', 'vscode-java')
 const OUT = path.join(ROOT, 'apps', 'ide', 'public', 'runtime', 'vscode-java')
 
-if (!process.argv.includes('--force') && !WPILIB_YEARS.some((year) => JAVA_WEB_YEARS.includes(year))) {
-  console.log('no season in WPILIB_YEARS runs on java-web, skipping (--force builds it)')
-  process.exit(0)
-}
-
 const patchesOf = (name) => {
   const dir = path.join(HERE, 'patches', name)
   return fs.readdirSync(dir).filter((f) => f.endsWith('.patch')).sort().map((f) => path.join(dir, f))
@@ -113,12 +107,12 @@ const PLUGIN_JAR = /^extension\/server\/plugins\/[^/]+\.jar$/
 
 function javac() {
   const name = process.platform === 'win32' ? 'javac.exe' : 'javac'
-  for (const year of JAVA_WEB_YEARS) {
+  for (const year of WPILIB_YEARS) {
     const file = path.join(ROOT, '.cache', year, 'java-home')
     const home = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim() : ''
     if (home && fs.existsSync(path.join(home, 'bin', name))) return path.join(home, 'bin', name)
   }
-  throw new Error(`No JDK of a java-web season to compile the language server's patched classes. Run \`pnpm fetch-deps --year ${JAVA_WEB_YEARS[0]}\` first.`)
+  throw new Error(`No JDK to compile the language server's patched classes. Run \`pnpm fetch-deps\` first.`)
 }
 
 // Replaces the classes of the language server's core bundle that patches/jdtls/ changes, compiled from JDT LS's

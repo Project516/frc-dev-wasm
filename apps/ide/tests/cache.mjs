@@ -5,6 +5,7 @@ import { chromium } from 'playwright-core'
 import { buildCode, createProject as createWpilibProject } from './wpilib.mjs'
 import { preview } from 'vite'
 import { enterCommand } from './quickInput.mjs'
+import { DEFAULT_YEAR } from '../../../packages/runtime/src/years.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const results = join(root, 'test-results')
@@ -43,7 +44,7 @@ async function load() {
 }
 
 async function createProject() {
-  await createWpilibProject(page, { name: 'MyRobot', base: 'Command Robot' })
+  await createWpilibProject(page, { name: 'MyRobot', base: 'Command v2 Robot' })
   await load()
 }
 
@@ -65,7 +66,7 @@ const inDb = (name, fn, arg) =>
     [name, fn.toString(), arg]
   )
 
-const CHEERPJ = 'cjFS_/files/'
+const FILES_DB = 'java-web'
 const WORKSPACE = 'frc-dev-wasm-files'
 
 const keysOf = (db) =>
@@ -73,7 +74,7 @@ const keysOf = (db) =>
     const req = db.transaction('files').objectStore('files').getAllKeys()
     req.onsuccess = () => resolve(req.result.map(String))
   })
-const cjKeys = () => inDb(CHEERPJ, keysOf)
+const fileKeys = () => inDb(FILES_DB, keysOf)
 // Paths of the workspace files in the origin private file system
 const workspaceKeys = () =>
   page.evaluate(async (store) => {
@@ -88,59 +89,20 @@ const workspaceKeys = () =>
     if (root) await walk(root, '')
     return keys
   }, WORKSPACE)
-const cjRecord = (key) =>
+// Writes a file record and the directory records above it, in the shape java-web uses
+const seedFile = (path) =>
   inDb(
-    CHEERPJ,
-    (db, k) =>
-      new Promise((resolve) => {
-        const req = db.transaction('files').objectStore('files').get(k)
-        req.onsuccess = () => resolve(req.result)
-      }),
-    key
-  )
-
-// Writes a file record and the directory records above it, in the shape CheerpJ uses
-const seedFile = (path, ageDays) =>
-  inDb(
-    CHEERPJ,
-    async (db, [filePath, age]) => {
+    FILES_DB,
+    async (db, filePath) => {
       const tx = db.transaction('files', 'readwrite')
       const store = tx.objectStore('files')
-      const get = (key) =>
-        new Promise((resolve) => {
-          const req = store.get(key)
-          req.onsuccess = () => resolve(req.result)
-        })
       const done = new Promise((resolve) => (tx.oncomplete = resolve))
-      const lastModified = Math.floor(Date.now() / 1000 - age * 86_400)
       const parts = filePath.split('/').filter(Boolean)
-      for (let i = 1; i <= parts.length; i++) {
-        const key = `/${parts.slice(0, i).join('/')}`
-        const parentKey = i === 1 ? '' : `/${parts.slice(0, i - 1).join('/')}`
-        const parent = await get(parentKey)
-        if (!parent.contents.includes(`/${parts[i - 1]}`)) {
-          parent.contents.push(`/${parts[i - 1]}`)
-          store.put(parent, parentKey)
-        }
-        const last = i === parts.length
-        if (last || !(await get(key))) {
-          store.put(
-            {
-              type: last ? 'file' : 'dir',
-              contents: last ? new Uint8Array(100) : [],
-              inodeId: 10_000 + Math.floor(Math.random() * 1e6),
-              permType: last ? 33206 : 16895,
-              uid: 0,
-              gid: 0,
-              lastModified
-            },
-            key
-          )
-        }
-      }
+      for (let i = 1; i < parts.length; i++) store.put('dir', `/${parts.slice(0, i).join('/')}`)
+      store.put({ data: new Uint8Array(100), mtime: Date.now() }, filePath)
       await done
     },
-    [path, ageDays]
+    path
   )
 
 const removeWorkspaceProject = () =>
@@ -175,23 +137,29 @@ try {
 
   await createProject()
   await buildCode(page, 240_000)
-  check('build wrote output to the CheerpJ file area', (await cjKeys()).includes('/frcdevwasm/build.jar'))
+  check('build wrote output to the java-web file area', (await fileKeys()).includes('/frcdevwasm/build.jar'))
 
-  // Background cleanup: a stale Swing folder goes. A recent one and the build output of an existing project stay.
-  await seedFile('/frcdevwasm/swing/old-tool/notes.txt', 90)
-  await seedFile('/frcdevwasm/swing/recent-tool/notes.txt', 1)
+  // Background cleanup deletes CheerpJ's databases and leaves the build output of an existing project alone
+  const databaseNames = () => page.evaluate(async () => (await indexedDB.databases()).map((db) => db.name))
+  await page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const open = indexedDB.open('cjFS_/files/')
+        open.onupgradeneeded = () => open.result.createObjectStore('files')
+        open.onsuccess = () => resolve(open.result.close())
+        open.onerror = () => reject(open.error)
+      })
+  )
   await page.reload()
   await load()
-  check('background cleanup removes a Swing folder unused for months', await poll(async () => !(await cjKeys()).some((k) => k.startsWith('/frcdevwasm/swing/old-tool'))))
-  let keys = await cjKeys()
-  check('recently used Swing folder survives cleanup', keys.includes('/frcdevwasm/swing/recent-tool/notes.txt'))
+  check('background cleanup deletes the CheerpJ databases', await poll(async () => !(await databaseNames()).some((n) => n.startsWith('cjFS_'))))
+  let keys = await fileKeys()
   check('build output of an existing project survives cleanup', keys.includes('/frcdevwasm/build.jar'))
-  check('cleanup drops the removed folder from its parent directory', !(await cjRecord('/frcdevwasm/swing')).contents.includes('/old-tool'))
-  const statuses = await page.evaluate(async () => {
-    const base = new URL('runtime/2026/', location.href)
+  const statuses = await page.evaluate(async (year) => {
+    const base = new URL(`runtime/${year}/`, location.href)
     const manifest = await (await fetch(new URL('manifest.json', base))).json()
     return Promise.all(['frcdevwasm-tools.jar', ...manifest.classpath.slice(0, 3)].map((f) => fetch(new URL(f, base), { method: 'HEAD' }).then((r) => r.status)))
-  })
+  }, DEFAULT_YEAR)
   check('current runtime files are still served', statuses.every((s) => s === 200), statuses.join(','))
 
   // Clear Caches keeps the workspace and credentials
@@ -209,8 +177,8 @@ try {
   const notice = page.locator('.notification-list-item', { hasText: 'Caches cleared' })
   await notice.first().waitFor({ timeout: 30_000 })
   check('Clear Caches reports what was freed', /freed/.test(await notice.first().innerText()))
-  keys = await cjKeys()
-  check('Clear Caches removes build output and Swing folders', !keys.some((k) => k.startsWith('/frcdevwasm/')), keys.join(' '))
+  keys = await fileKeys()
+  check('Clear Caches removes build output', !keys.some((k) => k.startsWith('/frcdevwasm/')), keys.join(' '))
   check('Clear Caches empties Cache Storage', (await page.evaluate(() => caches.keys())).length === 0)
   const workspaceAfter = await workspaceKeys()
   check('Clear Caches keeps every workspace file', workspaceBefore.length > 0 && workspaceBefore.every((k) => workspaceAfter.includes(k)))
@@ -222,17 +190,16 @@ try {
   check('workspace project is still there after the reload', true)
 
   // With the project gone, the build output is stale
-  await seedFile('/frcdevwasm/build.jar', 0)
-  await seedFile('/frcdevwasm/robot/deploy/example.txt', 0)
+  await seedFile('/frcdevwasm/build.jar')
+  await seedFile('/frcdevwasm/robot/deploy/example.txt')
   await removeWorkspaceProject()
   await page.reload()
   await load()
-  check('background cleanup removes build output when no project exists', await poll(async () => !(await cjKeys()).some((k) => k.startsWith('/frcdevwasm/'))))
-  check('cleanup drops build output from its parent directory', (await cjRecord('/frcdevwasm')).contents.length === 0)
+  check('background cleanup removes build output when no project exists', await poll(async () => !(await fileKeys()).some((k) => k.startsWith('/frcdevwasm/'))))
 
   // Clear Site Data deletes what this app stores, and nothing another app on the origin stores
   await createProject()
-  await seedFile('/frcdevwasm/build.jar', 0)
+  await seedFile('/frcdevwasm/build.jar')
   await page.evaluate(async () => {
     localStorage.setItem('other-app.setting', 'keep')
     await (await caches.open('other-app')).put('/x', new Response('keep'))
@@ -251,7 +218,7 @@ try {
       opfs: await Array.fromAsync((await navigator.storage.getDirectory()).keys())
     }))
   const OWNED = {
-    databases: ['frc-dev-wasm', 'vscode-', 'cjFS_'],
+    databases: ['frc-dev-wasm', 'vscode-', 'java-web', 'cjFS_'],
     caches: ['frc-', 'vscode-resource-cache-'],
     keys: ['frc-dev-wasm', 'DefaultOverridesCacheExists', 'monaco-parts-splash'],
     opfs: ['frc-dev-wasm']
@@ -278,7 +245,7 @@ try {
   await load()
   const after = await stored()
   check('Clear Site Data deletes the projects', !(await workspaceKeys()).some((k) => k.endsWith('/build.gradle')))
-  check('Clear Site Data deletes build output', !after.databases.includes(CHEERPJ) || !(await cjKeys()).some((k) => k.startsWith('/frcdevwasm/')))
+  check('Clear Site Data deletes build output', !after.databases.includes(FILES_DB) || !(await fileKeys()).some((k) => k.startsWith('/frcdevwasm/')))
   check('Clear Site Data deletes vendor caches', !after.caches.some((n) => n.startsWith('frc-')), after.caches.join(', '))
   check('Clear Site Data forgets the open project', (await page.evaluate(() => localStorage.getItem('frc-dev-wasm.folder'))) === null)
   check(

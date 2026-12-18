@@ -28,9 +28,8 @@ once, plus a small entry per app in `targets/<year>.mjs`.
 - The build has no threads. Where a tool would start a thread, a patch runs the work on the main thread, in slices
   for log reading.
 - Upstream changes are small patches in `patches/<year>/`, applied to a copy of the sources. Our own sources are in
-  `src/` (2026) and `src/2027/`, with `src/shell/` shared.
-- 2026 draws with GLFW and WebGL2. 2027 uses SDL3 with its 2D renderer, since a browser has no SDL GPU; wpigui's own
-  code is patched for that.
+  `src/<year>/`, with `src/shell/` shared by the seasons.
+- The tools use SDL3 with its 2D renderer, since a browser has no SDL GPU; wpigui's own code is patched for that.
 - File dialogs: `portable-file-dialogs` is replaced by a version that sends a `pick` message to `window.parent`
   (protocol in `src/shell/files.js`, IDE side in `apps/ide/src/frc/toolFiles.ts`). The workspace appears in MEMFS
   under `/ws`, and files a tool writes there go back to the workspace when closed. A new tool gets this without
@@ -45,5 +44,3 @@ The IDE runs an NT4 server in the page for dashboards and tools.
 - It sends a client's values at the smallest `periodic` of its subscriptions, and keeps every value for an `all`
   subscription. The Sim GUI's client (`simgui`) gets every flush, since desktop `halsim_gui` reads the robot's own
   instance.
-- SmartDashboard bundles the NetworkTables 3 API of 2020, so `packages/java/smartdashboard` replaces its natives
-  with a client that talks to this server over the bridge.

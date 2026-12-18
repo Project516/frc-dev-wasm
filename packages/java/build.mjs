@@ -10,7 +10,6 @@ import { WPILIB_YEARS } from '../runtime/src/years.ts';
 // Per season: the Java release its code targets, its shim and tests (relative to this folder), the
 // generator's package prefix, and whether it has the Java language server's launcher (it needs Java 21).
 const SEASONS = {
-  2026: { release: '17', shim: 'shim/src', shimTests: 'shim/test/java', halTests: 'test/src', root: 'edu.wpi.first.' },
   2027: { release: '25', shim: 'shim-2027/src', shimTests: 'shim-2027/test/java', halTests: 'test-2027/src', root: 'org.wpilib.', jdtls: true },
 };
 
@@ -90,11 +89,6 @@ function buildSeason(year) {
   if (sourceJars.length === 0) throw new Error('WPILib sources jars missing. Run `pnpm fetch-deps` first.');
 
   const shimJar = path.join(RUNTIME, 'frcdevwasm-shim.jar');
-  // Only the 2026 season has a SmartDashboard release.
-  const hasSmartDashboard = year === '2026';
-  const SMARTDASHBOARD = path.join(RUNTIME_ROOT, 'tools', 'smartdashboard');
-  const smartDashboardJar = path.join(SMARTDASHBOARD, 'SmartDashboard.jar');
-  const smartDashboardShimJar = path.join(SMARTDASHBOARD, 'frcdevwasm-smartdashboard.jar');
   const toolsJar = path.join(RUNTIME, 'frcdevwasm-tools.jar');
   const junitJar = path.join(RUNTIME, 'frcdevwasm-junit.jar');
   const jdtlsJar = path.join(RUNTIME, 'frcdevwasm-jdtls.jar');
@@ -110,7 +104,7 @@ function buildSeason(year) {
   const VENDOR_RAW = path.join(CACHE, 'vendor');
   const VENDOR_TRANSFORMED = path.join(CACHE, 'vendor-transformed');
   const VENDOR_SHIM = path.join(HERE, season.shim, 'dev', 'project516', 'frcdevwasm', 'shim', 'vendor');
-  // OpenCV's natives, in Java, for both seasons
+  // OpenCV's natives, in Java
   const OPENCV_IMPL = path.join(HERE, 'opencv', 'src');
   const dirs = {
     vendorTool: path.join(BUILD, 'vendor-tool-classes'),
@@ -127,8 +121,6 @@ function buildSeason(year) {
     junitTest: path.join(BUILD, 'junit-test-classes'),
     test: path.join(BUILD, 'test-classes'),
     shimTest: path.join(BUILD, 'shim-test-classes'),
-    smartdashboard: path.join(BUILD, 'smartdashboard-classes'),
-    smartdashboardTest: path.join(BUILD, 'smartdashboard-test-classes'),
   };
 
   fs.mkdirSync(BUILD, { recursive: true });
@@ -136,7 +128,7 @@ function buildSeason(year) {
   // As Gradle's up-to-date check does, a build without --test is skipped when its inputs and outputs are those of the
   // last one. fetch-deps deletes transform.json, so it is written again from the stamp.
   const opencvJars = fs.readdirSync(path.join(RUNTIME, 'lib')).filter((f) => /^opencv-java-.*\.jar$/.test(f)).map((f) => path.join(RUNTIME, 'lib', f));
-  const outputs = [shimJar, toolsJar, junitJar, ...(season.jdtls ? [jdtlsJar] : []), ...(hasSmartDashboard ? [smartDashboardShimJar] : []), ...opencvJars];
+  const outputs = [shimJar, toolsJar, junitJar, ...(season.jdtls ? [jdtlsJar] : []), ...opencvJars];
   // In .cache, which CI restores
   const stampFile = path.join(CACHE, 'java-build.json');
   const hashFiles = (files) => {
@@ -159,7 +151,7 @@ function buildSeason(year) {
     fs.copyFileSync(f, opencvOriginals[i]);
   });
   const inputs = [...sources, path.join(RUNTIME, 'manifest.json'), ...wpilib.filter((f) => !opencvJars.includes(f)), ...sourceJars, ...junitJars, asmJar,
-    path.join(VENDOR_RAW, 'index.json'), ...vendorJars, ...opencvOriginals, ...(hasSmartDashboard ? [smartDashboardJar] : [])];
+    path.join(VENDOR_RAW, 'index.json'), ...vendorJars, ...opencvOriginals];
   const inputKey = createHash('sha256').update(JDK).update(hashFiles(inputs)).digest('hex');
   const stamp = fs.existsSync(stampFile) ? JSON.parse(fs.readFileSync(stampFile, 'utf8')) : {};
   if (!onlyTests && stamp.inputs === inputKey && stamp.outputs === hashFiles(outputs)) {
@@ -212,14 +204,6 @@ function buildSeason(year) {
   jar(junitJar, dirs.junit);
   console.log(`built ${path.relative(ROOT, junitJar)}`);
 
-  // SmartDashboard bundles the NetworkTables 3 API, so its JNI classes are replaced separately
-  // from the shim and put ahead of its jar.
-  if (hasSmartDashboard) {
-    if (!fs.existsSync(smartDashboardJar)) throw new Error('SmartDashboard.jar missing. Run `pnpm fetch-deps` first.');
-    javac(dirs.smartdashboard, [path.join(HERE, 'bridge', 'src'), path.join(HERE, 'smartdashboard', 'src')], [smartDashboardJar]);
-    jar(smartDashboardShimJar, dirs.smartdashboard);
-    console.log(`built ${path.relative(ROOT, smartDashboardShimJar)}`);
-  }
   const { version: transform } = JSON.parse(fs.readFileSync(path.join(RUNTIME, 'vendor', 'transform.json'), 'utf8'));
   fs.writeFileSync(stampFile, `${JSON.stringify({ inputs: inputKey, outputs: hashFiles(outputs), transform })}\n`);
 
@@ -347,18 +331,6 @@ function buildSeason(year) {
       '-Xmx512m', '-ea',
       '-cp', [dirs.shimTest, shimJar, ...wpilib].join(path.delimiter),
       'dev.project516.frcdevwasm.shim.test.TestMain', dirs.shimTest,
-      ...only,
-    ]);
-
-    // Tests of the SmartDashboard client; same filter rules.
-    if (!hasSmartDashboard) return;
-    const sharedTests = path.join(HERE, 'shim', 'test', 'java', 'dev', 'project516', 'frcdevwasm', 'shim', 'test');
-    javac(dirs.smartdashboardTest, [path.join(HERE, 'smartdashboard', 'test', 'java')], [dirs.smartdashboard, smartDashboardJar],
-      ['T.java', 'TestMain.java'].map((f) => path.join(sharedTests, f)));
-    run(tool('java'), [
-      '-Xmx512m', '-ea',
-      '-cp', [dirs.smartdashboardTest, dirs.smartdashboard, smartDashboardJar].join(path.delimiter),
-      'dev.project516.frcdevwasm.shim.test.TestMain', dirs.smartdashboardTest,
       ...only,
     ]);
   }

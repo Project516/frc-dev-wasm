@@ -375,8 +375,8 @@ importers:
         specifier: 0.8.4
         version: 0.8.4
       isomorphic-git:
-        specifier: 1.45.12
-        version: 1.45.12
+        specifier: 1.45.13
+        version: 1.45.13
       just-bash:
         specifier: 3.6.4
         version: 3.6.4
@@ -1275,8 +1275,8 @@ packages:
   is-unsafe@2.0.3:
     resolution: {integrity: sha512-ZBllczCCO267vgdFb6Tq3pv+LhHaCiGMdr+ZsuL+OopruAg7S+3ZDs1vD0RPC0uSrkjzbraxaGjtX1YBxjPeFQ==}
 
-  isomorphic-git@1.45.12:
-    resolution: {integrity: sha512-6vlUvw9atv92S/QpI8e8cjpPOr0BRJR3xkZeAbAepvUxNVCdjRFJ4swFRsEJrfccr6eJgOZKGr3AZt5mywNftw==}
+  isomorphic-git@1.45.13:
+    resolution: {integrity: sha512-ZSmILUOwSvfxhznoiGwkgG71NwLfJ/WVatudX3oJPf9nHvZQpjgpDc8/QheKQaBeiIF205b9sBBsQu3SpMavcw==}
     engines: {node: '>=14.17'}
     hasBin: true
 
@@ -2415,7 +2415,7 @@ snapshots:
 
   is-unsafe@2.0.3: {}
 
-  isomorphic-git@1.45.12:
+  isomorphic-git@1.45.13:
     dependencies:
       async-lock: 1.5.0
       clean-git-ref: 2.0.1

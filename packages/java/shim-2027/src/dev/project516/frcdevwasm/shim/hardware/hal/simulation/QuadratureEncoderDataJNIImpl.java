@@ -4,9 +4,9 @@ import dev.project516.frcdevwasm.sim.EncoderData;
 import dev.project516.frcdevwasm.sim.Sim;
 import org.wpilib.hardware.hal.simulation.NotifyCallback;
 
-/** HALSIM data access (EncoderDataJNI.cpp and mockdata). */
-public final class EncoderDataJNIImpl {
-  private EncoderDataJNIImpl() {}
+/** HALSIM data access (QuadratureEncoderDataJNI.cpp and mockdata). */
+public final class QuadratureEncoderDataJNIImpl {
+  private QuadratureEncoderDataJNIImpl() {}
 
   private static EncoderData d(int index) {
     Sim.ensureInitialized();

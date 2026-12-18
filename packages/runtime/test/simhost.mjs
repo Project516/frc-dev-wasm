@@ -21,7 +21,7 @@ test('2027: one merged message per device, with the 2027 keys', () => {
 
   assert.deepEqual(find(devices, 'Encoder', '0'), { '<init': true, '>count': 12, '>rate': 3.5, '<reverse_direction': false, '<channel_a': 6, '<channel_b': 7 });
   assert.deepEqual(find(devices, 'AI', '1'), { '<init': true, '>voltage': 2.5 });
-  assert.deepEqual(find(devices, 'RoboRIO', ''), { '>vin_voltage': 11.8 });
+  assert.deepEqual(find(devices, 'Systemcore', ''), { '>vin_voltage': 11.8 });
   const led = find(devices, 'AddressableLED', '0');
   assert.equal(led['<length'], 3);
   assert.deepEqual(led['<data'][2], { r: 10, g: 20, b: 30 });

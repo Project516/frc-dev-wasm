@@ -20,11 +20,11 @@ const SEASONS = {
     shims: { glob: 'glob.js' }
   },
   2027: {
-    version: '2027.0.0-alpha-8',
-    commit: '1059df7c14c26accea9a05ea015b28d1faf9481a',
-    vsixSha256: '21f0f21418ffad867c763d6b3bf2ac299f9a4b7a8d41c18a9cafe324fdedeac4',
+    version: '2027.1.1-beta-1',
+    commit: 'a12a671108b2c6d75a4ba50bde9ee5a04052b116',
+    vsixSha256: 'af4ce0bb1f6999323390034d45d356bf10de3746a00194c81a922977b664da7a',
     // Node's newer forms of modules, which the 2027 extension imports
-    shims: { 'fs/promises': 'fs-promises.js', constants: 'constants.js', glob: 'glob-promise.js' },
+    shims: { 'fs/promises': 'fs-promises.js' },
     // Downloads use the global fetch, not node-fetch
     globalFetch: true
   }
@@ -70,10 +70,10 @@ async function vsix({ version, vsixSha256 }) {
 }
 
 // What the browser needs from the vsix: no C++ resources, no compiled Node bundle
-const SKIP = [/^gulpfile\.mjs$/, /^resources\/cpp\//, /^resources\/testing\//, /^out\//, /^i18n\//, /\.md$/, /^TODO\.txt$/, /^eslint\.config\.js$/]
+const SKIP = [/^resources\/cpp\//, /^resources\/testing\//, /^out\//, /^i18n\//, /\.md$/, /^TODO\.txt$/, /^eslint\.config\.js$/]
 
 // Upstream modules that start processes, open sockets, need the C++ extension or set file modes, and the file of
-// replacements/<year>/ that stands in for each
+// replacements/<year>/ that stands in for each. builtintools.ts is only in 2026: 2027 has no tool launcher.
 const REPLACED = {
   'executor.ts': 'executor.ts',
   'builtintools.ts': 'builtintools.ts',

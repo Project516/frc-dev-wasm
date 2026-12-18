@@ -22,15 +22,15 @@ import org.wpilib.hardware.hal.util.UncleanStatusException;
 import org.wpilib.hardware.imu.OnboardIMU;
 import org.wpilib.hardware.led.AddressableLED;
 import org.wpilib.hardware.led.AddressableLEDBuffer;
-import org.wpilib.hardware.rotation.DutyCycle;
-import org.wpilib.hardware.rotation.Encoder;
+import org.wpilib.hardware.discrete.DutyCycle;
+import org.wpilib.hardware.rotation.QuadratureEncoder;
 import org.wpilib.simulation.AddressableLEDSim;
 import org.wpilib.simulation.AnalogInputSim;
 import org.wpilib.simulation.DutyCycleSim;
-import org.wpilib.simulation.EncoderSim;
+import org.wpilib.simulation.QuadratureEncoderSim;
 import org.wpilib.simulation.OnboardIMUSim;
 import org.wpilib.simulation.PWMSim;
-import org.wpilib.simulation.RoboRioSim;
+import org.wpilib.simulation.SystemcoreSim;
 import org.wpilib.simulation.SimHooks;
 import org.wpilib.system.Notifier;
 
@@ -131,12 +131,11 @@ public final class Hal2027Test {
       }
     });
 
-    t.test("analog input channel validates, converts and reads the sim voltage", () -> {
+    t.test("analog input channel validates and reads the sim voltage", () -> {
       AnalogInputSim sim = new AnalogInputSim(2);
       sim.resetData();
       try (AnalogInput ai = new AnalogInput(2)) {
         sim.setVoltage(1.65);
-        Tests.eq(2047, ai.getValue(), "raw");
         Tests.near(1.65, ai.getVoltage(), 1e-12, "volts");
         try {
           new AnalogInput(2).close();
@@ -168,9 +167,9 @@ public final class Hal2027Test {
     });
 
     t.test("encoder on channels keeps the rate and checks the rate window", () -> {
-      EncoderSim sim = EncoderSim.createForIndex(0);
+      QuadratureEncoderSim sim = QuadratureEncoderSim.createForIndex(0);
       sim.resetData();
-      try (Encoder enc = new Encoder(4, 5)) {
+      try (QuadratureEncoder enc = new QuadratureEncoder(4, 5)) {
         Tests.check(sim.getInitialized(), "initialized");
         enc.setDistancePerPulse(0.5);
         sim.setCount(10);
@@ -215,15 +214,15 @@ public final class Hal2027Test {
 
     t.test("brownout voltages are checked and stored", () -> {
       PowerJNI.setBrownoutVoltages(6.0, 7.0);
-      Tests.near(6.0, RoboRioSim.getBrownoutVoltage(), 1e-12, "brownout");
-      Tests.near(7.0, RoboRioSim.getBrownoutRecoveryVoltage(), 1e-12, "recovery");
+      Tests.near(6.0, SystemcoreSim.getBrownoutVoltage(), 1e-12, "brownout");
+      Tests.near(7.0, SystemcoreSim.getBrownoutRecoveryVoltage(), 1e-12, "recovery");
       try {
         PowerJNI.setBrownoutVoltages(6.0, 6.2);
         throw new AssertionError("expected UncleanStatusException");
       } catch (UncleanStatusException expected) {
         Tests.check(expected.getMessage().contains("out of range"), expected.getMessage());
       }
-      RoboRioSim.resetData();
+      SystemcoreSim.resetData();
     });
 
     t.test("time is in nanoseconds and steps with the notifier", () -> {
@@ -368,8 +367,8 @@ public final class Hal2027Test {
         Tests.eq(1234, ((Number) data.get("<raw")).intValue(), "<raw");
         Tests.check(!data.containsKey("<speed") && !data.containsKey("<position"), "no speed keys");
       }
-      EncoderSim.createForIndex(0).resetData();
-      try (Encoder enc = new Encoder(6, 7)) {
+      QuadratureEncoderSim.createForIndex(0).resetData();
+      try (QuadratureEncoder enc = new QuadratureEncoder(6, 7)) {
         String id = String.valueOf(enc.getFPGAIndex());
         transport.inject("Encoder", id, Map.of(">rate", 2.5, ">count", 4));
         awaitNear(2.5, enc::getRate, "rate from page");
@@ -377,10 +376,10 @@ public final class Hal2027Test {
         transport.inject("Encoder", id, Map.of(">period", 0.5));
         awaitNear(2.0, enc::getRate, "period from an old client");
       }
-      transport.inject("RoboRIO", "", Map.of(">3v3_voltage", 3.0, ">vin_voltage", 11.5));
-      awaitNear(11.5, RoboRioSim::getVInVoltage, "vin");
-      awaitNear(3.0, RoboRioSim::getUserVoltage3V3, "3v3");
-      RoboRioSim.resetData();
+      transport.inject("Systemcore", "", Map.of(">3v3_current", 0.5, ">vin_voltage", 11.5));
+      awaitNear(11.5, SystemcoreSim::getVInVoltage, "vin");
+      awaitNear(0.5, SystemcoreSim::getUserCurrent3V3, "3v3 current");
+      SystemcoreSim.resetData();
     });
   }
 }

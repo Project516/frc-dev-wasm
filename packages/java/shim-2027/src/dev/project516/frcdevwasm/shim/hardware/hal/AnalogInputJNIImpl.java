@@ -60,21 +60,8 @@ public final class AnalogInputJNIImpl {
     }
   }
 
-  public static short getAnalogValue(int handle) {
-    AnalogInData d = data(handle);
-    return d == null ? 0 : (short) getAnalogVoltsToValue(handle, d.voltage.get());
-  }
-
-  public static int getAnalogVoltsToValue(int handle, double voltage) {
-    return (int) (voltage * 4095.0 / 3.3);
-  }
-
   public static double getAnalogVoltage(int handle) {
     AnalogInData d = data(handle);
     return d == null ? 0.0 : d.voltage.get();
-  }
-
-  public static double getAnalogValueToVolts(int handle, int rawValue) {
-    return rawValue / 4095.0 * 3.3;
   }
 }

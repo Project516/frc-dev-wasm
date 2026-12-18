@@ -5,7 +5,7 @@
 // Apps sit on the libraries below. Adding another tool means adding an app
 // entry and any libraries it needs.
 
-export const WPILIB_VERSION = '2027.0.0-alpha-8';
+export const WPILIB_VERSION = '2027.1-1.0-beta';
 
 // Directories of allwpilib that are copied and patched.
 export const sourceDirs = [
@@ -80,16 +80,18 @@ export const libs = {
     inc: [
       `${M}/include`,
       'wpimath/src/generated/main/native/cpp',
+      'wpimath/src/generated/main/native/include',
       `${M}/thirdparty/eigen/include`,
       `${M}/thirdparty/gcem/include`,
       `${M}/thirdparty/sleipnir/include`,
       `${M}/thirdparty/sleipnir/src`,
     ],
     src: [
-      ...['Pose2d', 'Pose3d', 'Quaternion', 'Rotation2d', 'Rotation3d', 'Translation2d', 'Translation3d'].map((f) => `${M}/cpp/geometry/${f}.cpp`),
+      ...['Pose2d', 'Pose3d', 'Quaternion', 'Rotation2d', 'Rotation3d', 'Transform2d', 'Transform3d', 'Translation2d', 'Translation3d'].map((f) => `${M}/cpp/geometry/${f}.cpp`),
       { dir: `${M}/cpp/geometry/struct` },
       ...['LinearSystemUtil', 'MathShared', 'StateSpaceUtil'].map((f) => `${M}/cpp/util/${f}.cpp`),
       `${M}/cpp/controller/LinearQuadraticRegulator.cpp`,
+      ...['LinearFilter', 'MedianFilter'].map((f) => `${M}/cpp/filter/${f}.cpp`),
     ],
   },
 
@@ -154,6 +156,8 @@ export const libs = {
     inc: ['wpigui/src/main/native/include'],
     src: [
       'wpigui/src/main/native/cpp/wpigui.cpp',
+      'wpigui/src/main/native/cpp/wpigui_context.cpp',
+      'wpigui/src/main/native/cpp/wpigui_imgui.cpp',
       'GLUE/wpigui/portable-file-dialogs.cpp',
       'GLUE/wpigui/wpigui_emscripten.cpp',
     ],

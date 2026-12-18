@@ -2,3 +2,8 @@
 export function setExecutePermissions(_file: string): Promise<void> {
   return Promise.resolve()
 }
+
+// Files here are always writable
+export function setWritableRecursive(_path: string): Promise<void> {
+  return Promise.resolve()
+}

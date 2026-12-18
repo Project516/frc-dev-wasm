@@ -13,7 +13,7 @@ export const EMSDK_VERSION = '6.0.10';
 // into the binaries, and that keeps its build the same as before.
 export const SEASONS = {
   2026: { tag: 'v2026.2.1', work: '' },
-  2027: { tag: 'v2027.0.0-alpha-8', work: '2027' },
+  2027: { tag: 'v2027.1-1.0-beta', work: '2027' },
 };
 
 const EMSDK_DIR = path.join(CACHE, `emsdk-${EMSDK_VERSION}`);

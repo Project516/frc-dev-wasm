@@ -2,6 +2,7 @@ package dev.project516.frcdevwasm.shim.hardware.hal;
 
 import dev.project516.frcdevwasm.sim.ImuData;
 import dev.project516.frcdevwasm.sim.Sim;
+import dev.project516.frcdevwasm.sim.Status;
 
 /** Port of hal/src/main/native/sim/IMU.cpp and the IMUJNI wrappers. */
 public final class IMUJNIImpl {
@@ -68,5 +69,13 @@ public final class IMUJNIImpl {
 
   public static double getIMUYawPortrait() {
     return d().yaw.get();
+  }
+
+  public static void setIMUYawTrim(double yawTrim) {
+    if (!Double.isFinite(yawTrim)) {
+      Status.check(Status.PARAMETER_OUT_OF_RANGE);
+      return;
+    }
+    d().yawTrim.set(yawTrim);
   }
 }

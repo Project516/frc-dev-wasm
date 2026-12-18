@@ -47,23 +47,6 @@ public final class DIODataJNIImpl {
     d(index).value.set(value);
   }
 
-  public static int registerPulseLengthCallback(
-      int index, NotifyCallback callback, boolean initialNotify) {
-    return d(index).pulseLength.register(callback, initialNotify);
-  }
-
-  public static void cancelPulseLengthCallback(int index, int uid) {
-    d(index).pulseLength.cancel(uid);
-  }
-
-  public static double getPulseLength(int index) {
-    return d(index).pulseLength.get();
-  }
-
-  public static void setPulseLength(int index, double pulseLength) {
-    d(index).pulseLength.set(pulseLength);
-  }
-
   public static int registerIsInputCallback(
       int index, NotifyCallback callback, boolean initialNotify) {
     return d(index).isInput.register(callback, initialNotify);
@@ -80,24 +63,6 @@ public final class DIODataJNIImpl {
   public static void setIsInput(int index, boolean isInput) {
     d(index).isInput.set(isInput);
   }
-
-  public static int registerFilterIndexCallback(
-      int index, NotifyCallback callback, boolean initialNotify) {
-    return d(index).filterIndex.register(callback, initialNotify);
-  }
-
-  public static void cancelFilterIndexCallback(int index, int uid) {
-    d(index).filterIndex.cancel(uid);
-  }
-
-  public static int getFilterIndex(int index) {
-    return d(index).filterIndex.get();
-  }
-
-  public static void setFilterIndex(int index, int filterIndex) {
-    d(index).filterIndex.set(filterIndex);
-  }
-
 
   public static void resetData(int index) {
     d(index).reset();

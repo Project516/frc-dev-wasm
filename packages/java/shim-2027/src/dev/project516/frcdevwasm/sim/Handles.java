@@ -14,24 +14,23 @@ public final class Handles {
   public static final int NOTIFIER = 3;
   public static final int ANALOG_INPUT = 4;
   public static final int PWM = 5;
-  public static final int DIGITAL_PWM = 6;
-  public static final int COUNTER = 7;
-  public static final int FPGA_ENCODER = 8;
-  public static final int ENCODER = 9;
-  public static final int COMPRESSOR = 10;
-  public static final int SOLENOID = 11;
-  public static final int VENDOR = 12;
-  public static final int SIMULATION_JNI = 13;
-  public static final int CAN = 14;
-  public static final int SERIAL_PORT = 15;
-  public static final int DUTY_CYCLE = 16;
-  public static final int ADDRESSABLE_LED = 17;
-  public static final int CTRE_PCM = 18;
-  public static final int CTRE_PDP = 19;
-  public static final int REV_PDH = 20;
-  public static final int REV_PH = 21;
-  public static final int CAN_STREAM = 22;
-  public static final int ALERT = 23;
+  public static final int COUNTER = 6;
+  public static final int FPGA_ENCODER = 7;
+  public static final int ENCODER = 8;
+  public static final int COMPRESSOR = 9;
+  public static final int SOLENOID = 10;
+  public static final int VENDOR = 11;
+  public static final int SIMULATION_JNI = 12;
+  public static final int CAN = 13;
+  public static final int SERIAL_PORT = 14;
+  public static final int DUTY_CYCLE = 15;
+  public static final int ADDRESSABLE_LED = 16;
+  public static final int CTRE_PCM = 17;
+  public static final int CTRE_PDP = 18;
+  public static final int REV_PDH = 19;
+  public static final int REV_PH = 20;
+  public static final int CAN_STREAM = 21;
+  public static final int ALERT = 22;
 
   private Handles() {}
 

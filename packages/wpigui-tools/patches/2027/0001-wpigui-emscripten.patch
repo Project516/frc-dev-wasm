@@ -1,34 +1,30 @@
 --- a/wpigui/src/main/native/cpp/wpigui.cpp
 +++ b/wpigui/src/main/native/cpp/wpigui.cpp
-@@ -17,6 +17,10 @@
- #include <thread>
- #include <utility>
+@@ -15,6 +15,10 @@
+ #include <limits>
+ #include <string>
  
 +#ifdef __EMSCRIPTEN__
 +#include <emscripten.h>
 +#endif
 +
  #define SDL_MAIN_HANDLED
- #include <IconsFontAwesome6.h>
  #include <SDL3/SDL.h>
-@@ -160,11 +164,15 @@
+ #include <SDL3/SDL_main.h>
+@@ -159,7 +163,11 @@ static bool ShouldUse2DRenderer(RendererPreference rendererPreference) {
  }
  
- static void Update2DRendererVSync() {
+ static void Set2DRendererVSync(bool vsync) {
 +  // The browser times the frames, see Main(). Turning vsync off would make SDL
 +  // run the loop on timeouts without a delay.
 +#ifndef __EMSCRIPTEN__
-   if (!gRendererContext.sdlRenderer) {
-     return;
-   }
- 
-   SDL_SetRenderVSync(gRendererContext.sdlRenderer, gContext->fps == 0 ? 1 : 0);
+   SDL_SetRenderVSync(gRendererContext.sdlRenderer, vsync ? 1 : 0);
 +#endif
+   gRendererContext.vsync = vsync;
  }
  
- static void SetFPSInternal(int fps) {
-@@ -564,8 +572,32 @@
-   }
+@@ -727,9 +735,33 @@ static bool InitRenderer(SDL_WindowFlags windowFlags,
+   return true;
  }
  
 +#ifdef __EMSCRIPTEN__
@@ -52,15 +48,16 @@
 +}
 +#endif
 +
- static void BuildImGuiFrame() {
+ static void RenderFrame(bool skipRender, const GPUFrame& gpuFrame) {
+   NewRendererFrame();
    ImGui_ImplSDL3_NewFrame();
 +#ifdef __EMSCRIPTEN__
 +  FitDisplay();
 +#endif
-   // Start the Dear ImGui frame
-   ImGui::NewFrame();
+   BuildImGuiFrame();
  
-@@ -743,10 +775,14 @@
+   ImDrawData* drawData = ImGui::GetDrawData();
+@@ -772,10 +804,14 @@ static double GetTime() {
  }
  
  static void UpdateWindowSize(int width, int height) {
@@ -75,23 +72,21 @@
  }
  
  static void UpdateWindowPos(int xpos, int ypos) {
-@@ -931,6 +967,7 @@
-   // pixel density itself through DisplayFramebufferScale, so folding the
-   // density in here as well would scale fonts twice.
-   float windowScale = 1.0;
+@@ -819,11 +855,13 @@ void gui::DestroyContext() {
+ 
+ static float GetWindowContentScale() {
+   // ImGui handles framebuffer pixel density separately.
 +#ifndef __EMSCRIPTEN__
    if (gContext->window) {
-     windowScale =
+     float scale =
          SDL_GetDisplayContentScale(SDL_GetDisplayForWindow(gContext->window));
-@@ -938,6 +975,7 @@
-       windowScale = 1.0f;
-     }
+     return scale <= 0.0f ? 1.0f : scale;
    }
 +#endif
-   float uiScale = gContext->userScale / 100.0 * windowScale;
-   if (uiScale < 0.5) {
-     uiScale = 0.5;
-@@ -992,6 +1030,10 @@
+   return 1.0f;
+ }
+ 
+@@ -866,6 +904,10 @@ bool gui::Initialize(const char* title, int width, int height,
    gContext->defaultWidth = width;
    gContext->defaultHeight = height;
  
@@ -102,7 +97,7 @@
    if (!ApplyRendererOverride(&rendererPreference)) {
      return false;
    }
-@@ -1159,6 +1201,10 @@
+@@ -994,6 +1036,10 @@ bool gui::Initialize(const char* title, int width, int height,
    if ((SDL_GetWindowFlags(gContext->window) & SDL_WINDOW_MAXIMIZED) == 0) {
      SDL_GetWindowSize(gContext->window, &gContext->width, &gContext->height);
    }
@@ -113,8 +108,8 @@
  
    // Set icons
    if (!gContext->icons.empty()) {
-@@ -1319,7 +1365,17 @@
-   }
+@@ -1027,7 +1073,17 @@ bool gui::Initialize(const char* title, int width, int height,
+   return true;
  }
  
 -static void ProcessImGuiSDLEvent(const SDL_Event& event) {
@@ -132,19 +127,10 @@
    if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
        event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
      // The ImGui SDL backend ignores button-event coordinates. Queue them as a
-@@ -1338,56 +1394,106 @@
+@@ -1046,7 +1102,95 @@ static void ProcessImGuiSDLEvent(const SDL_Event& event) {
    ImGui_ImplSDL3_ProcessEvent(&event);
  }
  
--void gui::Main() {
--  // Main loop
--  double previousStartTime = 0.0;
--  while (!gContext->exit) {
--    double startTime = GetTime();
--    double framePeriod = previousStartTime > 0.0
--                             ? startTime - previousStartTime
--                             : 1.0 / FALLBACK_MOUSE_MOTION_WHEEL_FPS;
--    previousStartTime = startTime;
 +#ifdef __EMSCRIPTEN__
 +// Set by the app, see wpigui_emscripten.cpp.
 +extern double wpiguiMinFrameMs;
@@ -152,28 +138,19 @@
 +extern "C" double wpiguiLastInputMs();
 +extern "C" bool wpiguiSkipDraw();
 +#endif
- 
--    // Poll and handle events (inputs, window resize, etc.)
--    SDL_Event event;
--    while (SDL_PollEvent(&event)) {
--      for (auto&& handler : gContext->eventHandlers) {
--        if (handler) {
--          handler(event);
--        }
++
 +// One pass of the main loop. Returns whether the window is minimized.
-+static bool MainLoopIteration(double framePeriod) {
++static bool MainLoopIteration(double framePeriod, const GPUFrame& gpuFrame) {
 +  // Poll and handle events (inputs, window resize, etc.)
 +  SDL_Event event;
 +  while (SDL_PollEvent(&event)) {
 +    for (auto&& handler : gContext->eventHandlers) {
 +      if (handler) {
 +        handler(event);
-       }
--      ProcessImGuiSDLEvent(event);
++      }
 +    }
 +    ProcessImGuiSDLEvent(event);
- 
--      if (event.type == SDL_EVENT_QUIT) {
++
 +    if (event.type == SDL_EVENT_QUIT) {
 +      gContext->exit = true;
 +    } else if (event.type >= SDL_EVENT_WINDOW_FIRST &&
@@ -181,48 +158,26 @@
 +      HandleWindowEvent(event.window);
 +      if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED &&
 +          event.window.windowID == SDL_GetWindowID(gContext->window)) {
-         gContext->exit = true;
--      } else if (event.type >= SDL_EVENT_WINDOW_FIRST &&
--                 event.type <= SDL_EVENT_WINDOW_LAST) {
--        HandleWindowEvent(event.window);
--        if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED &&
--            event.window.windowID == SDL_GetWindowID(gContext->window)) {
--          gContext->exit = true;
--        }
-       }
-     }
--    CoalesceQueuedMouseMotionWheelEvents(framePeriod);
++        gContext->exit = true;
++      }
++    }
 +  }
 +  CoalesceQueuedMouseMotionWheelEvents(framePeriod);
- 
--    bool windowMinimized =
--        (SDL_GetWindowFlags(gContext->window) & SDL_WINDOW_MINIMIZED) != 0;
++
 +  bool windowMinimized =
 +      (SDL_GetWindowFlags(gContext->window) & SDL_WINDOW_MINIMIZED) != 0;
- 
--    gContext->isRendering = true;
--    UpdateFontScale();
--    RenderFrame(windowMinimized);
--    gContext->isRendering = false;
++
 +  gContext->isRendering = true;
-+  UpdateFontScale();
++  UpdateFontScale(GetWindowContentScale());
 +#ifdef __EMSCRIPTEN__
-+  RenderFrame(windowMinimized || wpiguiSkipDraw());
++  RenderFrame(windowMinimized || wpiguiSkipDraw(), gpuFrame);
 +#else
-+  RenderFrame(windowMinimized);
++  RenderFrame(windowMinimized, gpuFrame);
 +#endif
 +  gContext->isRendering = false;
- 
--    auto& io = ImGui::GetIO();
++
 +  auto& io = ImGui::GetIO();
- 
--    // custom saving
--    if (gContext->saveSettings) {
--      if (io.WantSaveIniSettings) {
--        gContext->saveSettings(false);
--        io.WantSaveIniSettings = false;  // reset flag
--      }
--    }
++
 +  // custom saving
 +  if (gContext->saveSettings) {
 +    if (io.WantSaveIniSettings) {
@@ -254,33 +209,70 @@
 +  if (now - lastFrame < minMs) {
 +    return;
 +  }
-+  double framePeriod = lastFrame > 0 ? (now - lastFrame) / 1000.0
-+                                     : 1.0 / FALLBACK_MOUSE_MOTION_WHEEL_FPS;
++  double framePeriod = lastFrame > 0 ? (now - lastFrame) / 1000.0 : 0.0;
 +  lastFrame = now;
-+  MainLoopIteration(framePeriod);
++  MainLoopIteration(framePeriod, GPUFrame{});
 +}
 +#endif
 +
-+void gui::Main() {
+ void gui::Main() {
 +#ifdef __EMSCRIPTEN__
 +  // The browser owns the loop. This does not return.
 +  emscripten_set_main_loop(EmscriptenFrame, 0, true);
 +#else
-+  // Main loop
-+  double previousStartTime = 0.0;
-+  while (!gContext->exit) {
-+    double startTime = GetTime();
-+    double framePeriod = previousStartTime > 0.0
-+                             ? startTime - previousStartTime
-+                             : 1.0 / FALLBACK_MOUSE_MOTION_WHEEL_FPS;
-+    previousStartTime = startTime;
-+
-+    bool windowMinimized = MainLoopIteration(framePeriod);
+   // Main loop
+   double previousStartTime = 0.0;
+   double nextFrameTime = 0.0;
+@@ -1065,46 +1209,7 @@ void gui::Main() {
+       gpuFrame = AcquireGPUFrame();
+     }
+ 
+-    // Poll and handle events (inputs, window resize, etc.)
+-    SDL_Event event;
+-    while (SDL_PollEvent(&event)) {
+-      for (auto&& handler : gContext->eventHandlers) {
+-        if (handler) {
+-          handler(event);
+-        }
+-      }
+-      ProcessImGuiSDLEvent(event);
+-
+-      if (event.type == SDL_EVENT_QUIT) {
+-        gContext->exit = true;
+-      } else if (event.type >= SDL_EVENT_WINDOW_FIRST &&
+-                 event.type <= SDL_EVENT_WINDOW_LAST) {
+-        HandleWindowEvent(event.window);
+-        if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED &&
+-            event.window.windowID == SDL_GetWindowID(gContext->window)) {
+-          gContext->exit = true;
+-        }
+-      }
+-    }
+-    CoalesceQueuedMouseMotionWheelEvents(framePeriod);
+-
+-    bool windowMinimized =
+-        (SDL_GetWindowFlags(gContext->window) & SDL_WINDOW_MINIMIZED) != 0;
+-
+-    gContext->isRendering = true;
+-    UpdateFontScale(GetWindowContentScale());
+-    RenderFrame(windowMinimized, gpuFrame);
+-    gContext->isRendering = false;
+-
+-    auto& io = ImGui::GetIO();
+-
+-    // custom saving
+-    if (gContext->saveSettings) {
+-      if (io.WantSaveIniSettings) {
+-        gContext->saveSettings(false);
+-        io.WantSaveIniSettings = false;  // reset flag
+-      }
+-    }
++    bool windowMinimized = MainLoopIteration(framePeriod, gpuFrame);
  
      if (windowMinimized) {
-       SDL_Delay(10);
-@@ -1400,6 +1506,7 @@
-       }
+       previousFps = 0.0;
+@@ -1130,6 +1235,7 @@ void gui::Main() {
+       previousFps = 0.0;
      }
    }
 +#endif

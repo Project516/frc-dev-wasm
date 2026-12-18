@@ -77,9 +77,9 @@ const SEASONS = {
       ],
     };
   },
-  // The alphas of the next season
+  // The next season, in pre-release
   2027() {
-    const version = '2027.0.0-alpha-8';
+    const version = '2027.1-1.0-beta';
     const wpi = (name) => ({ repo: FRC_MAVEN, group: `org.wpilib.${name}`, artifact: `${name}-java`, version, sources: true });
     const wpilibj = (artifact) => ({ repo: FRC_MAVEN, group: 'org.wpilib.wpilibj', artifact, version });
     return {
@@ -91,11 +91,11 @@ const SEASONS = {
         ...['wpilibj', 'wpimath', 'ntcore', 'hal', 'wpinet', 'wpiutil', 'wpiunits', 'datalog', 'drivers', 'fields', 'telemetry', 'tunables'].map(wpi),
         // Vendordeps in GradleRIO 2027: off the robot classpath, served as bundled jars for the projects that add them.
         ...['cscore', 'cameraserver', 'apriltag'].map((name) => ({ ...wpi(name), optional: true })),
-        { repo: FRC_MAVEN, group: 'org.wpilib.thirdparty.opencv', artifact: 'opencv-java', version: '2027-4.13.0-3', optional: true },
+        { repo: FRC_MAVEN, group: 'org.wpilib.thirdparty.opencv', artifact: 'opencv-java', version: '2027-4.13.0-4', optional: true },
         { ...wpi('epilogue'), artifact: 'epilogue-runtime-java' },
         { repo: FRC_MAVEN, group: 'org.wpilib', artifact: 'annotations-java', version, sources: true },
-        ...['avaje-jsonb', 'avaje-json-core'].map((a) => central('io.avaje', a, '3.14')),
-        ...['ejml-simple', 'ejml-core', 'ejml-ddense', 'ejml-fdense', 'ejml-cdense', 'ejml-zdense', 'ejml-dsparse', 'ejml-fsparse'].map((a) => central('org.ejml', a, '0.46.0')),
+        ...['avaje-jsonb', 'avaje-json-core'].map((a) => central('io.avaje', a, '3.16')),
+        central('org.ejml', 'ejml-java9module', '0.46.0'),
         central('us.hebi.quickbuf', 'quickbuf-runtime', '1.4'),
       ],
       zips: ['templates', 'examples', 'commands'].map((name) => ({ ...wpilibj(name), ext: 'zip' })),
@@ -103,7 +103,7 @@ const SEASONS = {
       processors: [
         { ...wpi('epilogue'), artifact: 'epilogue-processor-java' },
         { repo: FRC_MAVEN, group: 'org.wpilib', artifact: 'javac-plugin-java', version },
-        central('io.avaje', 'avaje-jsonb-generator', '3.14'),
+        central('io.avaje', 'avaje-jsonb-generator', '3.16'),
         LOMBOK,
       ],
       marketplace: 'https://frcmaven.wpi.edu/artifactory/vendordeps/vendordep-marketplace/2027_alpha7.json',
@@ -118,10 +118,11 @@ const SEASONS = {
       olderVendorJars: [{ repo: 'https://maven.ctr-electronics.com/release', group: 'com.ctre.phoenix6', artifact: 'wpiapi-java', version: '26.50.0-alpha-1' }],
       // Its Selectable needs Elastic 2027 alpha 9 or newer (WPILib 2027 alpha 7 release notes).
       elastic: {
-        url: 'https://github.com/Gold872/elastic_dashboard/releases/download/v2027.0.0-alpha9/Elastic-Web.zip',
-        sha256: 'f9ae5ac67e11dfc6598fcbef83bebf9f56e40c0e81a1a87dc797768f9353cf38',
+        url: 'https://github.com/Gold872/elastic_dashboard/releases/download/v2027.0.0-beta1/Elastic-Web.zip',
+        sha256: '52381ef1422bca756c7249e197084ffcfacb704c63212ceb464faf5219f61398',
       },
-      vscodeWpilibTag: `v${version}`,
+      // vscode-wpilib numbers its releases apart from WPILib since the 2027 beta
+      vscodeWpilibTag: 'v2027.1.1-beta-1',
       projectTemplates: /^(java|javaromi|javaxrp|shared)\/|^version\.txt$/,
       projectVendordeps: ['apriltag/AprilTag.json', 'cameraserver/CameraServer.json', 'commandsv2/CommandsV2.json', 'commandsv3/CommandsV3.json', 'romiVendordep/RomiVendordep.json', 'xrpVendordep/XRPVendordep.json'],
     };

@@ -48,14 +48,13 @@ Examples:
 
 ## HAL devices in WPILib 2027
 
-The 2027 shim follows halsim_ws_core at `v2027.0.0-alpha-8`, so some keys differ.
+The 2027 shim follows halsim_ws_core at `v2027.1-1.0-beta`, so some keys differ.
 Everything not listed here is as in 2026.
 
-- Removed devices: `Accel`, `AO` and `Relay`.
+- Removed devices: `Accel`, `AO`, `Relay` and `dPWM`. `DIO` has no `<pulse_length`.
 - `PWM`: `<init`, `<raw` (pulse width in microseconds, 0 when disabled) and
   `<output_period` (the scale `PWM.setOutputPeriod` sends: 0 is 5 ms, 1 is 10 ms,
   3 is 20 ms). No `<speed`, `<position`, `<period_scale` or `<zero_latch`.
-  `<duty_cycle` belongs to `dPWM`, unchanged.
 - `Encoder`: `<init`, `<channel_a`, `<channel_b`, `>count`, `>rate` (distance per
   second), `<reverse_direction`. No `<samples_to_avg`. Java still accepts
   `>period` from the page and converts it to a rate.
@@ -66,17 +65,18 @@ Everything not listed here is as in 2026.
   output's own range, from its `<start`. A write sends it to each initialized
   output whose range overlaps the write. halsim_ws_core sends the written bytes,
   without their start, to every output, so a client cannot tell outputs apart.
-- `RoboRIO`: `>vin_voltage`, `>3v3_voltage`, `>3v3_current`, `>3v3_active` and
-  `>3v3_faults` only.
+- `Systemcore` replaces `RoboRIO`: `>vin_voltage`, `>3v3_current`, `>3v3_active`
+  and `>3v3_faults` only.
 - `PowerDistribution`, `PDChannel`, `REVPH` and `REVPHSolenoid` are ours, as in
   2026.
 - `DriverStation`: `>robotMode` replaces `>autonomous` and `>test`. It is 0
   unknown, 1 autonomous, 2 teleoperated and 3 utility (test), as upstream's
-  `WSProvider_DriverStation` sends and applies it. From alpha-8 upstream also
+  `WSProvider_DriverStation` sends and applies it. Upstream also
   sends `>autonomous` and `>test` for older consumers such as the Romi server,
   and ignores them as input. The shim sends neither. `>new_data` is also sent to
-  the page. Upstream has no op mode keys, so ours extend it (the Sim GUI mirror
-  uses them, 2027 only):
+  the page. Upstream's op mode keys (`>opMode`, `<opModes`) have no colors or
+  program state, so ours below carry op modes instead, and the Sim GUI mirror
+  drops the `>opMode` its upstream provider sends (2027 only):
   - `>opmode` is the selected op mode id as a decimal string, `"0"` for none. It
     sets the op mode bits of the control word, and a change on the robot side is
     sent back like the other `>` keys. A string that is not a number is ignored.

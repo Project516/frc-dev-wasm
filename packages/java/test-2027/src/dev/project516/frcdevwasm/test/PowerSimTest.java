@@ -14,6 +14,8 @@ import org.wpilib.hardware.hal.ThreadsJNI;
 import org.wpilib.hardware.hal.util.AllocationException;
 import org.wpilib.hardware.hal.util.HalHandleException;
 import org.wpilib.hardware.hal.util.UncleanStatusException;
+import org.wpilib.hardware.bus.CANBusMode;
+import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.hardware.pneumatic.Compressor;
 import org.wpilib.hardware.pneumatic.CompressorConfigType;
 import org.wpilib.hardware.pneumatic.DoubleSolenoid;
@@ -27,7 +29,7 @@ import org.wpilib.simulation.CTREPCMSim;
 import org.wpilib.simulation.CallbackStore;
 import org.wpilib.simulation.PDPSim;
 import org.wpilib.simulation.REVPHSim;
-import org.wpilib.simulation.RoboRioSim;
+import org.wpilib.simulation.SystemcoreSim;
 import org.wpilib.simulation.SolenoidSim;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -90,7 +92,7 @@ public final class PowerSimTest {
     HAL.initialize();
     halUtil(t);
     ports(t);
-    roboRio(t);
+    systemcore(t);
     powerDistribution(t);
     ctrePcm(t);
     revPh(t);
@@ -125,30 +127,55 @@ public final class PowerSimTest {
     });
   }
 
-  private static void roboRio(Tests t) {
+  private static void systemcore(Tests t) {
 
-    t.test("roborio serial number and comments are truncated", () -> {
-      RoboRioSim.resetData();
-      RoboRioSim.setSerialNumber("0123456789");
-      Tests.eq("01234567", RoboRioSim.getSerialNumber(), "serial limited to 8");
-      Tests.eq("01234567", RobotController.getSerialNumber(), "robot code serial");
-      RoboRioSim.setComments("x".repeat(80));
-      Tests.eq(64, RoboRioSim.getComments().length(), "comments limited to 64");
-      Tests.eq(64, RobotController.getComments().length(), "robot code comments");
+    t.test("systemcore serial number is truncated", () -> {
+      SystemcoreSim.resetData();
+      SystemcoreSim.setSerialNumber("0123456789abcdefXYZ");
+      Tests.eq("0123456789abcdef", SystemcoreSim.getSerialNumber(), "serial limited to 16");
+      Tests.eq("0123456789abcdef", RobotController.getSerialNumber(), "robot code serial");
     });
 
-    t.test("roborio brownout flag is never set", () -> {
-      RoboRioSim.resetData();
-      RoboRioSim.setVInVoltage(1.0);
+    t.test("systemcore system info and CAN bus modes", () -> {
+      SystemcoreSim.resetData();
+      Tests.eq(3L << 30, RobotController.getRAMAvailable(), "default ram");
+      Tests.eq(4L << 30, RobotController.getStorageAvailable(), "default storage");
+      SystemcoreSim.setCPUUtilization(0.25);
+      SystemcoreSim.setBrownoutCount(2);
+      Tests.eq(0.25, RobotController.getCPUUtilization(), "cpu utilization");
+      Tests.eq(2, RobotController.getBrownoutCount(), "brownout count");
+      Tests.eq(CANBusMode.CLASSIC, RobotController.getCANBusMode(CANPort.CAN_S4), "default mode");
+      RobotController.setCANBusMode(CANPort.CAN_S4, CANBusMode.FD_5M);
+      Tests.eq(CANBusMode.FD_5M, SystemcoreSim.getCANBusMode(CANPort.CAN_S4), "mode set");
+      Tests.eq(CANBusMode.UNKNOWN, SystemcoreSim.getCANBusMode(CANPort.CAN_D0), "sim ignores bus 5");
+      for (Runnable bad :
+          List.<Runnable>of(
+              () -> RobotController.setCANBusMode(CANPort.CAN_D0, CANBusMode.CLASSIC),
+              () -> RobotController.getCANBusMode(CANPort.CAN_D0),
+              () -> RobotController.setCANBusMode(CANPort.CAN_S0, CANBusMode.OTHER))) {
+        try {
+          bad.run();
+          throw new AssertionError("expected an exception");
+        } catch (UncleanStatusException expected) {
+          // bus out of range, or a mode other than CLASSIC and FD_5M
+        }
+      }
+      SystemcoreSim.resetData();
+      Tests.eq(CANBusMode.CLASSIC, RobotController.getCANBusMode(CANPort.CAN_S4), "reset mode");
+    });
+
+    t.test("systemcore brownout flag is never set", () -> {
+      SystemcoreSim.resetData();
+      SystemcoreSim.setVInVoltage(1.0);
       Tests.check(!RobotController.isBrownedOut(), "not browned out");
     });
 
-    t.test("roborio callbacks fire on change with the value", () -> {
-      RoboRioSim.resetData();
+    t.test("systemcore callbacks fire on change with the value", () -> {
+      SystemcoreSim.resetData();
       List<String> names = new ArrayList<>();
       List<Double> values = new ArrayList<>();
       try (CallbackStore cb =
-          RoboRioSim.registerVInVoltageCallback(
+          SystemcoreSim.registerVInVoltageCallback(
               (name, value) -> {
                 names.add(name);
                 values.add(value.getDouble());
@@ -156,25 +183,25 @@ public final class PowerSimTest {
               true)) {
         Tests.eq(1, values.size(), "initial notify");
         Tests.eq(12.0, values.get(0), "initial value");
-        RoboRioSim.setVInVoltage(12.0);
+        SystemcoreSim.setVInVoltage(12.0);
         Tests.eq(1, values.size(), "no callback without change");
-        RoboRioSim.setVInVoltage(9.0);
+        SystemcoreSim.setVInVoltage(9.0);
         Tests.eq(2, values.size(), "callback on change");
         Tests.eq(9.0, values.get(1), "changed value");
         Tests.eq("VInVoltage", names.get(1), "callback name");
       }
-      RoboRioSim.setVInVoltage(8.0);
+      SystemcoreSim.setVInVoltage(8.0);
       Tests.eq(2, values.size(), "no callback after cancel");
     });
 
-    t.test("roborio resetData drops callbacks", () -> {
-      RoboRioSim.resetData();
+    t.test("systemcore resetData drops callbacks", () -> {
+      SystemcoreSim.resetData();
       AtomicInteger calls = new AtomicInteger();
-      CallbackStore cb = RoboRioSim.registerCPUTempCallback((n, v) -> calls.incrementAndGet(), false);
-      RoboRioSim.setCPUTemp(50);
+      CallbackStore cb = SystemcoreSim.registerCPUTempCallback((n, v) -> calls.incrementAndGet(), false);
+      SystemcoreSim.setCPUTemp(50);
       Tests.eq(1, calls.get(), "fired before reset");
-      RoboRioSim.resetData();
-      RoboRioSim.setCPUTemp(50);
+      SystemcoreSim.resetData();
+      SystemcoreSim.setCPUTemp(50);
       Tests.eq(1, calls.get(), "not fired after reset");
       cb.close();
     });
@@ -295,18 +322,18 @@ public final class PowerSimTest {
 
   private static void ws(Tests t) {
 
-    t.test("ws RoboRIO full state is resent on hello", () -> {
-      RoboRioSim.resetData();
-      RoboRioSim.setUserCurrent3V3(1.25);
+    t.test("ws Systemcore full state is resent on hello", () -> {
+      SystemcoreSim.resetData();
+      SystemcoreSim.setUserCurrent3V3(1.25);
       BridgeLoop.flush();
       BridgeLoop.local().clearSent();
       BridgeLoop.local().inject("{\"type\":\"hello\"}");
       BridgeLoop.poll();
-      waitFor("resend", () -> sentValue("RoboRIO", "", ">3v3_current") != null);
-      Object v = sentValue("RoboRIO", "", ">3v3_current");
+      waitFor("resend", () -> sentValue("Systemcore", "", ">3v3_current") != null);
+      Object v = sentValue("Systemcore", "", ">3v3_current");
       Tests.check(v instanceof Number n && n.doubleValue() == 1.25, "3v3 current: " + v);
-      Tests.check(sentValue("RoboRIO", "", ">vin_voltage") != null, "vin voltage resent");
-      RoboRioSim.resetData();
+      Tests.check(sentValue("Systemcore", "", ">vin_voltage") != null, "vin voltage resent");
+      SystemcoreSim.resetData();
     });
 
     t.test("ws CTREPCM inputs work before the robot creates the pcm", () -> {

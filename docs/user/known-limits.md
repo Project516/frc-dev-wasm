@@ -35,7 +35,7 @@ What the browser IDE does not do yet, or does differently from the desktop WPILi
   agent that neither JVM has, and Mockito 4 fails on a CheerpJ gap in 2026. `build` and `check` do not run the tests,
   and no HTML report or `build/test-results` is written.
 - Java projects only. No Kotlin, C++, deploy to a robot or RioLog. Java debugging works for WPILib 2027 simulation only. See Java debugger below.
-- A WPILib 2027 project builds with the newest 2027 alpha the site serves, even when `build.gradle` names an older
+- A WPILib 2027 project builds with the 2027 pre-release the site serves, even when `build.gradle` names an older
   one. The build warns when the versions differ.
 
 ## Simulation

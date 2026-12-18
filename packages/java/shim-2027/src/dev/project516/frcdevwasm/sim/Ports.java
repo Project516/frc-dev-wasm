@@ -10,7 +10,6 @@ public final class Ports {
   public static final int PWM_HEADERS = 10;
   public static final int DIGITAL_CHANNELS = 31;
   public static final int PWM_CHANNELS = 20;
-  public static final int DIGITAL_PWM_OUTPUTS = 6;
   public static final int ENCODERS = 8;
   public static final int I2C_PORTS = 2;
   public static final int CTRE_PCM_MODULES = 63;

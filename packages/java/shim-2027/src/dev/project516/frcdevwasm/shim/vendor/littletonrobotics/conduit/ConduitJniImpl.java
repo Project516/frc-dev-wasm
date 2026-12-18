@@ -179,7 +179,8 @@ public final class ConduitJniImpl {
     sys.mutateEpochTime(System.currentTimeMillis() * 1000);
     sys.mutateEpochTimeValid(HAL.getSystemTimeValid());
     sys.mutateFaultBrownout(HAL.getBrownedOut());
-    sys.mutateFaultRsl(HAL.getRSLState());
+    // WPILib 2027 has no RSL state to read
+    sys.mutateFaultRsl(false);
     sys.mutateCpuTemp(PowerJNI.getCPUTemp());
     sys.mutateCurrent3v3(PowerJNI.getUserCurrent3V3());
   }

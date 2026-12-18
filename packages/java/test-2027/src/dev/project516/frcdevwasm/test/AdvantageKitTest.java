@@ -14,7 +14,7 @@ public final class AdvantageKitTest {
       import org.wpilib.hardware.hal.ControlWord;
       import org.wpilib.hardware.power.PowerDistribution;
       import org.wpilib.simulation.DriverStationSim;
-      import org.wpilib.simulation.RoboRioSim;
+      import org.wpilib.simulation.SystemcoreSim;
 
       public final class Probe {
         public static String run() {
@@ -31,7 +31,7 @@ public final class AdvantageKitTest {
           DriverStationSim.setJoystickButton(0, 1, true);
           DriverStationSim.setJoystickButton(0, 3, true);
           DriverStationSim.notifyNewData();
-          RoboRioSim.setVInVoltage(11.5);
+          SystemcoreSim.setVInVoltage(11.5);
           LoggedPowerDistribution.getInstance(0, 1, PowerDistribution.ModuleType.CTRE);
 
           ConduitApi conduit = ConduitApi.getInstance();

@@ -2,6 +2,7 @@ package dev.project516.frcdevwasm.shim.hardware.hal.simulation;
 
 import dev.project516.frcdevwasm.sim.ImuData;
 import dev.project516.frcdevwasm.sim.Sim;
+import org.wpilib.hardware.hal.simulation.NotifyCallback;
 
 /** HALSIM IMU data access (IMUDataJNI.cpp and mockdata/IMUData.cpp). */
 public final class IMUDataJNIImpl {
@@ -50,5 +51,21 @@ public final class IMUDataJNIImpl {
 
   public static void setYaw(double angleRad) {
     d().yaw.set(angleRad);
+  }
+
+  public static int registerYawTrimCallback(NotifyCallback callback, boolean initialNotify) {
+    return d().yawTrim.register(callback, initialNotify);
+  }
+
+  public static void cancelYawTrimCallback(int uid) {
+    d().yawTrim.cancel(uid);
+  }
+
+  public static double getYawTrim() {
+    return d().yawTrim.get();
+  }
+
+  public static void setYawTrim(double yawTrimRadPerRev) {
+    d().yawTrim.set(yawTrimRadPerRev);
   }
 }

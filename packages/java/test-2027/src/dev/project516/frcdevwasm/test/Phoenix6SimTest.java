@@ -137,7 +137,7 @@ public final class Phoenix6SimTest {
           talon.getConfigurator().apply(config);
           TalonFXSimState state = talon.getSimState();
           DCMotor gearbox = DCMotor.getKrakenX60Foc(1);
-          DCMotorSim motor = new DCMotorSim(Models.singleJointedArmFromPhysicalConstants(gearbox, 0.001, GEAR), gearbox);
+          DCMotorSim motor = new DCMotorSim(Models.angularPositionFromPhysicalConstants(gearbox, 0.001, GEAR), gearbox);
           StringBuilder out = new StringBuilder();
           double maxVelocity = 0;
           for (int i = 1; i <= steps; i++) {

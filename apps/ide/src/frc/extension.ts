@@ -28,8 +28,9 @@ import { plainText } from '../plainText'
 const CATEGORY = 'WPILib'
 
 // With ownGit unset, VS Code's Git extension contributes the Git commands and views. The WPILib
-// extension contributes project creation, build, simulate, tools and vendor libraries.
-function frcManifest(ownGit: boolean): IExtensionManifest {
+// extension contributes project creation, build, simulate and vendor libraries, and tools until 2027,
+// whose extension leaves them to desktop shortcuts. ownStartTool: the IDE contributes Start Tool.
+function frcManifest(ownGit: boolean, ownStartTool: boolean): IExtensionManifest {
   return {
     name: 'wpilib',
     publisher: 'frc-dev-wasm',
@@ -44,6 +45,7 @@ function frcManifest(ownGit: boolean): IExtensionManifest {
         { command: 'wpilib.openRobotProject', title: 'Open Robot Project', category: CATEGORY },
         { command: 'wpilib.stopSimulation', title: 'Stop Robot Simulation', category: CATEGORY },
         { command: 'wpilib.openSimGui', title: 'Open Simulation GUI', category: CATEGORY },
+        ...(ownStartTool ? [{ command: 'wpilib.startTool', title: 'Start Tool', category: CATEGORY }] : []),
         { command: IMPORT_VENDOR_JARS, title: 'Import Vendor Jars from Disk', category: CATEGORY },
         { command: 'wpilib.importZip', title: 'Import Project from Zip', category: CATEGORY },
         { command: 'wpilib.exportZip', title: 'Export Project as Zip', category: CATEGORY },
@@ -161,7 +163,8 @@ async function clearSiteData(api: typeof vscode, services: FrcServices): Promise
 // vscodeWpilib: the WPILib extension, when it is built (loadVscodeWpilib)
 export async function registerFrcExtension(createServices: FrcServicesFactory, vscodeWpilib: VscodeWpilib | undefined): Promise<void> {
   const vscodeGit = realGitFolder && (await vscodeGitBuilt())
-  const extension = registerExtension(frcManifest(!vscodeGit), ExtensionHostKind.LocalProcess)
+  const ownStartTool = !vscodeWpilib?.manifest.contributes?.commands?.some((c) => c.command === 'wpilibcore.startTool')
+  const extension = registerExtension(frcManifest(!vscodeGit, ownStartTool), ExtensionHostKind.LocalProcess)
   extension.registerFileUrl('media/getting-started.md', gettingStartedUrl)
   const api = await extension.getApi()
 
@@ -214,6 +217,18 @@ export async function registerFrcExtension(createServices: FrcServicesFactory, v
       await openSimGui(year)
     })
   )
+  if (ownStartTool) {
+    api.commands.registerCommand(
+      'wpilib.startTool',
+      run(async () => {
+        const tool = await api.window.showQuickPick(
+          services.tools.map((t) => ({ label: t.label, id: t.id })),
+          { placeHolder: 'Pick a tool' }
+        )
+        if (tool) await services.startTool(tool.id)
+      })
+    )
+  }
   api.commands.registerCommand(IMPORT_VENDOR_JARS, run(() => services.importVendorJars()))
   api.commands.registerCommand('wpilib.clearCaches', run(() => clearAllCaches(api, host, services)))
   api.commands.registerCommand('wpilib.clearSiteData', run(() => clearSiteData(api, services)))

@@ -6,7 +6,6 @@ final class WsDigital {
 
   static void register() {
     Ws.type("DIO", DioData::ws);
-    Ws.type("dPWM", DigitalPwmData::ws);
     Ws.type("AddressableLED", AddressableLedData::ws);
   }
 }

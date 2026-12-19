@@ -9,7 +9,6 @@ public final class DigitalPorts {
   /** Per-channel state, like struct DigitalPort. */
   public static final class Port {
     public int channel;
-    public int filterIndex;
     public String previousAllocation = "";
   }
 

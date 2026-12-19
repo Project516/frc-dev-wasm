@@ -12,9 +12,7 @@ public final class DioData {
 
   public final BoolValue initialized = new BoolValue("Initialized");
   public final BoolValue value = new BoolValue("Value", true);
-  public final DoubleValue pulseLength = new DoubleValue("PulseLength");
   public final BoolValue isInput = new BoolValue("IsInput", true);
-  public final IntValue filterIndex = new IntValue("FilterIndex", -1);
   public volatile int simDevice;
 
   private final Ws.Device ws;
@@ -25,7 +23,7 @@ public final class DioData {
   }
 
   private void bindWs() {
-    ws.bind("<>value", value).bind("<pulse_length", pulseLength).bind("<input", isInput);
+    ws.bind("<>value", value).bind("<input", isInput);
   }
 
   public static DioData get(int index) {
@@ -41,9 +39,7 @@ public final class DioData {
     initialized.reset(false);
     simDevice = 0;
     value.reset(true);
-    pulseLength.reset(0);
     isInput.reset(true);
-    filterIndex.reset(-1);
     ws.rebind();
   }
 }

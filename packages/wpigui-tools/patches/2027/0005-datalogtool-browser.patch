@@ -10,7 +10,7 @@
  #include "Exporter.hpp"
  #include "wpi/glass/Context.hpp"
  #include "wpi/glass/MainMenuBar.hpp"
-@@ -38,8 +36,6 @@
+@@ -38,8 +36,6 @@ std::string_view GetResource_dlt_512_png();
  
  bool gShutdown = false;
  
@@ -19,7 +19,7 @@
  static float gDefaultScale = 1.0;
  
  void SetNextWindowPos(const ImVec2& pos, ImGuiCond cond, const ImVec2& pivot) {
-@@ -58,22 +54,6 @@
+@@ -58,22 +54,6 @@ void SetNextWindowSize(const ImVec2& size, ImGuiCond cond) {
    }
  }
  
@@ -42,7 +42,7 @@
  static void DisplayMainMenu() {
    ImGui::BeginMainMenuBar();
  
-@@ -81,11 +61,6 @@
+@@ -81,11 +61,6 @@ static void DisplayMainMenu() {
    mainMenu.WorkspaceMenu();
    gui::EmitViewMenu();
  
@@ -54,7 +54,7 @@
    bool about = false;
    if (ImGui::BeginMenu("Info")) {
      if (ImGui::MenuItem("About")) {
-@@ -129,13 +104,10 @@
+@@ -129,13 +104,10 @@ static void DisplayGui() {
    DisplayInputFiles();
    DisplayEntries();
    DisplayOutput(wpi::glass::GetStorageRoot().GetChild("output"));
@@ -68,7 +68,7 @@
    gui::CreateContext();
    wpi::glass::CreateContext();
  #ifdef RUNNING_IMGUI_TESTS
-@@ -159,10 +131,6 @@
+@@ -159,10 +131,6 @@ void Application(std::string_view saveDir,
    gui::AddLateExecute(DisplayGui);
    gui::Initialize("Datalog Tool", 925, 510, gui::RendererPreference::PREFER_2D);
  
@@ -79,7 +79,7 @@
    for (auto filename : filenames) {
      AddInputFile(filename);
    }
-@@ -172,7 +140,4 @@
+@@ -172,7 +140,4 @@ void Application(std::string_view saveDir,
    gShutdown = true;
    wpi::glass::DestroyContext();
    gui::DestroyContext();
@@ -89,7 +89,7 @@
  }
 --- a/tools/datalogtool/src/main/native/cpp/Exporter.cpp
 +++ b/tools/datalogtool/src/main/native/cpp/Exporter.cpp
-@@ -610,7 +610,7 @@
+@@ -616,7 +616,7 @@ static void ExportCsv(std::string_view outputFolder, int style,
        std::error_code ec;
        auto of = fs::OpenFileForWrite(
            outPath / fs::path{f.first}.replace_extension("csv"), ec,
@@ -98,14 +98,15 @@
        if (ec) {
          std::scoped_lock lock{gExportMutex};
          gExportErrors.emplace_back(
-@@ -651,7 +651,10 @@
+@@ -682,9 +682,11 @@ void DisplayOutput(wpi::glass::Storage& storage) {
           gExportCount == static_cast<int>(gInputFiles.size()))) {
        gExportCount = 0;
        gExportErrors.clear();
--      exporter = std::async(std::launch::async, ExportCsv, outputFolder, style);
 +      // No threads in the browser: deferred runs the export in wait().
-+      exporter =
-+          std::async(std::launch::deferred, ExportCsv, outputFolder, style);
+       exporter = std::async(
+-          std::launch::async, ExportCsv, outputFolder, style,
++          std::launch::deferred, ExportCsv, outputFolder, style,
+           static_cast<int64_t>(std::round(timestampFuzzinessMs * 1'000'000.0)));
 +      exporter.wait();
      }
      if (exporter.valid()) {

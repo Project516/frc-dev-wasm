@@ -2,6 +2,7 @@ package dev.project516.frcdevwasm.shim.hardware.hal;
 
 import dev.project516.frcdevwasm.sim.DriverStationData;
 import dev.project516.frcdevwasm.sim.Sim;
+import dev.project516.frcdevwasm.sim.SystemcoreData;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -71,12 +72,24 @@ public final class HALImpl {
     return DriverStationData.get().enabled.get();
   }
 
-  public static boolean getRSLState() {
-    return false;
-  }
-
   public static int getCommsDisableCount() {
     return 0;
+  }
+
+  public static int getBrownoutCount() {
+    return SystemcoreData.get().brownoutCount.get();
+  }
+
+  public static double getCPUUtilization() {
+    return SystemcoreData.get().cpuUtilization.get();
+  }
+
+  public static long getRAMAvailable() {
+    return SystemcoreData.get().ramAvailable.get();
+  }
+
+  public static long getStorageAvailable() {
+    return SystemcoreData.get().storageAvailable.get();
   }
 
   public static boolean getSystemTimeValid() {

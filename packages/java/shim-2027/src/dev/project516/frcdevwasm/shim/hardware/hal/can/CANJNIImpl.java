@@ -3,6 +3,8 @@ package dev.project516.frcdevwasm.shim.hardware.hal.can;
 import dev.project516.frcdevwasm.sim.CanData;
 import dev.project516.frcdevwasm.sim.CanData.StreamMessage;
 import dev.project516.frcdevwasm.sim.Status;
+import dev.project516.frcdevwasm.sim.SystemcoreData;
+import org.wpilib.hardware.hal.can.CANJNI;
 import org.wpilib.hardware.hal.can.CANReceiveMessage;
 import org.wpilib.hardware.hal.can.CANStatus;
 import org.wpilib.hardware.hal.can.CANStreamMessage;
@@ -50,6 +52,37 @@ public final class CANJNIImpl {
         s.txFullCount,
         s.receiveErrorCount,
         s.transmitErrorCount);
+  }
+
+  private static boolean checkBus(int busId) {
+    if (busId >= 0 && busId < SystemcoreData.NUM_CAN_BUSES) {
+      return true;
+    }
+    Status.check(
+        Status.indexOutOfRange(
+            Status.RESOURCE_OUT_OF_RANGE,
+            "Invalid Index for CAN bus mode",
+            0,
+            SystemcoreData.NUM_CAN_BUSES - 1,
+            busId));
+    return false;
+  }
+
+  public static void setCANBusMode(int busId, int mode) {
+    if (!checkBus(busId)) {
+      return;
+    }
+    if (mode != CANJNI.CAN_BUS_MODE_CLASSIC && mode != CANJNI.CAN_BUS_MODE_FD_5M) {
+      Status.check(
+          Status.setLastError(
+              Status.PARAMETER_OUT_OF_RANGE, "CAN bus mode must be CLASSIC or FD_5M"));
+      return;
+    }
+    SystemcoreData.get().canBusMode[busId].set(mode);
+  }
+
+  public static int getCANBusMode(int busId) {
+    return checkBus(busId) ? SystemcoreData.get().canBusMode[busId].get() : CANJNI.CAN_BUS_MODE_UNKNOWN;
   }
 
   public static int openCANStreamSession(

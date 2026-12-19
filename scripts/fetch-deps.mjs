@@ -77,9 +77,9 @@ const SEASONS = {
       ],
     };
   },
-  // The alphas of the next season
+  // The next season, in pre-release
   2027() {
-    const version = '2027.0.0-alpha-8';
+    const version = '2027.1-1.0-beta';
     const wpi = (name) => ({ repo: FRC_MAVEN, group: `org.wpilib.${name}`, artifact: `${name}-java`, version, sources: true });
     const wpilibj = (artifact) => ({ repo: FRC_MAVEN, group: 'org.wpilib.wpilibj', artifact, version });
     return {
@@ -91,11 +91,11 @@ const SEASONS = {
         ...['wpilibj', 'wpimath', 'ntcore', 'hal', 'wpinet', 'wpiutil', 'wpiunits', 'datalog', 'drivers', 'fields', 'telemetry', 'tunables'].map(wpi),
         // Vendordeps in GradleRIO 2027: off the robot classpath, served as bundled jars for the projects that add them.
         ...['cscore', 'cameraserver', 'apriltag'].map((name) => ({ ...wpi(name), optional: true })),
-        { repo: FRC_MAVEN, group: 'org.wpilib.thirdparty.opencv', artifact: 'opencv-java', version: '2027-4.13.0-3', optional: true },
+        { repo: FRC_MAVEN, group: 'org.wpilib.thirdparty.opencv', artifact: 'opencv-java', version: '2027-4.13.0-4', optional: true },
         { ...wpi('epilogue'), artifact: 'epilogue-runtime-java' },
         { repo: FRC_MAVEN, group: 'org.wpilib', artifact: 'annotations-java', version, sources: true },
-        ...['avaje-jsonb', 'avaje-json-core'].map((a) => central('io.avaje', a, '3.14')),
-        ...['ejml-simple', 'ejml-core', 'ejml-ddense', 'ejml-fdense', 'ejml-cdense', 'ejml-zdense', 'ejml-dsparse', 'ejml-fsparse'].map((a) => central('org.ejml', a, '0.46.0')),
+        ...['avaje-jsonb', 'avaje-json-core'].map((a) => central('io.avaje', a, '3.16')),
+        central('org.ejml', 'ejml-java9module', '0.46.0'),
         central('us.hebi.quickbuf', 'quickbuf-runtime', '1.4'),
       ],
       zips: ['templates', 'examples', 'commands'].map((name) => ({ ...wpilibj(name), ext: 'zip' })),
@@ -103,7 +103,7 @@ const SEASONS = {
       processors: [
         { ...wpi('epilogue'), artifact: 'epilogue-processor-java' },
         { repo: FRC_MAVEN, group: 'org.wpilib', artifact: 'javac-plugin-java', version },
-        central('io.avaje', 'avaje-jsonb-generator', '3.14'),
+        central('io.avaje', 'avaje-jsonb-generator', '3.16'),
         LOMBOK,
       ],
       marketplace: 'https://frcmaven.wpi.edu/artifactory/vendordeps/vendordep-marketplace/2027_alpha7.json',
@@ -118,10 +118,11 @@ const SEASONS = {
       olderVendorJars: [{ repo: 'https://maven.ctr-electronics.com/release', group: 'com.ctre.phoenix6', artifact: 'wpiapi-java', version: '26.50.0-alpha-1' }],
       // Its Selectable needs Elastic 2027 alpha 9 or newer (WPILib 2027 alpha 7 release notes).
       elastic: {
-        url: 'https://github.com/Gold872/elastic_dashboard/releases/download/v2027.0.0-alpha9/Elastic-Web.zip',
-        sha256: 'f9ae5ac67e11dfc6598fcbef83bebf9f56e40c0e81a1a87dc797768f9353cf38',
+        url: 'https://github.com/Gold872/elastic_dashboard/releases/download/v2027.0.0-beta1/Elastic-Web.zip',
+        sha256: '52381ef1422bca756c7249e197084ffcfacb704c63212ceb464faf5219f61398',
       },
-      vscodeWpilibTag: `v${version}`,
+      // vscode-wpilib numbers its releases apart from WPILib since the 2027 beta
+      vscodeWpilibTag: 'v2027.1.1-beta-1',
       projectTemplates: /^(java|javaromi|javaxrp|shared)\/|^version\.txt$/,
       projectVendordeps: ['apriltag/AprilTag.json', 'cameraserver/CameraServer.json', 'commandsv2/CommandsV2.json', 'commandsv3/CommandsV3.json', 'romiVendordep/RomiVendordep.json', 'xrpVendordep/XRPVendordep.json'],
     };
@@ -368,6 +369,7 @@ async function fetchVendorLibraries(season) {
   const newest = [];
   const vendorDir = path.join(runtime, 'vendor');
   fs.rmSync(vendorDir, { recursive: true, force: true });
+  fs.rmSync(path.join(runtime, 'bundled'), { recursive: true, force: true });
   fs.mkdirSync(path.join(vendorDir, 'vendordeps'), { recursive: true });
   for (const { json, file: name, description, website, newest: isNewest } of await vendordepList(season)) {
     // The newest version of each library is what the vendor library manager offers.
@@ -453,7 +455,10 @@ const NT4_SHIM = path.join(ROOT, 'packages', 'runtime', 'src', 'nt4-socket-shim.
 
 async function fetchElastic({ runtime, elastic }) {
   const dir = path.join(runtime, 'tools', 'elastic');
-  if (fs.existsSync(path.join(dir, 'index.html'))) return;
+  // The release it was unpacked from, so a restored runtime folder gets a new release
+  const source = path.join(dir, '.source');
+  if (fs.existsSync(source) && fs.readFileSync(source, 'utf8') === elastic.url) return;
+  fs.rmSync(dir, { recursive: true, force: true });
   const archive = await download(elastic.url, path.join(DOWNLOADS, `elastic-${elastic.url.split('/').at(-2)}-${path.basename(elastic.url)}`));
   if (createHash('sha256').update(fs.readFileSync(archive)).digest('hex') !== elastic.sha256) {
     fs.rmSync(archive);
@@ -468,6 +473,7 @@ async function fetchElastic({ runtime, elastic }) {
   const html = fs.readFileSync(index, 'utf8');
   if (!html.includes('<head>')) throw new Error('elastic: index.html has no <head>');
   fs.writeFileSync(index, html.replace('<head>', '<head>\n  <script src="../../../nt4-socket-shim.js"></script>'));
+  fs.writeFileSync(source, elastic.url);
   console.log(`unpacked ${path.basename(runtime)}/tools/elastic`);
 }
 
@@ -487,6 +493,11 @@ async function fetchSeason(year) {
   };
   season.javaHome = await fetchJdk(season.jdk);
   const { runtime } = season;
+  // The templates, examples and project files of another WPILib version, as a restored runtime folder has them
+  const manifest = path.join(runtime, 'manifest.json');
+  if (fs.existsSync(manifest) && JSON.parse(fs.readFileSync(manifest, 'utf8')).wpilib !== season.version) {
+    fs.rmSync(path.join(runtime, 'wpilib'), { recursive: true, force: true });
+  }
   fs.mkdirSync(path.join(runtime, 'lib'), { recursive: true });
 
   const classpath = [];
@@ -506,6 +517,12 @@ async function fetchSeason(year) {
         fs.copyFileSync(path.join(cache, 'sources', sourcesName), path.join(runtime, 'sources', sourcesName));
         sources.push(`sources/${sourcesName}`);
       }
+    }
+  }
+  // A runtime folder from an earlier version, as CI restores it, keeps the jars this season no longer lists
+  for (const [dir, kept] of [['lib', [...classpath, ...optional]], ['sources', sources]]) {
+    for (const file of fs.existsSync(path.join(runtime, dir)) ? fs.readdirSync(path.join(runtime, dir)) : []) {
+      if (!kept.includes(`${dir}/${file}`)) fs.rmSync(path.join(runtime, dir, file), { force: true });
     }
   }
   for (const zip of season.zips) {

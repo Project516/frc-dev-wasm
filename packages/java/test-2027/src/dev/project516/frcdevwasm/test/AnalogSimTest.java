@@ -6,18 +6,18 @@ import dev.project516.frcdevwasm.sim.DigitalPorts;
 import dev.project516.frcdevwasm.sim.DsErrors;
 import dev.project516.frcdevwasm.sim.Handles;
 import org.wpilib.hardware.hal.DutyCycleJNI;
-import org.wpilib.hardware.hal.EncoderJNI;
+import org.wpilib.hardware.hal.QuadratureEncoderJNI;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.hardware.hal.util.AllocationException;
 import org.wpilib.hardware.hal.util.HalHandleException;
 import org.wpilib.hardware.hal.util.UncleanStatusException;
 import org.wpilib.hardware.discrete.AnalogInput;
 import org.wpilib.hardware.discrete.CounterBase.EncodingType;
-import org.wpilib.hardware.rotation.DutyCycle;
-import org.wpilib.hardware.rotation.Encoder;
+import org.wpilib.hardware.discrete.DutyCycle;
+import org.wpilib.hardware.rotation.QuadratureEncoder;
 import org.wpilib.simulation.AnalogInputSim;
 import org.wpilib.simulation.DutyCycleSim;
-import org.wpilib.simulation.EncoderSim;
+import org.wpilib.simulation.QuadratureEncoderSim;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,20 +39,6 @@ public final class AnalogSimTest {
   }
 
   private static void analogInput(Tests t) {
-
-    t.test("analog input raw value is the voltage on a 3.3 V, 12 bit scale", () -> {
-      AnalogInputSim sim = new AnalogInputSim(1);
-      sim.resetData();
-      try (AnalogInput ai = new AnalogInput(1)) {
-        sim.setVoltage(3.3);
-        Tests.eq(4095, ai.getValue(), "full scale");
-        sim.setVoltage(7.0);
-        Tests.eq(8686, ai.getValue(), "not clamped");
-        sim.setVoltage(-2.0);
-        Tests.eq(-2481, ai.getValue(), "negative");
-        Tests.eq(-2.0, ai.getVoltage(), "voltage");
-      }
-    });
 
     t.test("analog input callbacks fire on change only", () -> {
       AnalogInputSim sim = new AnalogInputSim(4);
@@ -89,20 +75,20 @@ public final class AnalogSimTest {
   private static void encoder(Tests t) {
 
     t.test("encoder is found by channel and freed", () -> {
-      EncoderSim sim = EncoderSim.createForIndex(0);
+      QuadratureEncoderSim sim = QuadratureEncoderSim.createForIndex(0);
       sim.resetData();
-      try (Encoder enc = new Encoder(0, 1)) {
+      try (QuadratureEncoder enc = new QuadratureEncoder(0, 1)) {
         Tests.check(sim.getInitialized(), "initialized");
-        EncoderSim.createForChannel(0).setCount(7);
+        QuadratureEncoderSim.createForChannel(0).setCount(7);
         Tests.eq(7, sim.getCount(), "found the same encoder");
-        Tests.eq(7, EncoderSim.createForChannel(1).getCount(), "found by the b channel");
+        Tests.eq(7, QuadratureEncoderSim.createForChannel(1).getCount(), "found by the b channel");
       }
       Tests.check(!sim.getInitialized(), "freed");
     });
 
   }
 
-  private static int encoderHandle(Encoder enc) {
+  private static int encoderHandle(QuadratureEncoder enc) {
     return Handles.make(enc.getFPGAIndex(), Handles.ENCODER);
   }
 

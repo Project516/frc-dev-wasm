@@ -16,7 +16,7 @@ mirror). Timing is replaced by `MockHooks.cpp`. It finds the `SimHost` the IDE o
   station keep running, but the canvas is drawn a few times a second.
 - Like `halsim_gui`, it keeps `simgui.json`, `simgui-ds.json` and `simgui-window.json` in the robot project folder.
 - In 2027, op modes go through three DriverStation keys of ours (`>opmode`, `<opmode_options`, `<program_state`,
-  see [bridge-protocol.md](bridge-protocol.md)), since upstream's halsim_ws has none. A robot that publishes no
+  see [bridge-protocol.md](bridge-protocol.md)), since upstream's keys have no colors or program state. A robot that publishes no
   options (timed and command-based) enables as before.
 
 ## WPILib tools in WebAssembly

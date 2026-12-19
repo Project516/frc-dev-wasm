@@ -50,7 +50,7 @@ const SEASONS = {
     robotPackage: 'first/robot',
     mainClass: () => 'first.Main',
     commands: (t) => (t.commandversion === 3 ? 'CommandsV3.json' : 'CommandsV2.json'),
-    processors: (v) => ['avaje-jsonb-generator-3.14.jar', `epilogue-processor-java-${v}.jar`, `epilogue-runtime-java-${v}.jar`, `javac-plugin-java-${v}.jar`, `annotations-java-${v}.jar`],
+    processors: (v) => ['avaje-jsonb-generator-3.16.jar', `epilogue-processor-java-${v}.jar`, `epilogue-runtime-java-${v}.jar`, `javac-plugin-java-${v}.jar`, `annotations-java-${v}.jar`],
   },
 };
 
@@ -141,8 +141,8 @@ test('2027: CameraServer, cscore, AprilTag and OpenCV are on the classpath only 
   assert.deepEqual(jars(await load([])), []);
   const camera = await load(['CameraServer']);
   assert.deepEqual(camera.vendor, []);
-  assert.deepEqual(jars(camera).sort(), [`cameraserver-java-${assets.wpilibVersion}.jar`, `cscore-java-${assets.wpilibVersion}.jar`, 'opencv-java-2027-4.13.0-3.jar']);
-  assert.deepEqual(jars(await load(['AprilTag'])).sort(), [`apriltag-java-${assets.wpilibVersion}.jar`, 'opencv-java-2027-4.13.0-3.jar']);
+  assert.deepEqual(jars(camera).sort(), [`cameraserver-java-${assets.wpilibVersion}.jar`, `cscore-java-${assets.wpilibVersion}.jar`, 'opencv-java-2027-4.13.0-4.jar']);
+  assert.deepEqual(jars(await load(['AprilTag'])).sort(), [`apriltag-java-${assets.wpilibVersion}.jar`, 'opencv-java-2027-4.13.0-4.jar']);
 });
 
 test('2027: a processor of the 2026 season is a library to download, not a bundled processor', { skip: !fs.existsSync(path.join(RUNTIME, '2027/vendor/index.json')) && 'run pnpm fetch-deps --year 2027' }, async () => {

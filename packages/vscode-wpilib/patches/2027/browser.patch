@@ -1,15 +1,3 @@
-diff --git a/vscode-wpilib/src/docsapi.ts b/vscode-wpilib/src/docsapi.ts
-index 75ce2ac..9b49b52 100644
---- a/vscode-wpilib/src/docsapi.ts
-+++ b/vscode-wpilib/src/docsapi.ts
-@@ -1,6 +1,6 @@
- 'use strict';
- 
--import * as extract from 'extract-zip';
-+import extract from 'extract-zip';
- import { mkdir, unlink } from 'fs/promises';
- import * as path from 'path';
- import * as vscode from 'vscode';
 diff --git a/vscode-wpilib/src/fetchhelpers.ts b/vscode-wpilib/src/fetchhelpers.ts
 index f17010c..05834e3 100644
 --- a/vscode-wpilib/src/fetchhelpers.ts
@@ -57,7 +45,7 @@ index 6fda7e5..5e3ef3d 100644
    }
  }
 diff --git a/vscode-wpilib/src/riolog/vscodeimpl.ts b/vscode-wpilib/src/riolog/vscodeimpl.ts
-index 44bcf23..d21e55f 100644
+index 8067dc4..7dde8c7 100644
 --- a/vscode-wpilib/src/riolog/vscodeimpl.ts
 +++ b/vscode-wpilib/src/riolog/vscodeimpl.ts
 @@ -2,6 +2,7 @@
@@ -65,31 +53,31 @@ index 44bcf23..d21e55f 100644
  import * as path from 'path';
  import * as vscode from 'vscode';
 +import { extensionResourceUri } from '../utilities';
+ import { getWebviewHtml } from '../webviews/webviewHtml';
  import { IDisposable } from './shared/interfaces';
  import { IErrorMessage, IPrintMessage } from './shared/message';
- 
-@@ -74,13 +75,13 @@ export async function handleSave(saveData: (IPrintMessage | IErrorMessage)[]): P
- 
- function getHTML(webview: vscode.Webview, resourceRoot: string): string {
-   // Get paths to script and CSS
--  const scriptPath = vscode.Uri.file(
-+  const scriptPath = extensionResourceUri(
-     path.join(resourceRoot, '..', 'resources', 'dist', 'riologpage.js')
-   );
--  const elementsCssPath = vscode.Uri.file(
-+  const elementsCssPath = extensionResourceUri(
-     path.join(resourceRoot, '..', 'resources', 'media', 'vscode-elements.css')
-   );
--  const rioLogCssPath = vscode.Uri.file(
-+  const rioLogCssPath = extensionResourceUri(
-     path.join(resourceRoot, '..', 'resources', 'media', 'riolog.css')
+@@ -16,13 +17,13 @@ export function createRioLogWindowView(resourceRoot: string, disposables: IDispo
+       enableScripts: true,
+       retainContextWhenHidden: true,
+       localResourceRoots: [
+-        vscode.Uri.file(path.join(resourceRoot, 'media')),
+-        vscode.Uri.file(path.join(resourceRoot, 'dist')),
++        extensionResourceUri(path.join(resourceRoot, 'media')),
++        extensionResourceUri(path.join(resourceRoot, 'dist')),
+       ],
+     }
    );
  
+-  webview.webview.html = getWebviewHtml(webview.webview, vscode.Uri.file(resourceRoot), 'riolog', [
++  webview.webview.html = getWebviewHtml(webview.webview, extensionResourceUri(resourceRoot), 'riolog', [
+     'vscode-elements.css',
+     'riolog.css',
+   ]);
 diff --git a/vscode-wpilib/src/utilities.ts b/vscode-wpilib/src/utilities.ts
-index 6d6bd0e..28769ca 100644
+index 67c583e..8cab7c0 100644
 --- a/vscode-wpilib/src/utilities.ts
 +++ b/vscode-wpilib/src/utilities.ts
-@@ -88,6 +88,11 @@ export function setExtensionContext(context: vscode.ExtensionContext): void {
+@@ -89,6 +89,11 @@ export function setExtensionContext(context: vscode.ExtensionContext): void {
    extensionContext = context;
  }
  
@@ -102,18 +90,18 @@ index 6d6bd0e..28769ca 100644
    try {
      const dataIn = await readFile(buildgradle, 'utf8');
 diff --git a/vscode-wpilib/src/webviews/projectcreator.ts b/vscode-wpilib/src/webviews/projectcreator.ts
-index 468c30e..9fd298e 100644
+index f4e175d..5c3fa21 100644
 --- a/vscode-wpilib/src/webviews/projectcreator.ts
 +++ b/vscode-wpilib/src/webviews/projectcreator.ts
-@@ -13,6 +13,7 @@ import {
+@@ -14,6 +14,7 @@ import {
    ProjectType,
- } from './pages/projectcreatorpagetypes';
+ } from './types/projectcreator';
  import { WebViewBase } from './webviewbase';
 +import { host } from 'frc-dev-wasm-host';
  
- export class ProjectCreator extends WebViewBase {
-   public static async Create(
-@@ -31,7 +32,11 @@ export class ProjectCreator extends WebViewBase {
+ export class ProjectCreator extends WebViewBase<ProjectCreatorRequest> {
+   private exampleTemplateApi: IExampleTemplateAPI;
+@@ -29,7 +30,11 @@ export class ProjectCreator extends WebViewBase<ProjectCreatorRequest> {
      this.exampleTemplateApi = exampleTemplateApi;
  
      this.disposables.push(
@@ -126,80 +114,44 @@ index 468c30e..9fd298e 100644
          this.displayWebView(vscode.ViewColumn.Active, true, {
            enableScripts: true,
            retainContextWhenHidden: true,
-@@ -156,7 +161,8 @@ export class ProjectCreator extends WebViewBase {
+@@ -130,7 +135,8 @@ export class ProjectCreator extends WebViewBase<ProjectCreatorRequest> {
        canSelectFolders: true,
        canSelectMany: false,
        openLabel: i18n('ui', 'Select Folder'),
--      defaultUri: data.toFolder.length > 0 ? vscode.Uri.file(data.toFolder) : undefined,
+-      defaultUri: toFolder.length > 0 ? vscode.Uri.file(toFolder) : undefined,
 +      // Not the open folder, which would put the new project inside the open one
-+      defaultUri: vscode.Uri.file(data.toFolder.length > 0 ? data.toFolder : host().projectsFolder),
++      defaultUri: vscode.Uri.file(toFolder.length > 0 ? toFolder : host().projectsFolder),
      };
      const result = await vscode.window.showOpenDialog(open);
  
 diff --git a/vscode-wpilib/src/webviews/webviewbase.ts b/vscode-wpilib/src/webviews/webviewbase.ts
-index a1e472c..a557055 100644
+index 445fc60..5ecf500 100644
 --- a/vscode-wpilib/src/webviews/webviewbase.ts
 +++ b/vscode-wpilib/src/webviews/webviewbase.ts
-@@ -4,7 +4,7 @@ import { readFile } from 'fs/promises';
+@@ -3,6 +3,7 @@
  import * as path from 'path';
  import * as vscode from 'vscode';
  import { loadLocaleFile } from '../locale';
--import { extensionContext } from '../utilities';
-+import { extensionContext, extensionResourceUri } from '../utilities';
- import { logger } from '../logger';
++import { extensionResourceUri } from '../utilities';
+ import { getWebviewHtml } from './webviewHtml';
  
- export abstract class WebViewBase {
-@@ -64,17 +64,17 @@ export abstract class WebViewBase {
-   private replaceResources(webview: vscode.Webview) {
-     // Add CSS for main.css
-     const cssUri = webview.asWebviewUri(
--      vscode.Uri.file(path.join(extensionContext.extensionPath, 'resources', 'media', 'main.css'))
-+      extensionResourceUri(path.join(extensionContext.extensionPath, 'resources', 'media', 'main.css'))
-     );
-     // Add CSS for vscode-elements.css
-     const elementsCssUri = webview.asWebviewUri(
--      vscode.Uri.file(
-+      extensionResourceUri(
-         path.join(extensionContext.extensionPath, 'resources', 'media', 'vscode-elements.css')
-       )
-     );
-     // Add CSS for icons.css
-     const iconsCssUri = webview.asWebviewUri(
--      vscode.Uri.file(path.join(extensionContext.extensionPath, 'resources', 'media', 'icons.css'))
-+      extensionResourceUri(path.join(extensionContext.extensionPath, 'resources', 'media', 'icons.css'))
-     );
-     // Update the CSS paths with the webview URI
-     this.html = this.html.replace('replaceresource/media/main.css', cssUri.toString());
-@@ -96,7 +96,7 @@ export abstract class WebViewBase {
-     );
- 
-     // Replace resource paths
--    const onDiskPath = vscode.Uri.file(extensionContext.extensionPath);
-+    const onDiskPath = extensionContext.extensionUri;
-     const replacePath = webview.asWebviewUri(onDiskPath);
-     this.html = this.html.replace(/replaceresource/g, replacePath.toString());
-   }
-@@ -112,11 +112,11 @@ export abstract class WebViewBase {
+ export abstract class WebViewBase<TMessage = unknown> {
+@@ -29,13 +30,15 @@ export abstract class WebViewBase<TMessage = unknown> {
+         enableScripts: true,
          retainContextWhenHidden: true,
          ...(options || {}),
-         localResourceRoots: [
--          vscode.Uri.file(extensionContext.extensionPath),
--          vscode.Uri.file(path.join(extensionContext.extensionPath, 'resources', 'media')),
-+          extensionContext.extensionUri,
-+          vscode.Uri.joinPath(extensionContext.extensionUri, 'resources', 'media'),
-         ],
+-        localResourceRoots: [vscode.Uri.file(this.resourceRoot)],
++        localResourceRoots: [extensionResourceUri(this.resourceRoot)],
        });
--      this.webview.iconPath = vscode.Uri.file(path.join(this.resourceRoot, 'wpilib-icon-128.png'));
-+      this.webview.iconPath = extensionResourceUri(path.join(this.resourceRoot, 'wpilib-icon-128.png'));
-       this.replaceResources(this.webview.webview);
-       this.webview.webview.html = this.html;
-       this.webview.onDidDispose(() => {
-@@ -137,7 +137,7 @@ export abstract class WebViewBase {
  
-   private getScriptTag(scriptPath: string, webview: vscode.Webview) {
-     let html = '';
--    const scriptOnDisk = vscode.Uri.file(scriptPath);
-+    const scriptOnDisk = extensionResourceUri(scriptPath);
-     // get the special URI to use with the webview
-     const scriptResourcePath = webview.asWebviewUri(scriptOnDisk);
-     html += '\r\n<script src="';
+-      this.webview.iconPath = vscode.Uri.file(path.join(this.resourceRoot, 'wpilib-icon-128.png'));
++      this.webview.iconPath = extensionResourceUri(
++        path.join(this.resourceRoot, 'wpilib-icon-128.png')
++      );
+       this.webview.webview.html = getWebviewHtml(
+         this.webview.webview,
+-        vscode.Uri.file(this.resourceRoot),
++        extensionResourceUri(this.resourceRoot),
+         this.entry,
+         ['icons.css', 'vscode-elements.css', 'main.css'],
+         Object.fromEntries(this.localeDomains.map((domain) => [domain, loadLocaleFile(domain)]))

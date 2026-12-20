@@ -84,7 +84,7 @@ const SEASONS = {
     const wpilibj = (artifact) => ({ repo: FRC_MAVEN, group: 'org.wpilib.wpilibj', artifact, version });
     return {
       version,
-      jdk: 'jdk-25.0.4.1+1',
+      jdk: 'jdk-25.0.5.1+2',
       group: 'org.wpilib',
       // Mirrors what GradleRIO 2027 puts on a Java robot classpath (WPIJavaDepsExtension).
       jars: [

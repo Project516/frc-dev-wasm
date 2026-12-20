@@ -14,11 +14,11 @@ export interface Diagnostic {
 }
 
 export interface CompileOptions {
-  /** CheerpJ paths of extra jars, such as vendor libraries. */
+  /** JVM paths of extra jars, such as vendor libraries. */
   classpath?: string[];
   /** Vendor jars from `VendorLibraries.resolve`. */
   vendorJars?: VendorJar[];
-  /** CheerpJ paths of annotation processor jars. They are also on the compile classpath, as Lombok's annotations live in its processor jar. */
+  /** JVM paths of annotation processor jars. They are also on the compile classpath, as Lombok's annotations live in its processor jar. */
   processors?: string[];
   /** Annotation processor jars from `VendorLibraries.resolve`, only on the processor path. */
   processorJars?: VendorJar[];
@@ -89,7 +89,7 @@ export class JavaCompiler {
       try {
         result = await vendor.transform(input, output);
       } finally {
-        // CheerpJ keeps a /str/ file in memory until it is replaced
+        // A /str/ file in memory until it is replaced
         jvm.writeFile(input, new Uint8Array(0));
       }
       if (result !== 'changed') return jar;
@@ -158,7 +158,7 @@ export class JavaCompiler {
     try {
       json = await compiler.compile(zipPath, [...classpath, ...processors].join(':'), processorPath, outJar);
     } finally {
-      // CheerpJ keeps a /str/ file in memory until it is replaced
+      // A /str/ file in memory until it is replaced
       if (classesPath) jvm.writeFile(classesPath, new Uint8Array(0));
     }
     const result = JSON.parse(json) as Omit<CompileResult, 'jar' | 'millis'>;

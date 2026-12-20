@@ -8,7 +8,7 @@ import { createServer } from 'vite';
 
 const here = import.meta.dirname;
 // The season whose build is tested, see run.mjs.
-export const year = process.env.WPIGUI_YEAR ?? '2026';
+export const year = process.env.WPIGUI_YEAR ?? '2027';
 const results = path.join(here, '../test-results');
 fs.mkdirSync(results, { recursive: true });
 

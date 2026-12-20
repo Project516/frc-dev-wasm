@@ -1,7 +1,6 @@
 // Builds AdvantageScope Lite from source and serves it from
-// apps/ide/public/runtime/tools/advantagescope/. Heavy (npm install, rollup, emscripten),
+// apps/ide/public/runtime/tools/advantagescope/. Heavy (npm install, rolldown, emscripten),
 // so it is separate from fetch-deps. Safe to rerun; finished steps are skipped.
-// Set NODE_OPTIONS=--max-old-space-size=<MB> to cap rollup's memory.
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -14,10 +13,9 @@ const PATCHES = path.join(ROOT, 'tools', 'advantagescope', 'patches');
 const OUT = path.join(ROOT, 'apps', 'ide', 'public', 'runtime', 'tools', 'advantagescope');
 
 const REPO = 'https://github.com/Mechanical-Advantage/AdvantageScope.git';
-const COMMIT = 'd2e915f580ca4ad9444a5211bf89fe71b128de68'; // v26.0.2
-const EMSCRIPTEN_VERSION = '4.0.12';
+const COMMIT = '3920f33e276081f9545869a6bffe69f095390daa'; // v27.0.0-beta-1
+const EMSCRIPTEN_VERSION = '7.0.1';
 const EMSDK = path.join(CACHE, `emsdk-${EMSCRIPTEN_VERSION}`);
-const ROLLUP_CONFIGS = ['configMain', 'configLargeRenderers', 'configSmallRenderers', 'configWorkers'];
 
 function run(cmd, args, options = {}) {
   const result = spawnSync(cmd, args, { stdio: 'inherit', ...options });
@@ -80,11 +78,8 @@ function prepareAssets() {
 }
 
 function compile() {
-  const rollup = inSrc('node_modules', 'rollup', 'dist', 'bin', 'rollup');
-  for (const config of ROLLUP_CONFIGS) {
-    console.log(`rollup ${config}`);
-    run('node', [rollup, '-c', `--${config}`], { cwd: SRC, env: { ...process.env, ASCOPE_DISTRIBUTION: 'LITE' } });
-  }
+  const rolldown = inSrc('node_modules', 'rolldown', 'bin', 'cli.mjs');
+  run('node', [rolldown, '-c'], { cwd: SRC, env: { ...process.env, ASCOPE_DISTRIBUTION: 'LITE' } });
 }
 
 function emscriptenEnv() {
@@ -94,7 +89,7 @@ function emscriptenEnv() {
 }
 
 function compileWasm() {
-  if (fs.existsSync(inSrc('lite', 'static', 'bundles', 'hub$wpilogIndexer.wasm'))) return;
+  if (fs.existsSync(inSrc('lite', 'static', 'bundles', 'wpilogIndexer.wasm'))) return;
   let env = emscriptenEnv();
   if (!env) {
     if (!fs.existsSync(EMSDK)) run('git', ['clone', '-q', '--depth', '1', 'https://github.com/emscripten-core/emsdk.git', EMSDK]);

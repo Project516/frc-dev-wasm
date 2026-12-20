@@ -3,25 +3,18 @@ The redirect targets the Systemcore home page on the current hostname.
 
 --- a/src/main/lite/main.ts
 +++ b/src/main/lite/main.ts
-@@ -1301,16 +1301,11 @@
-   // Beta init
+@@ -1672,12 +1672,8 @@ window.addEventListener("load", () => {
    if (isBeta()) {
      if (isBetaExpired()) {
+       allowLocalizationPopup = false;
 -      if (
--        confirm(
--          `The AdvantageScope Lite ${
--            isAlpha() ? "alpha" : "beta"
--          } is complete. Please follow the instructions in the documentation to update to the latest stable release.`
--        )
+-        DISTRIBUTION != Distribution.LiteDS &&
+-        confirm(isAlpha() ? t("main.survey.expiredLiteAlpha") : t("main.survey.expiredLiteBeta"))
 -      ) {
 -        // Redirect to Systemcore home page
 -        location.href = "http://" + location.hostname;
--      }
-+      alert(
-+        `The AdvantageScope Lite ${
-+          isAlpha() ? "alpha" : "beta"
-+        } is complete. Please follow the instructions in the documentation to update to the latest stable release.`
-+      );
++      if (DISTRIBUTION != Distribution.LiteDS) {
++        alert(isAlpha() ? t("main.survey.expiredLiteAlpha") : t("main.survey.expiredLiteBeta"));
+       }
      } else if (!isBetaWelcomeComplete()) {
-       openPopupWindow(
-         "www/betaWelcome.html",
+       if (lang === "en-US") {

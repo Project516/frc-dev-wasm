@@ -46,6 +46,15 @@ try {
   for (const topic of ['/SmartDashboard/Speed', '/SmartDashboard/Mode', '/Robot/Pose']) {
     check(keys.includes(`NT:${topic}`), `topic ${topic} listed`);
   }
+  // A beta build opens a welcome popup that blocks the hub until it is acknowledged. After the beta
+  // expires it shows an alert instead, so the popup is optional.
+  const welcome = () => page.frames().find((f) => f.url().endsWith('/www/betaWelcome.html'));
+  for (let i = 0; i < 40 && !welcome(); i++) await page.waitForTimeout(250);
+  if (welcome()) {
+    for (const box of await welcome().locator('input[type=checkbox]').all()) await box.check();
+    await welcome().locator('button').click();
+    check(true, 'beta welcome acknowledged');
+  }
   for (const name of ['SmartDashboard', 'Robot']) {
     await frame.locator('.field-item', { hasText: name }).first().locator(':scope > *').first().click();
   }
@@ -75,8 +84,8 @@ try {
   await page.mouse.click(tab.x + tab.width / 2, tab.y + tab.height / 2);
   await page.waitForTimeout(3000);
   await page.screenshot({ path: shot('advantagescope-field') });
-  check(responses.some((r) => r.status === 200 && /Field2d_2026FRCFieldV1\/image\.png$/.test(r.url)), '2026 field image loaded');
-  const model = await page.evaluate(async () => (await fetch('/runtime/tools/advantagescope/assets/Field3d_2026FRCFieldV1/model.glb')).status);
+  check(responses.some((r) => r.status === 200 && /Field2d_2026FRCFieldV2\/image\.png$/.test(r.url)), '2026 field image loaded');
+  const model = await page.evaluate(async () => (await fetch('/runtime/tools/advantagescope/assets/Field3d_2026FRCFieldV2/model.glb')).status);
   check(model === 200, `3D field model status ${model}`);
 
   const bad = responses.filter((r) => r.status >= 400);

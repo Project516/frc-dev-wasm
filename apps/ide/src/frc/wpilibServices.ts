@@ -7,6 +7,7 @@ import {
   RobotSession,
   SIM_HOST_GLOBAL,
   TestRun,
+  assertSupportedYear,
   isLogFile,
   KOTLIN_BUILD_SCRIPT_ERROR,
   hasKotlinBuildScript,
@@ -487,8 +488,13 @@ export function createWpilibServices(host: FrcHost): FrcServices {
     async startTool(toolId) {
       const tool = TOOLS.find((t) => t.id === toolId)
       if (!tool) throw new Error(`Unknown tool ${toolId}`)
-      const year = await openYear()
-      await openTool(new URL(tool.perYear ? `${year}/${tool.path}` : tool.path, RUNTIME_BASE).href, tool.label)
+      let path = tool.path
+      if (tool.perYear) {
+        const year = await openYear()
+        assertSupportedYear(year)
+        path = `${year}/${tool.path}`
+      }
+      await openTool(new URL(path, RUNTIME_BASE).href, tool.label)
     }
   }
 }

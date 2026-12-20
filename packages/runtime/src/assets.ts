@@ -1,5 +1,5 @@
 import { appPath } from './app-path.ts';
-import { WPILIB_YEARS } from './years.ts';
+import { assertSupportedYear } from './years.ts';
 
 /** The files under `public/runtime/<year>/` that `pnpm fetch-deps` and the Java build produce. */
 export interface RuntimeAssets {
@@ -31,9 +31,7 @@ interface Manifest {
 
 /** `base` is the shared runtime folder; the season's files are in its `<year>/` folder. */
 export async function loadRuntimeAssets(year: string, base: string | URL = 'runtime/'): Promise<RuntimeAssets> {
-  if (!WPILIB_YEARS.includes(year)) {
-    throw new Error(`WPILib ${year} projects are not supported. This site supports WPILib ${WPILIB_YEARS.join(', ')}.`);
-  }
+  assertSupportedYear(year);
   const root = new URL(base, document.baseURI);
   if (!root.pathname.endsWith('/')) root.pathname += '/';
   root.pathname += `${year}/`;

@@ -27,7 +27,7 @@ export {
 } from './project.ts';
 export type { GitResult, GitRunner } from './gversion.ts';
 export { gradleRioYear, robotMainClass, simulationSettings, type SimExtension } from './gradle.ts';
-export { DEFAULT_YEAR, WPILIB_YEARS } from './years.ts';
+export { DEFAULT_YEAR, WPILIB_YEARS, assertSupportedYear } from './years.ts';
 export {
   VendorDownloadError,
   VendorLibraries,

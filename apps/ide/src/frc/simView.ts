@@ -1,3 +1,4 @@
+import { assertSupportedYear } from '@frc-dev-wasm/runtime'
 import { FrameInput, openFrame } from './toolView'
 
 // The WPILib Sim GUI built to WebAssembly, one build per season.
@@ -20,6 +21,7 @@ class SimGuiInput extends FrameInput {
 }
 
 export async function openSimGui(year: string): Promise<void> {
+  assertSupportedYear(year)
   current = await openFrame('simgui', () => new SimGuiInput(year))
 }
 

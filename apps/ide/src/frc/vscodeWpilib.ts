@@ -147,8 +147,13 @@ export function registerVscodeWpilib({ year, base, manifest, files, openCreator 
     async startTool(name) {
       const tool = services.tools.find((t) => t.label === name)
       if (!tool) return false
-      await services.startTool(tool.id)
-      return true
+      try {
+        await services.startTool(tool.id)
+        return true
+      } catch (error) {
+        void api.window.showErrorMessage(plainText(error instanceof Error ? error.message : String(error)))
+        return false
+      }
     }
   }
   Object.assign(globalThis, { frcDevWasmWpilib: Promise.resolve(wpilibHost) })

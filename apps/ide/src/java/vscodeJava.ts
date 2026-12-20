@@ -1,7 +1,7 @@
 // Red Hat's Language Support for Java and Project Manager for Java (built by packages/vscode-java), the extensions
 // the WPILib 2027 installer bundles. They run in the page's extension host, and the Eclipse JDT language server
-// runs in a java-web VM, which needs Java 21 or newer: only seasons on java-web have it. It is off until the user
-// turns it on, since the first start takes about a minute and the language server uses over a gigabyte of memory.
+// runs in a java-web VM. It is off until the user turns it on, since the first start takes about a minute and the
+// language server uses over a gigabyte of memory.
 import { WPILIB_YEARS, appPath } from '@frc-dev-wasm/runtime'
 import type { JavaHost } from '@frc-dev-wasm/vscode-java/host'
 import { registerExtension, type IExtensionManifest } from '@codingame/monaco-vscode-api/extensions'

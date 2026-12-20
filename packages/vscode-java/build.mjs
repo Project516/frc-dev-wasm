@@ -210,7 +210,7 @@ async function bundle(name, src, out) {
     os: shim('os.js'),
     net: shim('unavailable.js'),
     crypto: shim('unavailable.js'),
-    readline: shim('unavailable.js'),
+    readline: shim('readline.js'),
     '@octokit/rest': shim('unavailable.js'),
     globby: shim('unavailable.js'),
     glob: shim('glob.js'),

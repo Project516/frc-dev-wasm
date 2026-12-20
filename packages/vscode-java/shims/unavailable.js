@@ -6,7 +6,6 @@ const unavailable = (name) => () => {
 export const createServer = unavailable('net.createServer')
 export const connect = unavailable('net.connect')
 export const createConnection = unavailable('net.createConnection')
-export const createInterface = unavailable('readline.createInterface')
 export const randomBytes = unavailable('crypto.randomBytes')
 export const createHash = unavailable('crypto.createHash')
 export const Octokit = class {

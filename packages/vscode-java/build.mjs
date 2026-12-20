@@ -16,11 +16,11 @@ import { JAVA_WEB_YEARS, WPILIB_YEARS } from '../runtime/src/years.ts'
 // with its sha256. `keep` picks the vsix files that the browser needs.
 const EXTENSIONS = {
   java: {
-    version: '1.55.0',
+    version: '1.57.0',
     repo: 'https://github.com/redhat-developer/vscode-java.git',
-    commit: '6109b9a755b88747aac9865b2ff9f3864472d2df',
-    vsix: 'https://github.com/redhat-developer/vscode-java/releases/download/v1.55.0/vscode-java-1.55.0-995.vsix',
-    vsixSha256: '011639c3ee347b9591895bfc77d8cf28f836c053d0a49ae4a83efe9dc473a603',
+    commit: '4e49f187a903b8c7b1ed7277a3b2535691fd59f3',
+    vsix: 'https://github.com/redhat-developer/vscode-java/releases/download/v1.57.0/vscode-java-1.57.0-1110.vsix',
+    vsixSha256: '80a6b852577aec37510b1f975e188279181e8c30ab5cae88812d941cd2d11bff',
     // The language server for Linux, the webview pages (their bundles are built from React), the schema and the
     // documents the commands show, and Lombok's agent. Not the Node bundle or the other platforms' configuration.
     keep: [
@@ -54,20 +54,20 @@ const EXTENSIONS = {
     }
   },
   'java-dependency': {
-    version: '0.27.6',
+    version: '0.27.7',
     repo: 'https://github.com/microsoft/vscode-java-dependency.git',
-    commit: '79ea88490d76e1b32578564af6b034be73a414d9',
-    vsix: 'https://open-vsx.org/api/vscjava/vscode-java-dependency/0.27.6/file/vscjava.vscode-java-dependency-0.27.6.vsix',
-    vsixSha256: '51772b9c945b796a7fee46529466f12f16b51648d12ec12e7699a4d94dc36a4a',
+    commit: '5a62e6664de42701234dda83043400caa6797a05',
+    vsix: 'https://open-vsx.org/api/vscjava/vscode-java-dependency/0.27.7/file/vscjava.vscode-java-dependency-0.27.7.vsix',
+    vsixSha256: 'da7c82e61e69f66dfe0ad66a3bb517772944ee065122b672ccf7de40dd3bb469',
     keep: [/^package\.nls\.json$/, /^LICENSE\.txt$/, /^logo\.png$/, /^icons\//, /^images\//, /^resources\//, /^templates\//, /^javaConfig\.json$/, /^server\//],
     settings: {}
   },
   'java-debug': {
-    version: '0.59.0',
+    version: '0.60.0',
     repo: 'https://github.com/microsoft/vscode-java-debug.git',
-    commit: '158abb70504a277e036c08ff3faca58654099acb',
-    vsix: 'https://open-vsx.org/api/vscjava/vscode-java-debug/0.59.0/file/vscjava.vscode-java-debug-0.59.0.vsix',
-    vsixSha256: '87627e24dbb5b01137decc0265f043cb08adad22af3c195f1ba39898dafb1588',
+    commit: 'de956124522131d135488abd59e7c6305b544ce8',
+    vsix: 'https://open-vsx.org/api/vscjava/vscode-java-debug/0.60.0/file/vscjava.vscode-java-debug-0.60.0.vsix',
+    vsixSha256: 'f09ebe358a7b08b3c17b21b8d8207b0649acad120eb6f1604dc4f15379f59d66',
     // The debug adapter is a bundle of the language server. Not the no-config scripts, which start programs.
     keep: [/^package\.nls\.json$/, /^LICENSE\.txt$/, /^logo\.png$/, /^server\//],
     settings: {}
@@ -187,6 +187,19 @@ const gitShim = (file) => path.join(ROOT, 'packages', 'vscode-git', 'shims', fil
 const dep = (module) => path.join(HERE, 'node_modules', module)
 const MAIN = 'dist/browser/extension.js'
 
+// The language client packages export their node builds only under the `node` condition, which a browser bundle
+// does not use. Each sits at lib/node/main.js, two folders above the lib/common/api.js of its main export.
+const lspNodeBuilds = {
+  name: 'lsp-node-builds',
+  async resolveId(source, importer) {
+    const name = /^(vscode-languageclient|vscode-languageserver-protocol|vscode-jsonrpc)\/node$/.exec(source)?.[1]
+    if (!name) return null
+    const main = await this.resolve(name, importer, { skipSelf: true })
+    if (!main) return null
+    return path.join(path.dirname(main.id), '..', 'node', 'main.js')
+  }
+}
+
 async function bundle(name, src, out) {
   const problems = []
   const alias = {
@@ -209,9 +222,6 @@ async function bundle(name, src, out) {
     'vscode-tas-client': shim('tas-client.js'),
     // A package of its own for the one function that lodash has
     'lodash.findindex': dep('lodash/findIndex.js'),
-    // The debugger imports the converters from where vscode-languageclient 6 had them
-    'vscode-languageclient/lib/codeConverter': dep('vscode-languageclient/lib/common/codeConverter.js'),
-    'vscode-languageclient/lib/protocolConverter': dep('vscode-languageclient/lib/common/protocolConverter.js'),
     uuid: shim('uuid.js'),
     perf_hooks: shim('perf-hooks.js'),
     util: gitShim('small.js'),
@@ -238,6 +248,7 @@ async function bundle(name, src, out) {
       define: { global: 'globalThis', __dirname: `(globalThis.frcDevWasmJava.extensions['${name}'].path + '/dist')` },
       inject: { process: gitShim('process.js'), Buffer: [dep('buffer'), 'Buffer'], setImmediate: [gitShim('timers.js'), 'setImmediate'], clearImmediate: [gitShim('timers.js'), 'clearImmediate'] }
     },
+    plugins: [lspNodeBuilds],
     // A module that is left out would fail when the extension loads, so every one is reported
     onLog(level, log) {
       if (log.code === 'UNRESOLVED_IMPORT' || log.code === 'MISSING_EXPORT') problems.push(log.message)

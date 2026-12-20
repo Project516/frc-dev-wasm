@@ -1,8 +1,13 @@
 diff --git a/src/extension.ts b/src/extension.ts
-index e3a75eb..2968057 100644
+index 20c821f..78da73c 100644
 --- a/src/extension.ts
 +++ b/src/extension.ts
-@@ -13,12 +13,10 @@ import { HCR_EVENT, JAVA_LANGID, TELEMETRY_EVENT, USER_NOTIFICATION_EVENT } from
+@@ -9,17 +9,14 @@ import { dispose as disposeTelemetryWrapper, initializeFromJsonFile, instrumentO
+     instrumentOperationAsVsCodeCommand, sendInfo, setUserError } from "vscode-extension-telemetry-wrapper";
+ import * as commands from "./commands";
+ import { JavaDebugConfigurationProvider, lastUsedLaunchConfig } from "./configurationProvider";
+-import { ENABLE_NO_CONFIG_DEBUG, HCR_EVENT, JAVA_LANGID, TELEMETRY_EVENT, USER_NOTIFICATION_EVENT } from "./constants";
++import { HCR_EVENT, JAVA_LANGID, TELEMETRY_EVENT, USER_NOTIFICATION_EVENT } from "./constants";
  import { NotificationBar } from "./customWidget";
  import { initializeCodeLensProvider, startDebugging } from "./debugCodeLensProvider";
  import { initExpService } from "./experimentationService";
@@ -12,44 +17,42 @@ index e3a75eb..2968057 100644
  import { JavaInlineValuesProvider } from "./JavaInlineValueProvider";
  import { logJavaException, logJavaInfo } from "./javaLogger";
 -import { registerLanguageModelTool, registerDebugSessionTools } from "./languageModelTool";
+-import { recordChatActivation } from "./lmToolTelemetry";
  import { IMainClassOption, IMainMethod, resolveMainMethod } from "./languageServerPlugin";
  import { mainClassPicker  } from "./mainClassPicker";
  import { pickJavaProcess } from "./processPicker";
-@@ -29,22 +27,11 @@ import { initializeThreadOperations } from "./threadOperations";
- import * as utility from "./utility";
- import { registerBreakpointCommands } from "./breakpointCommands";
- import { registerVariableMenuCommands } from "./variableMenu";
--import { promisify } from "util";
- 
- export async function activate(context: vscode.ExtensionContext): Promise<any> {
+@@ -36,21 +33,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<any> {
      await initializeFromJsonFile(context.asAbsolutePath("./package.json"));
      await initExpService(context);
  
--    // Register No-Config Debug functionality
+-    // Capture once so terminal integration and the AI launch tool both require a reload to change.
+-    const noConfigDebugEnabled = vscode.workspace.getConfiguration().get<boolean>(ENABLE_NO_CONFIG_DEBUG, true);
 -    const noConfigDisposable = await registerNoConfigDebug(
 -        context.environmentVariableCollection,
--        context.extensionPath
+-        context.extensionPath,
+-        context.storageUri,
+-        noConfigDebugEnabled,
 -    );
--    context.subscriptions.push(noConfigDisposable);
+-    if (noConfigDisposable) {
+-        context.subscriptions.push(noConfigDisposable);
+-    }
 -
 -    // Register Language Model Tools after Java Language Server is ready
--    registerLanguageModelToolsWhenReady(context);
+-    registerLanguageModelToolsWhenReady(context, noConfigDebugEnabled);
 -
      return instrumentOperation("activation", initializeExtension)(context);
  }
  
-@@ -102,29 +89,7 @@ export async function deactivate() {
+@@ -109,51 +91,6 @@ export async function deactivate() {
      await disposeTelemetryWrapper();
  }
  
--const delay = promisify(setTimeout);
--
 -/**
 - * Register Language Model Tools after Java Language Server is ready.
 - * The debug tools depend on JDT.LS for compilation, classpath resolution,
 - * and executing debug server commands.
 - */
--async function registerLanguageModelToolsWhenReady(context: vscode.ExtensionContext): Promise<void> {
+-async function registerLanguageModelToolsWhenReady(context: vscode.ExtensionContext, noConfigDebugEnabled: boolean): Promise<void> {
 -    // Check if Language Model API is available
 -    if (!vscode.lm || typeof vscode.lm.registerTool !== 'function') {
 -        return;
@@ -61,16 +64,39 @@ index e3a75eb..2968057 100644
 -    }
 -
 -    // Register Language Model Tools for AI-assisted debugging
--    registerLanguageModelTool(context);
+-    registerLanguageModelTool(context, noConfigDebugEnabled);
 -    const debugToolsDisposables = registerDebugSessionTools(context);
 -    context.subscriptions.push(...debugToolsDisposables);
+-
+-    // One-shot activation snapshot so we can track coverage of the new chat surfaces over time.
+-    // Counts only — no user data, no file paths, no class names.
+-    try {
+-        const pkg = context.extension?.packageJSON as {
+-            version?: string;
+-            contributes?: {
+-                languageModelTools?: unknown[];
+-                chatSkills?: unknown[];
+-                chatInstructions?: unknown[];
+-            };
+-        } | undefined;
+-        const contrib = pkg?.contributes ?? {};
+-        recordChatActivation({
+-            javaLSReadyAtActivation: !!javaExt.isActive,
+-            lmtCount: contrib.languageModelTools?.length ?? 0,
+-            chatSkillsCount: contrib.chatSkills?.length ?? 0,
+-            chatInstructionsCount: contrib.chatInstructions?.length ?? 0,
+-            extensionVersion: pkg?.version ?? "unknown",
+-        });
+-    } catch {
+-        // Telemetry must never break activation.
+-    }
 -}
-+const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
- 
- async function subscribeToJavaExtensionEvents(): Promise<void> {
-     const javaExt = vscode.extensions.getExtension("redhat.java");
+-
+ function subscribeToJavaExtensionEvents(context: vscode.ExtensionContext): void {
+     context.subscriptions.push(utility.onDidActivateJavaExtension((api: {
+         onDidSourceInvalidate?: vscode.Event<{ affectedRootPaths?: string[] }>;
 diff --git a/src/javaDebugAdapterDescriptorFactory.ts b/src/javaDebugAdapterDescriptorFactory.ts
-index 99bd78c..6539e9a 100644
+index 99bd78c..42bdd01 100644
 --- a/src/javaDebugAdapterDescriptorFactory.ts
 +++ b/src/javaDebugAdapterDescriptorFactory.ts
 @@ -1,7 +1,7 @@
@@ -82,7 +108,9 @@ index 99bd78c..6539e9a 100644
  import { Type } from "./javaLogger";
  import { startDebugSession } from "./languageServerPlugin";
  import { convertErrorToMessage, showErrorMessageWithTroubleshooting } from "./utility";
-@@ -13,7 +13,8 @@ export class JavaDebugAdapterDescriptorFactory implements DebugAdapterDescriptor
+@@ -11,9 +11,10 @@ export class JavaDebugAdapterDescriptorFactory implements DebugAdapterDescriptor
+                                               _executable: DebugAdapterExecutable): Promise<DebugAdapterDescriptor | undefined> {
+         let error: Error| undefined;
          try {
 +            await (globalThis as any).frcDevWasmJava.beforeDebugAttach(_session);
              const debugServerPort = <number> (await startDebugSession());

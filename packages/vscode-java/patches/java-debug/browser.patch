@@ -120,3 +120,17 @@ index 99bd78c..42bdd01 100644
              } else {
                  // Information for diagnostic:
                  // tslint:disable-next-line:no-console
+diff --git a/src/utility.ts b/src/utility.ts
+index c8b5955..42f6ae7 100644
+--- a/src/utility.ts
++++ b/src/utility.ts
+@@ -230,7 +230,8 @@ export function onDidActivateJavaExtension<T>(listener: (api: T) => void): vscod
+                 clearInterval(timer);
+             }
+         }, 1000);
+-        timer.unref();
++        // The browser's setInterval returns a number
++        timer.unref?.();
+     }
+     return new vscode.Disposable(() => {
+         disposed = true;

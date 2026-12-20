@@ -209,7 +209,7 @@ async function bundle(name, src, out) {
     child_process: shim('child_process.js'),
     os: shim('os.js'),
     net: shim('unavailable.js'),
-    crypto: shim('unavailable.js'),
+    crypto: shim('crypto.js'),
     readline: shim('readline.js'),
     '@octokit/rest': shim('unavailable.js'),
     globby: shim('unavailable.js'),
@@ -222,7 +222,6 @@ async function bundle(name, src, out) {
     'vscode-tas-client': shim('tas-client.js'),
     // A package of its own for the one function that lodash has
     'lodash.findindex': dep('lodash/findIndex.js'),
-    uuid: shim('uuid.js'),
     perf_hooks: shim('perf-hooks.js'),
     util: gitShim('small.js'),
     timers: gitShim('timers.js'),
@@ -249,9 +248,9 @@ async function bundle(name, src, out) {
       inject: { process: gitShim('process.js'), Buffer: [dep('buffer'), 'Buffer'], setImmediate: [gitShim('timers.js'), 'setImmediate'], clearImmediate: [gitShim('timers.js'), 'clearImmediate'] }
     },
     plugins: [lspNodeBuilds],
-    // A module that is left out would fail when the extension loads, so every one is reported
+    // A module or export that is left out would fail when the extension loads, so every one is reported
     onLog(level, log) {
-      if (log.code === 'UNRESOLVED_IMPORT' || log.code === 'MISSING_EXPORT') problems.push(log.message)
+      if (['UNRESOLVED_IMPORT', 'MISSING_EXPORT', 'IMPORT_IS_UNDEFINED'].includes(log.code)) problems.push(log.message)
     }
   })
   await build.write({ file: path.join(out, MAIN), format: 'cjs', minify: true, codeSplitting: false })

@@ -167,6 +167,8 @@ jobs:
           # Help: About and Get Started of the nightly say so
           FRC_DEV_CHANNEL: ${{ github.event_name == 'push' && 'nightly' || '' }}
           CI_PROXY_URL: ${{ secrets.CI_PROXY_URL }}
+          # fetch-deps lists files through GitHub's API, whose limit without a token runners share
+          GITHUB_TOKEN: ${{ github.token }}
       - run: bash scripts/check-dist.sh
       # Only master saves, so pull requests and manual runs on other branches cannot push its entry out of the 10 GB of caches
       - if: github.ref == 'refs/heads/master' && steps.restore.outputs.cache-hit != 'true'
@@ -295,6 +297,8 @@ jobs:
           TERMINAL_JOBS: 4
           GIT_JOBS: 4
           CI_PROXY_URL: ${{ secrets.CI_PROXY_URL }}
+          # fetch-deps lists files through GitHub's API, whose limit without a token runners share
+          GITHUB_TOKEN: ${{ github.token }}
       - run: bash scripts/check-dist.sh
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

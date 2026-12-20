@@ -46,6 +46,8 @@ jobs:
           TERMINAL_JOBS: 4
           GIT_JOBS: 4
           CI_PROXY_URL: ${{ secrets.CI_PROXY_URL }}
+          # fetch-deps lists files through GitHub's API, whose limit without a token runners share
+          GITHUB_TOKEN: ${{ github.token }}
       - run: bash scripts/check-dist.sh
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

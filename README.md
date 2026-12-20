@@ -32,8 +32,7 @@ See [known limits](docs/user/known-limits.md) for what does not work yet, and [C
 GitHub Copilot chat.
 
 That site follows releases. [frcdev-nightly.project516.dev](https://frcdev-nightly.project516.dev) is built from
-`master` after every merge, to try a fix before it is released. It can break, and Help: About shows its
-version with `-nightly`. Each site keeps its own projects in browser storage.
+`master` after every merge. It can break. Each site keeps its own projects in browser storage.
 
 ## Development
 

@@ -490,6 +490,13 @@ function selectedYears() {
   return years.length ? years : WPILIB_YEARS;
 }
 
+// CI restores runtime/ from an older build, and the site would serve the files of a season or tool it dropped
+const DROPPED_TOOLS = ['robotbuilder', 'smartdashboard'];
+for (const entry of fs.existsSync(RUNTIME) ? fs.readdirSync(RUNTIME) : []) {
+  if (/^\d{4}$/.test(entry) && !WPILIB_YEARS.includes(entry)) fs.rmSync(path.join(RUNTIME, entry), { recursive: true, force: true });
+}
+for (const tool of DROPPED_TOOLS) fs.rmSync(path.join(RUNTIME, 'tools', tool), { recursive: true, force: true });
+
 await download(mavenUrl(ASM), path.join(CACHE, 'tools', path.basename(mavenUrl(ASM))), true);
 fs.mkdirSync(RUNTIME, { recursive: true });
 for (const jar of JUNIT) await download(mavenUrl(jar), path.join(CACHE, 'junit', path.basename(mavenUrl(jar))), true);

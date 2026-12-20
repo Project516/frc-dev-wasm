@@ -6,7 +6,7 @@ in simulation, without installing anything. The app is a static site, so all
 of this runs client-side.
 
 Status: alpha. Expect rough edges, and report what breaks. Java only. The site supports the newest
-WPILib 2027 pre-release. WPILib 2026 projects are not supported.
+WPILib 2027 pre-release.
 
 ![WPILib 2027's SimpleDifferentialDriveSimulation example in Chromium: Robot.java, a ./gradlew build in the FRC Shell, the Sim GUI with the robot on the field, and Glass showing its pose](docs/images/simulation.png)
 

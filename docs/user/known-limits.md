@@ -26,7 +26,6 @@ What the browser IDE does not do yet, or does differently from the desktop WPILi
 
 ## Building
 
-- WPILib 2026 projects (GradleRIO 2026) do not build or simulate. The site supports WPILib 2027 only.
 - Gradle does not run. The IDE reads Groovy `build.gradle` files and does what GradleRIO would for building and simulating:
   dependencies, repositories, annotation processors, the gversion plugin and `./gradlew build` and `run`.
   Kotlin build scripts (`build.gradle.kts`) are not supported. Other plugins and custom tasks (Spotless and the like) are

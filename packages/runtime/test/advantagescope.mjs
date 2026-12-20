@@ -51,6 +51,7 @@ try {
   const welcome = () => page.frames().find((f) => f.url().endsWith('/www/betaWelcome.html'));
   for (let i = 0; i < 40 && !welcome(); i++) await page.waitForTimeout(250);
   if (welcome()) {
+    await welcome().locator('input[type=checkbox]').first().waitFor();
     for (const box of await welcome().locator('input[type=checkbox]').all()) await box.check();
     await welcome().locator('button').click();
     check(true, 'beta welcome acknowledged');

@@ -5,7 +5,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Simulation data of one encoder (hal/src/main/native/sim/mockdata/EncoderData.cpp). */
+/** Simulation data of one encoder (hal/src/main/native/sim/mockdata/QuadratureEncoderData.cpp). */
 public final class EncoderData {
   private static final EncoderData[] ALL = new EncoderData[Ports.ENCODERS];
 

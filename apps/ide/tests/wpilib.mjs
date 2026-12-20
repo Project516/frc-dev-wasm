@@ -68,7 +68,7 @@ async function openCreator(page, year) {
     if (year) await pick(page, `WPILib ${year}`)
     for (const opened = Date.now(); Date.now() - opened < (year ? 120_000 : 15_000); await page.waitForTimeout(250)) {
       await declineSubfolderProjects(page)
-      for (const frame of page.frames()) if (await frame.locator('#projectType, #language-select').count().catch(() => 0)) return frame
+      for (const frame of page.frames()) if (await frame.locator('#projectType, #next-to-step-2').count().catch(() => 0)) return frame
     }
   }
   throw new Error('the project creator did not open')
@@ -83,7 +83,7 @@ export async function createProject(page, { name, base, team = 1234, example = f
   // describe the empty page. Wait for this document, whose load event attaches the handlers.
   await creator.waitForFunction(() => document.readyState === 'complete')
   // 2027's creator is a four step wizard with selects, 2026's asks through quick picks
-  const wizard = (await creator.locator('#language-select').count()) > 0
+  const wizard = (await creator.locator('#next-to-step-2').count()) > 0
   if (wizard) {
     // On a busy page a click can still land before the handlers are attached and do nothing, so the card is clicked
     // until it enables Next
@@ -115,8 +115,9 @@ export async function createProject(page, { name, base, team = 1234, example = f
   await page.locator('.quick-input-widget .monaco-button', { hasText: 'Select Folder' }).click()
   await creator.locator('#projectName').fill(name)
   await creator.locator('#teamNumber').fill(String(team))
-  // 2027's input is clipped to 1 px under its label, so a forced mouse click can miss it while the layout settles
-  await creator.locator('#desktopCB').evaluate((box) => box.checked || box.click())
+  // 2027's input is clipped to 1 px under its label, so a forced mouse click can miss it while the layout settles.
+  // The 2027 beta shows it for C++ only.
+  if (await creator.locator('#desktopCB').count()) await creator.locator('#desktopCB').evaluate((box) => box.checked || box.click())
   if (wizard) await creator.locator('#next-to-step-4').click()
   await creator.locator('#generateProject').click()
   await page.locator('.monaco-dialog-box .monaco-button', { hasText: 'Yes (Current Window)' }).click({ timeout: 60_000 })

@@ -12,7 +12,7 @@ import org.wpilib.hardware.led.AddressableLEDBuffer;
 import org.wpilib.hardware.pneumatic.PneumaticsModuleType;
 import org.wpilib.hardware.pneumatic.Solenoid;
 import org.wpilib.hardware.power.PowerDistribution;
-import org.wpilib.hardware.rotation.Encoder;
+import org.wpilib.hardware.rotation.QuadratureEncoder;
 import org.wpilib.system.Notifier;
 import org.wpilib.system.RobotController;
 
@@ -24,7 +24,7 @@ public final class Probe extends TimedRobot {
   PWM pwm = new PWM(0);
   DigitalInput dio = new DigitalInput(1);
   AnalogInput ai = new AnalogInput(0);
-  Encoder enc = new Encoder(2, 3);
+  QuadratureEncoder enc = new QuadratureEncoder(2, 3);
   OnboardIMU imu = new OnboardIMU(OnboardIMU.MountOrientation.FLAT);
   AddressableLED led = new AddressableLED(0);
   AddressableLEDBuffer buf = new AddressableLEDBuffer(4);

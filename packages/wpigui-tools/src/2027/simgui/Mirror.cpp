@@ -27,7 +27,7 @@
 #include <utility>
 #include <vector>
 
-#include "mockdata/EncoderDataInternal.hpp"
+#include "mockdata/QuadratureEncoderDataInternal.hpp"
 #include "wpi/hal/DriverStation.h"
 #include "wpi/hal/Ports.h"
 #include "wpi/hal/SimDevice.h"
@@ -35,12 +35,11 @@
 #include "wpi/hal/simulation/AnalogInData.h"
 #include "wpi/hal/simulation/CTREPCMData.h"
 #include "wpi/hal/simulation/DIOData.h"
-#include "wpi/hal/simulation/DigitalPWMData.h"
 #include "wpi/hal/simulation/DriverStationData.h"
-#include "wpi/hal/simulation/EncoderData.h"
 #include "wpi/hal/simulation/MockHooks.h"
 #include "wpi/hal/simulation/PWMData.h"
 #include "wpi/hal/simulation/PowerDistributionData.h"
+#include "wpi/hal/simulation/QuadratureEncoderData.h"
 #include "wpi/hal/simulation/REVPHData.h"
 #include "wpi/hal/simulation/SimDeviceData.h"
 #include "wpi/halsim/ws_core/WSBaseProvider.hpp"
@@ -49,13 +48,12 @@
 #include "wpi/halsim/ws_core/WSProvider_Analog.hpp"
 #include "wpi/halsim/ws_core/WSProvider_DIO.hpp"
 #include "wpi/halsim/ws_core/WSProvider_DriverStation.hpp"
-#include "wpi/halsim/ws_core/WSProvider_Encoder.hpp"
 #include "wpi/halsim/ws_core/WSProvider_Joystick.hpp"
 #include "wpi/halsim/ws_core/WSProvider_PCM.hpp"
 #include "wpi/halsim/ws_core/WSProvider_PWM.hpp"
-#include "wpi/halsim/ws_core/WSProvider_RoboRIO.hpp"
+#include "wpi/halsim/ws_core/WSProvider_QuadratureEncoder.hpp"
 #include "wpi/halsim/ws_core/WSProvider_Solenoid.hpp"
-#include "wpi/halsim/ws_core/WSProvider_dPWM.hpp"
+#include "wpi/halsim/ws_core/WSProvider_Systemcore.hpp"
 #include "wpi/nt/ntcore_cpp.hpp"
 #include "wpi/util/StringExtras.hpp"
 #include "wpi/util/json.hpp"
@@ -161,7 +159,7 @@ std::optional<DriverStationState> gDriverStation;
 
 // No initialization, the page can always have them.
 bool AlwaysSent(const std::string& type) {
-  return type == "DriverStation" || type == "Joystick" || type == "RoboRIO";
+  return type == "DriverStation" || type == "Joystick" || type == "Systemcore";
 }
 
 std::string DeviceKey(std::string_view type, std::string_view device) {
@@ -237,7 +235,9 @@ void Connection::OnSimValueChanged(const json& msg) {
   auto& type = msg.at("type").get_string();
   auto& device = msg.at("device").get_string();
   for (auto&& [key, value] : msg.at("data").get_object()) {
-    if (IsInput(key)) {
+    // Upstream's DriverStation provider also reports the selected op mode as
+    // ">opMode". The robot gets it as ">opmode", see StartMirror.
+    if (IsInput(key) && key != ">opMode") {
       Send(type, device, key, value);
     }
   }
@@ -364,20 +364,15 @@ void ApplyOutputs(const std::string& type, const std::string& device, const json
     ON(int32_t, "<output_period", HALSIM_SetPWMOutputPeriod(ch, v));
   } else if (type == "DIO") {
     ON(bool, "<init", HALSIM_SetDIOInitialized(ch, v));
-    ON(double, "<pulse_length", HALSIM_SetDIOPulseLength(ch, v));
     ON(bool, "<input", HALSIM_SetDIOIsInput(ch, v));
-  } else if (type == "dPWM") {
-    ON(bool, "<init", HALSIM_SetDigitalPWMInitialized(ch, v));
-    ON(double, "<duty_cycle", HALSIM_SetDigitalPWMDutyCycle(ch, v));
-    ON(int32_t, "<dio_pin", HALSIM_SetDigitalPWMPin(ch, v));
   } else if (type == "AI") {
     ON(bool, "<init", HALSIM_SetAnalogInInitialized(ch, v));
   } else if (type == "Encoder") {
-    ON(bool, "<init", HALSIM_SetEncoderInitialized(ch, v));
-    ON(bool, "<reverse_direction", HALSIM_SetEncoderReverseDirection(ch, v));
-    if (ch >= 0 && ch < HAL_GetNumEncoders()) {
-      ON(int32_t, "<channel_a", wpi::hal::SimEncoderData[ch].digitalChannelA = v);
-      ON(int32_t, "<channel_b", wpi::hal::SimEncoderData[ch].digitalChannelB = v);
+    ON(bool, "<init", HALSIM_SetQuadratureEncoderInitialized(ch, v));
+    ON(bool, "<reverse_direction", HALSIM_SetQuadratureEncoderReverseDirection(ch, v));
+    if (ch >= 0 && ch < HAL_GetNumQuadratureEncoders()) {
+      ON(int32_t, "<channel_a", wpi::hal::SimQuadratureEncoderData[ch].digitalChannelA = v);
+      ON(int32_t, "<channel_b", wpi::hal::SimQuadratureEncoderData[ch].digitalChannelB = v);
     }
   } else if (type == "CTREPCM") {
     ON(bool, "<init", HALSIM_SetCTREPCMInitialized(ch, v));
@@ -630,14 +625,13 @@ void StartMirror() {
   HALSimWSProviderAddressableLED::Initialize(Register);
   HALSimWSProviderAnalogIn::Initialize(Register);
   HALSimWSProviderDIO::Initialize(Register);
-  HALSimWSProviderDigitalPWM::Initialize(Register);
   HALSimWSProviderDriverStation::Initialize(Register);
-  HALSimWSProviderEncoder::Initialize(Register);
   HALSimWSProviderJoystick::Initialize(Register);
   HALSimWSProviderPCM::Initialize(Register);
   HALSimWSProviderPWM::Initialize(Register);
-  HALSimWSProviderRoboRIO::Initialize(Register);
+  HALSimWSProviderQuadratureEncoder::Initialize(Register);
   HALSimWSProviderSolenoid::Initialize(Register);
+  HALSimWSProviderSystemcore::Initialize(Register);
 
   gApplying = true;
   gProviders.ForEach([](auto provider) { provider->OnNetworkConnected(gConnection); });

@@ -2,7 +2,6 @@ package dev.project516.frcdevwasm.shim.hardware.hal;
 
 import dev.project516.frcdevwasm.sim.DigitalPorts;
 import dev.project516.frcdevwasm.sim.DigitalPorts.Port;
-import dev.project516.frcdevwasm.sim.DigitalPwmData;
 import dev.project516.frcdevwasm.sim.DioData;
 import dev.project516.frcdevwasm.sim.Handles;
 import dev.project516.frcdevwasm.sim.Ports;
@@ -11,9 +10,6 @@ import dev.project516.frcdevwasm.sim.Status;
 
 /** Port of hal/src/main/native/sim/DIO.cpp and the DIOJNI wrappers. */
 public final class DIOJNIImpl {
-  private static final Handles.Limited<Integer> DIGITAL_PWM =
-      new Handles.Limited<>(Handles.DIGITAL_PWM, Ports.DIGITAL_PWM_OUTPUTS);
-
   private DIOJNIImpl() {}
 
   private static Port port(int handle) {
@@ -103,68 +99,5 @@ public final class DIOJNIImpl {
   public static boolean getDIODirection(int id) {
     Port p = port(id);
     return p != null && DioData.get(p.channel).isInput.get();
-  }
-
-  // Pulses are not simulated, as in the C++ sim.
-  public static void pulse(int id, double value) {
-    port(id);
-  }
-
-  public static void pulseMultiple(long channelMask, double value) {}
-
-  public static boolean isPulsing(int id) {
-    port(id);
-    return false;
-  }
-
-  public static boolean isAnyPulsing() {
-    return false;
-  }
-
-  public static int allocateDigitalPWM() {
-    int handle = DIGITAL_PWM.allocate(0);
-    if (handle == Handles.INVALID) {
-      Status.check(Status.NO_AVAILABLE_RESOURCES);
-      return 0;
-    }
-    DigitalPwmData.get(Handles.index(handle, Handles.DIGITAL_PWM)).initialized.set(true);
-    return handle;
-  }
-
-  public static void freeDigitalPWM(int id) {
-    if (id == Handles.INVALID) {
-      return;
-    }
-    if (DIGITAL_PWM.free(id) != null) {
-      DigitalPwmData.get(Handles.index(id, Handles.DIGITAL_PWM)).initialized.set(false);
-    }
-  }
-
-  public static void setDigitalPWMRate(double value) {}
-
-  public static void setDigitalPWMDutyCycle(int id, double value) {
-    setDutyCycle(id, value);
-  }
-
-  public static void setDigitalPWMPPS(int id, double value) {
-    setDutyCycle(id, value);
-  }
-
-  private static void setDutyCycle(int id, double dutyCycle) {
-    if (DIGITAL_PWM.get(id) == null) {
-      Status.check(Status.HAL_HANDLE_ERROR);
-      return;
-    }
-    DigitalPwmData.get(Handles.index(id, Handles.DIGITAL_PWM))
-        .dutyCycle
-        .set(Math.max(0.0, Math.min(1.0, dutyCycle)));
-  }
-
-  public static void setDigitalPWMOutputChannel(int id, int value) {
-    if (DIGITAL_PWM.get(id) == null) {
-      Status.check(Status.HAL_HANDLE_ERROR);
-      return;
-    }
-    DigitalPwmData.get(Handles.index(id, Handles.DIGITAL_PWM)).pin.set(value);
   }
 }

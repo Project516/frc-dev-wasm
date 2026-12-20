@@ -1,7 +1,7 @@
 package dev.project516.frcdevwasm.shim.hardware.hal;
 
 import dev.project516.frcdevwasm.shim.hardware.hal.simulation.SimulatorJNIImpl;
-import dev.project516.frcdevwasm.sim.RoboRioData;
+import dev.project516.frcdevwasm.sim.SystemcoreData;
 import dev.project516.frcdevwasm.sim.SimTime;
 import dev.project516.frcdevwasm.sim.Status;
 
@@ -10,15 +10,11 @@ public final class HALUtilImpl {
   private HALUtilImpl() {}
 
   public static String getSerialNumber() {
-    return RoboRioData.get().getSerialNumber();
-  }
-
-  public static String getComments() {
-    return RoboRioData.get().getComments();
+    return SystemcoreData.get().getSerialNumber();
   }
 
   public static int getTeamNumber() {
-    return RoboRioData.get().teamNumber.get();
+    return SystemcoreData.get().teamNumber.get();
   }
 
   public static long getMonotonicTime() {

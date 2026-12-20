@@ -1,16 +1,16 @@
 diff --git a/src/extension.ts b/src/extension.ts
-index 2968057..02a01ed 100644
+index 78da73c..8bac9db 100644
 --- a/src/extension.ts
 +++ b/src/extension.ts
-@@ -74,6 +74,7 @@ function initializeExtension(_operationId: string, context: vscode.ExtensionCont
+@@ -76,6 +76,7 @@ function initializeExtension(_operationId: string, context: vscode.ExtensionCont
          await runJavaProject(node, false);
      }));
      initializeHotCodeReplace(context);
 +    trackSaves(context);
      initializeCodeLensProvider(context);
      initializeThreadOperations(context);
-     subscribeToJavaExtensionEvents();
-@@ -206,6 +207,40 @@ function specifyProgramArguments(context: vscode.ExtensionContext): Thenable<str
+     subscribeToJavaExtensionEvents(context);
+@@ -198,6 +199,40 @@ function specifyProgramArguments(context: vscode.ExtensionContext): Thenable<str
      });
  }
  
@@ -51,7 +51,7 @@ index 2968057..02a01ed 100644
  async function applyHCR(hcrStatusBar: NotificationBar) {
      const debugSession: vscode.DebugSession | undefined = vscode.debug.activeDebugSession;
      if (!debugSession) {
-@@ -223,17 +258,16 @@ async function applyHCR(hcrStatusBar: NotificationBar) {
+@@ -215,17 +250,16 @@ async function applyHCR(hcrStatusBar: NotificationBar) {
          return;
      }
  

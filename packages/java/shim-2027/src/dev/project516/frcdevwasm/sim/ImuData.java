@@ -14,6 +14,7 @@ public final class ImuData {
   public final DoubleValue accelY = new DoubleValue("AccelY");
   public final DoubleValue accelZ = new DoubleValue("AccelZ");
   public final DoubleValue yaw = new DoubleValue("Yaw");
+  public final DoubleValue yawTrim = new DoubleValue("YawTrim");
 
   private ImuData() {}
 
@@ -32,5 +33,6 @@ public final class ImuData {
     accelY.reset(0);
     accelZ.reset(0);
     yaw.reset(0);
+    yawTrim.reset(0);
   }
 }

@@ -491,8 +491,11 @@ public final class TalonFxSim extends Device {
             profileVelocity = 0;
           } else {
             var state =
-                new TrapezoidProfile(new TrapezoidProfile.Constraints(cruise <= 0 ? 1e9 : cruise, accel))
-                    .calculate(dt, new TrapezoidProfile.State(profilePosition, profileVelocity), new TrapezoidProfile.State(goal, 0));
+                TrapezoidProfile.generate(
+                        new TrapezoidProfile.Constraints(cruise <= 0 ? 1e9 : cruise, accel),
+                        new TrapezoidProfile.State(profilePosition, profileVelocity),
+                        new TrapezoidProfile.State(goal, 0))
+                    .sampleAt(dt);
             profilePosition = state.position;
             profileVelocity = state.velocity;
           }
@@ -506,8 +509,11 @@ public final class TalonFxSim extends Device {
           } else {
             double maxInput = cruise > 0 ? Math.min(12, cruise * kV) : 12;
             var state =
-                new ExponentialProfile(ExponentialProfile.Constraints.fromCharacteristics(maxInput, kV, kA))
-                    .calculate(dt, new ExponentialProfile.State(profilePosition, profileVelocity), new ExponentialProfile.State(goal, 0));
+                ExponentialProfile.generate(
+                        ExponentialProfile.Constraints.fromCharacteristics(maxInput, kV, kA),
+                        new ExponentialProfile.State(profilePosition, profileVelocity),
+                        new ExponentialProfile.State(goal, 0))
+                    .sampleAt(dt);
             profilePosition = state.position;
             profileVelocity = state.velocity;
           }

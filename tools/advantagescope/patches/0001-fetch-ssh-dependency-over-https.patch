@@ -3,7 +3,7 @@ The lockfile pins an ssh URL, which fails without ssh keys.
 
 --- a/package-lock.json
 +++ b/package-lock.json
-@@ -6308,7 +6308,7 @@
+@@ -5831,7 +5831,7 @@
      },
      "node_modules/heatmap.js": {
        "version": "2.0.5",
@@ -12,12 +12,21 @@ The lockfile pins an ssh URL, which fails without ssh keys.
        "integrity": "sha512-xbrBBYPAnu1hC/W3Jzh7FfMW56i1+dAthHi3KJcBU6Q71KnRrkonbiC7+qgz3wX9QLmu4tn0cIzJNFBy6HtAoA==",
        "dev": true
      },
-@@ -10428,7 +10428,7 @@
+@@ -8124,7 +8124,7 @@
+     },
+     "node_modules/tiny-popup-menu": {
+       "version": "1.0.15",
+-      "resolved": "git+ssh://git@github.com/jwbonner/tiny-popup-menu.git#bce7cabccbf35a8e6b21a1f4e7eae635efd389d4",
++      "resolved": "git+https://github.com/jwbonner/tiny-popup-menu.git#bce7cabccbf35a8e6b21a1f4e7eae635efd389d4",
+       "integrity": "sha512-vhRR9m3vtI/QML/S/mEZ7Zt9mNqUJ0UjReQtqCXOadS+yAT8d6MFMUrQEyFiAqZ0TPXkT2LUTT2XtsF/tWJOjQ==",
+       "dev": true,
+       "license": "MIT",
+@@ -8596,7 +8596,7 @@
      },
      "node_modules/youtube-dl-exec": {
-       "version": "3.0.28",
--      "resolved": "git+ssh://git@github.com/jwbonner/youtube-dl-exec.git#708fe6410c4c9fa22cf09ab424b15546b178bdbe",
-+      "resolved": "git+https://github.com/jwbonner/youtube-dl-exec.git#708fe6410c4c9fa22cf09ab424b15546b178bdbe",
-       "integrity": "sha512-NUnrbJUun/ikPshAaIh9tpr0ZTKToDYC+wcir6itp513eUXUWFIXWYrVfFblTGuTmXylI4czYppkEa+GYMZIcA==",
+       "version": "3.1.19",
+-      "resolved": "git+ssh://git@github.com/jwbonner/youtube-dl-exec.git#cf57cd14eb1d1865e7d329c36ccc291a5ae9ec52",
++      "resolved": "git+https://github.com/jwbonner/youtube-dl-exec.git#cf57cd14eb1d1865e7d329c36ccc291a5ae9ec52",
+       "integrity": "sha512-/XPpzk1J0qWrBZQjDDg6ki9pUvgZVj6fMpJTo06h3KSXOIwzus9RsrsoP5MRFKri/gpIET0WajIiFtFMFE3oaQ==",
        "hasInstallScript": true,
        "license": "MIT",

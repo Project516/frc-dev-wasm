@@ -8,12 +8,7 @@ import java.util.Arrays;
 public final class SerialPortJNIImpl {
   private SerialPortJNIImpl() {}
 
-  public static int serialInitializePort(byte port) {
-    Sim.ensureInitialized();
-    return Handles.INVALID;
-  }
-
-  public static int serialInitializePortDirect(byte port, String portName) {
+  public static int serialInitializePort(String portName) {
     Sim.ensureInitialized();
     return Handles.INVALID;
   }

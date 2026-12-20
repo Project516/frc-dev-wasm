@@ -180,7 +180,7 @@ try {
   await page.evaluate(async () => {
     const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('frc-dev-wasm-files')).getDirectoryHandle('workspace')
     const writable = await (await dir.getFileHandle('build.gradle', { create: true })).createWritable()
-    await writable.write('plugins {\n    id "java"\n    id "org.wpilib.GradleRIO" version "2027.0.0-alpha-8"\n}\n')
+    await writable.write('plugins {\n    id "java"\n    id "org.wpilib.GradleRIO" version "2027.1-1.0-beta"\n}\n')
     await writable.close()
   })
   await ask('And the next step?')
@@ -195,7 +195,7 @@ try {
   await ask('Look up TimedRobot.addPeriodic and the command scheduler')
   await responses.filter({ hasText: 'Looked up.' }).first().waitFor({ timeout: 60_000 })
   const lookups = chats.slice(beforeLookup).map((c) => c.body.messages.at(-1)).filter((m) => m.role === 'tool').map((m) => m.content)
-  check('the javadoc tool returns the member of the 2027 class page', /^org\.wpilib\.framework\.TimedRobot \(WPILib 2027 \(alpha\) javadoc, .*wpilib\.core\/[\s\S]*Adds a periodic callback/.test(lookups[0] ?? ''), lookups[0])
+  check('the javadoc tool returns the member of the 2027 class page', /^org\.wpilib\.framework\.TimedRobot \(WPILib 2027 \(beta\) javadoc, .*wpilib\.core\/[\s\S]*Adds a periodic callback/.test(lookups[0] ?? ''), lookups[0])
   check('the docs tool returns matching pages of the 2027 docs', /The Command Scheduler - https:\/\/docs\.wpilib\.org\/en\/latest\/docs\/scheduler\.html/.test(lookups[1] ?? ''), lookups[1])
 
   await runCommand('Chat: Open Chat (Agent)')

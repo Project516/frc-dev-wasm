@@ -1,12 +1,14 @@
 package dev.project516.frcdevwasm.shim.net;
 
 import org.wpilib.net.ServiceData;
+import org.wpilib.net.UsbDevice;
 import java.util.ArrayList;
+import java.util.function.Consumer;
 
 /**
  * Pure-Java stand-in for the wpinet JNI library. The browser has no sockets or mDNS, so port
- * forwarding and the web server do nothing, announcers and resolvers report no implementation
- * and a resolver never finds a service.
+ * forwarding and the web server do nothing, announcers, resolvers and USB device detectors report
+ * no implementation, and a resolver never finds a service.
  */
 public final class WPINetJNIImpl {
   private WPINetJNIImpl() {}
@@ -83,5 +85,31 @@ public final class WPINetJNIImpl {
 
   public static ServiceData[] getMulticastServiceResolverData(int handle) {
     return NO_SERVICES;
+  }
+
+  private static int nextUsbDetector;
+
+  public static synchronized int createUsbDeviceDetector(
+      int port, Consumer<UsbDevice> connected, Consumer<UsbDevice> disconnected) {
+    if (port < 0 || port > 3) {
+      throw new IllegalArgumentException("USB port must be in the range 0-3");
+    }
+    return nextUsbDetector++;
+  }
+
+  public static void freeUsbDeviceDetector(int handle) {}
+
+  public static boolean startUsbDeviceDetector(int handle) {
+    return false;
+  }
+
+  public static void stopUsbDeviceDetector(int handle) {}
+
+  public static boolean isUsbDeviceDetectorRunning(int handle) {
+    return false;
+  }
+
+  public static boolean getUsbDeviceDetectorHasImplementation(int handle) {
+    return false;
   }
 }

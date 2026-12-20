@@ -6,8 +6,8 @@ import dev.project516.frcdevwasm.sim.Ports;
 import dev.project516.frcdevwasm.sim.Sim;
 import dev.project516.frcdevwasm.sim.Status;
 
-/** Port of sim/Encoder.cpp and the EncoderJNI wrappers. */
-public final class EncoderJNIImpl {
+/** Port of sim/QuadratureEncoder.cpp and the QuadratureEncoderJNI wrappers. */
+public final class QuadratureEncoderJNIImpl {
   private static final int K1X = 0;
   private static final int K2X = 1;
   private static final int K4X = 2;
@@ -29,7 +29,7 @@ public final class EncoderJNIImpl {
   private static final Handles.Limited<Encoder> ENCODERS =
       new Handles.Limited<>(Handles.ENCODER, Ports.ENCODERS + Ports.COUNTERS);
 
-  private EncoderJNIImpl() {}
+  private QuadratureEncoderJNIImpl() {}
 
   private static Encoder encoder(int handle) {
     Encoder e = ENCODERS.get(handle);
@@ -57,7 +57,7 @@ public final class EncoderJNIImpl {
     };
   }
 
-  public static int initializeEncoder(
+  public static int initializeQuadratureEncoder(
       int aChannel, int bChannel, boolean reverseDirection, int encodingType) {
     Sim.ensureInitialized();
     Object slot = new Object();
@@ -89,7 +89,7 @@ public final class EncoderJNIImpl {
     return handle;
   }
 
-  public static void freeEncoder(int id) {
+  public static void freeQuadratureEncoder(int id) {
     if (id == Handles.INVALID) {
       return;
     }
@@ -109,33 +109,33 @@ public final class EncoderJNIImpl {
     }
   }
 
-  public static void setEncoderSimDevice(int handle, int device) {
+  public static void setQuadratureEncoderSimDevice(int handle, int device) {
     Encoder encoder = ENCODERS.get(handle);
     if (encoder != null) {
       EncoderData.get(encoder.index).simDevice = device;
     }
   }
 
-  public static int getEncoder(int id) {
+  public static int getQuadratureEncoder(int id) {
     Encoder e = encoder(id);
     return e == null ? 0 : EncoderData.get(e.index).count.get();
   }
 
-  public static int getEncoderRaw(int id) {
+  public static int getQuadratureEncoderRaw(int id) {
     Encoder e = encoder(id);
     return e == null ? 0 : (int) (EncoderData.get(e.index).count.get() / decodingScaleFactor(e));
   }
 
   public static int getEncodingScaleFactor(int id) {
-    return getEncoderEncodingScale(id);
+    return getQuadratureEncoderEncodingScale(id);
   }
 
-  public static int getEncoderEncodingScale(int id) {
+  public static int getQuadratureEncoderEncodingScale(int id) {
     Encoder e = encoder(id);
     return e == null ? 0 : encodingScaleFactor(e);
   }
 
-  public static void resetEncoder(int id) {
+  public static void resetQuadratureEncoder(int id) {
     Encoder e = encoder(id);
     if (e != null) {
       EncoderData data = EncoderData.get(e.index);
@@ -144,7 +144,7 @@ public final class EncoderJNIImpl {
     }
   }
 
-  public static boolean getEncoderStopped(int id) {
+  public static boolean getQuadratureEncoderStopped(int id) {
     Encoder e = encoder(id);
     if (e == null) {
       return false;
@@ -152,28 +152,28 @@ public final class EncoderJNIImpl {
     return EncoderData.get(e.index).rate.get() == 0;
   }
 
-  public static boolean getEncoderDirection(int id) {
+  public static boolean getQuadratureEncoderDirection(int id) {
     Encoder e = encoder(id);
     return e != null && EncoderData.get(e.index).direction.get();
   }
 
-  public static double getEncoderDistance(int id) {
+  public static double getQuadratureEncoderDistance(int id) {
     Encoder e = encoder(id);
     return e == null ? 0 : EncoderData.get(e.index).count.get() * e.distancePerPulse;
   }
 
-  public static double getEncoderRate(int id) {
+  public static double getQuadratureEncoderRate(int id) {
     Encoder e = encoder(id);
     return e == null ? 0 : EncoderData.get(e.index).rate.get();
   }
 
-  public static void setEncoderRateWindow(int id, int windowMilliseconds) {
+  public static void setQuadratureEncoderRateWindow(int id, int windowMilliseconds) {
     if (encoder(id) != null && (windowMilliseconds < 5 || windowMilliseconds > 255)) {
       Status.check(Status.PARAMETER_OUT_OF_RANGE);
     }
   }
 
-  public static void setEncoderDistancePerPulse(int id, double value) {
+  public static void setQuadratureEncoderDistancePerPulse(int id, double value) {
     Encoder e = encoder(id);
     if (e == null) {
       return;
@@ -187,29 +187,29 @@ public final class EncoderJNIImpl {
     EncoderData.get(e.index).distancePerPulse.set(value);
   }
 
-  public static void setEncoderReverseDirection(int id, boolean value) {
+  public static void setQuadratureEncoderReverseDirection(int id, boolean value) {
     Encoder e = encoder(id);
     if (e != null) {
       EncoderData.get(e.index).reverseDirection.set(value);
     }
   }
 
-  public static int getEncoderFPGAIndex(int id) {
+  public static int getQuadratureEncoderFPGAIndex(int id) {
     Encoder e = encoder(id);
     return e == null ? 0 : e.index;
   }
 
-  public static double getEncoderDecodingScaleFactor(int id) {
+  public static double getQuadratureEncoderDecodingScaleFactor(int id) {
     Encoder e = encoder(id);
     return e == null ? 0.0 : decodingScaleFactor(e);
   }
 
-  public static double getEncoderDistancePerPulse(int id) {
+  public static double getQuadratureEncoderDistancePerPulse(int id) {
     Encoder e = encoder(id);
     return e == null ? 0.0 : EncoderData.get(e.index).distancePerPulse.get();
   }
 
-  public static int getEncoderEncodingType(int id) {
+  public static int getQuadratureEncoderEncodingType(int id) {
     Encoder e = encoder(id);
     return e == null ? K4X : e.encodingType;
   }

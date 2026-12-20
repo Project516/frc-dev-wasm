@@ -5,7 +5,7 @@ final class WsPower {
   private WsPower() {}
 
   static void register() {
-    Ws.type("RoboRIO", RoboRioData::ws);
+    Ws.type("Systemcore", SystemcoreData::ws);
     Ws.type("CTREPCM", CTREPCMData::ws);
     Ws.type("Solenoid", CTREPCMData::solenoidWs);
     Ws.type("PowerDistribution", PowerDistributionData::ws);

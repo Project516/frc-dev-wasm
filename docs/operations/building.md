@@ -35,6 +35,10 @@ Each built WPILib tool has a `source.txt` with a hash of the sources its build r
 - **WPILib.** `node scripts/diff-natives.mjs <old-jar-dir> <new-jar-dir>` lists the native methods a release adds or
   removes, so the shim can follow. `node packages/java/build.mjs --year <y>` then prints how many natives have an
   Impl.
+- **Installer pins.** At each WPILib release, match the versions in the WPILib installer's
+  [`scripts/versions.gradle`](https://github.com/wpilibsuite/WPILibInstaller-Avalonia/blob/main/scripts/versions.gradle):
+  the Java extensions (`packages/vscode-java/build.mjs`), AdvantageScope, Elastic and the season's JDK. Ignore its
+  `vsCodeVersion`: the workbench's VS Code comes from `@codingame/monaco-vscode-api`, which Renovate updates.
 - **vscode-wpilib.** Each season's version, commit and vsix checksum are pinned in
   `packages/vscode-wpilib/build.mjs`. Update all three, and check that `patches/<year>/` still applies.
 - **Lombok.** The site serves a lombok jar with upstream's fix for `@ExtensionMethod` (projectlombok/lombok#4103),

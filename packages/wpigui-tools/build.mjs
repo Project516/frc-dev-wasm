@@ -48,6 +48,7 @@ function prepareSource(upstream, year) {
   const patches = fs.readdirSync(patchDir).filter((f) => f.endsWith('.patch')).sort();
   const stamp = createHash('sha1');
   stamp.update(upstream);
+  stamp.update(SEASONS[year].tag);
   for (const p of patches) stamp.update(fs.readFileSync(path.join(patchDir, p)));
   const id = stamp.digest('hex');
   const stampFile = path.join(BUILD, 'src.stamp');

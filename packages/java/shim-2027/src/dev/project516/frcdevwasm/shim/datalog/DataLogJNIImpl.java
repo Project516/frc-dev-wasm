@@ -378,6 +378,16 @@ public final class DataLogJNIImpl {
     l.stopped = true;
   }
 
+  // DataLog::GetBufferFreeSpace reports what is left of its 1 MiB of outgoing buffers
+  private static final int BUFFER_CAPACITY = 1024 * 1024;
+
+  public static int getBufferFreeSpace(long impl) {
+    Log l = log(impl);
+    synchronized (l) {
+      return l.stopped || l.paused ? 0 : Math.max(0, BUFFER_CAPACITY - l.size);
+    }
+  }
+
   public static void close(long impl) {
     Log l;
     synchronized (DataLogJNIImpl.class) {

@@ -174,6 +174,8 @@ try {
   await page.locator('.editor-instance .monaco-editor').first().click()
   await goToLine(8)
   await page.keyboard.press('End')
+  // The language server lists its postfix templates first, so a prefix keeps the methods in the rows the widget renders
+  await page.keyboard.type('get')
   const completionAsked = Date.now()
   // The first request waits for the language server to index the JDK, so it is asked again until the list shows
   const suggestions = () => page.locator('.suggest-widget').innerText().catch(() => '')

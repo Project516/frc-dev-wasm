@@ -3,19 +3,15 @@ package dev.project516.frcdevwasm.test;
 import dev.project516.frcdevwasm.bridge.BridgeLoop;
 import dev.project516.frcdevwasm.bridge.LocalTransport;
 import org.wpilib.hardware.hal.AddressableLEDJNI;
-import org.wpilib.hardware.hal.DIOJNI;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.hardware.hal.PWMJNI;
 import org.wpilib.hardware.hal.util.AllocationException;
-import org.wpilib.hardware.hal.util.HalHandleException;
-import org.wpilib.hardware.hal.util.UncleanStatusException;
 import org.wpilib.hardware.led.AddressableLED;
 import org.wpilib.hardware.led.AddressableLEDBuffer;
 import org.wpilib.hardware.discrete.DigitalInput;
 import org.wpilib.hardware.discrete.DigitalOutput;
 import org.wpilib.simulation.AddressableLEDSim;
 import org.wpilib.simulation.DIOSim;
-import org.wpilib.simulation.DigitalPWMSim;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -119,13 +115,9 @@ public final class DigitalSimTest {
       AtomicInteger calls = new AtomicInteger();
       var cb = sim.registerValueCallback((name, value) -> calls.incrementAndGet(), false);
       sim.setValue(false);
-      sim.setPulseLength(2.5);
-      sim.setFilterIndex(2);
       Tests.eq(1, calls.get(), "callback fired");
       sim.resetData();
       Tests.check(sim.getValue(), "value default");
-      Tests.eq(0.0, sim.getPulseLength(), "pulse length default");
-      Tests.eq(-1, sim.getFilterIndex(), "filter index default");
       Tests.check(sim.getIsInput(), "input default");
       sim.setValue(false);
       Tests.eq(1, calls.get(), "callback dropped");
@@ -148,65 +140,6 @@ public final class DigitalSimTest {
     t.test("dio out of range channel", () -> {
       expectThrows(Throwable.class, null, () -> new DigitalInput(31).close());
       expectThrows(Throwable.class, null, () -> new DigitalOutput(-1).close());
-    });
-
-    t.test("digital pwm generator", () -> {
-      try (DigitalOutput out = new DigitalOutput(6)) {
-        out.enablePWM(0.25);
-        DigitalPWMSim sim = DigitalPWMSim.createForChannel(6);
-        Tests.check(sim.getInitialized(), "initialized");
-        Tests.eq(6, sim.getPin(), "pin");
-        Tests.near(0.25, sim.getDutyCycle(), 1e-9, "duty cycle");
-        out.updateDutyCycle(2.0);
-        Tests.near(1.0, sim.getDutyCycle(), 1e-9, "clamped high");
-        out.updateDutyCycle(-1.0);
-        Tests.near(0.0, sim.getDutyCycle(), 1e-9, "clamped low");
-        out.enablePPS(0.5);
-        out.setPWMRate(200);
-        out.disablePWM();
-        Tests.check(!sim.getInitialized(), "freed");
-      }
-    });
-
-    t.test("digital pwm callbacks and ports exhaust", () -> {
-      DigitalPWMSim sim = DigitalPWMSim.createForIndex(0);
-      sim.resetData();
-      AtomicInteger calls = new AtomicInteger();
-      var cb = sim.registerDutyCycleCallback((name, value) -> calls.incrementAndGet(), false);
-      int[] handles = new int[6];
-      try {
-        for (int i = 0; i < handles.length; i++) {
-          handles[i] = DIOJNI.allocateDigitalPWM();
-        }
-        Tests.check(sim.getInitialized(), "first generator initialized");
-        DIOJNI.setDigitalPWMDutyCycle(handles[0], 0.5);
-        DIOJNI.setDigitalPWMDutyCycle(handles[0], 0.5);
-        DIOJNI.setDigitalPWMPPS(handles[0], 0.75);
-        Tests.eq(2, calls.get(), "callbacks");
-        DIOJNI.setDigitalPWMOutputChannel(handles[0], 12);
-        Tests.eq(12, DigitalPWMSim.createForChannel(12).getPin(), "findForChannel");
-        expectThrows(UncleanStatusException.class, null, DIOJNI::allocateDigitalPWM);
-        expectThrows(HalHandleException.class, null, () -> DIOJNI.setDigitalPWMDutyCycle(0, 0.5));
-        expectThrows(HalHandleException.class, null, () -> DIOJNI.setDigitalPWMOutputChannel(0, 1));
-      } finally {
-        cb.close();
-        for (int h : handles) {
-          DIOJNI.freeDigitalPWM(h);
-        }
-        DIOJNI.freeDigitalPWM(0);
-      }
-      Tests.check(!sim.getInitialized(), "freed");
-    });
-
-    t.test("pulse is accepted but never pulsing", () -> {
-      try (DigitalOutput out = new DigitalOutput(12)) {
-        out.pulse(0.1);
-        Tests.check(!out.isPulsing(), "not pulsing");
-        DIOJNI.pulseMultiple(0b1010, 0.1);
-        Tests.check(!DIOJNI.isAnyPulsing(), "any pulsing");
-        expectThrows(HalHandleException.class, null, () -> DIOJNI.pulse(0, 0.1));
-        expectThrows(HalHandleException.class, null, () -> DIOJNI.isPulsing(0));
-      }
     });
 
   }

@@ -13,7 +13,7 @@ const { page, check } = t;
 // 2027 it selects the mode and the Enable button below it enables the robot.
 const [TELEOP, ENABLE, HARDWARE_MENU, PWM_OUTPUTS, KEYBOARD_0, JOYSTICK_0] =
   year === '2027'
-    ? [[41, 91], [27, 171], [127, 8], [150, 149], [50, 511], [287, 505]]
+    ? [[41, 91], [27, 171], [127, 8], [150, 131], [50, 511], [287, 505]]
     : [[48, 104], undefined, [156, 9], [160, 139], [40, 502], [300, 502]];
 // The value in the PWM Outputs window: its title bar changes color with the focus.
 const PWM_WINDOW = year === '2027' ? { x: 912, y: 45, width: 130, height: 28 } : { x: 905, y: 20, width: 115, height: 100 };

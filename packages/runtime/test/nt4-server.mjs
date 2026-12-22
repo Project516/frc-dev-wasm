@@ -159,6 +159,20 @@ test('an all subscription wins over a plain one for the same topic', async () =>
   c.conn.close();
 });
 
+test('another subscription to a topic neither sends its value again nor drops queued ones', async () => {
+  const server = serverWith('/a', '/b');
+  set(server, 2, 7);
+  const c = connect(server, [{ topics: ['/a'], options: { all: true } }]);
+  for (let i = 1; i <= 3; i++) set(server, 1, i);
+  c.subscribe(['/a', '/b'], {}, 2);
+  await sleep(40);
+  assert.deepEqual(c.values().map((v) => v[3]), [1, 2, 3, 7]);
+  c.subscribe(['/'], { prefix: true }, 3);
+  await sleep(150);
+  assert.equal(c.values().length, 4);
+  c.conn.close();
+});
+
 test('announces and unannounces are not held back by the period', async () => {
   const server = serverWith('/a');
   const c = connect(server, [{ options: { prefix: true } }]);

@@ -63,11 +63,17 @@ interface Topic extends NtTopic {
 }
 
 interface Subscription {
-  topics: string[];
+  topics: Set<string>;
   prefix: boolean;
   topicsOnly: boolean;
   all: boolean;
   periodMs: number;
+}
+
+function covers(sub: Subscription, name: string): boolean {
+  if (!sub.prefix) return sub.topics.has(name);
+  for (const prefix of sub.topics) if (name.startsWith(prefix)) return true;
+  return false;
 }
 
 class Client {
@@ -94,14 +100,19 @@ class Client {
     this.rttOnly = rttOnly;
   }
 
-  subscribe(uid: number, sub: Subscription): void {
+  /** Adds a subscription. `topics` are those it covers. */
+  subscribe(uid: number, sub: Subscription, topics: Topic[]): void {
     this.subs.set(uid, sub);
-    this.subscriptionsChanged();
+    for (const topic of topics) this.valueMatches.delete(topic.id);
+    this.updatePeriod();
   }
 
   unsubscribe(uid: number): void {
+    const sub = this.subs.get(uid);
+    if (!sub) return;
     this.subs.delete(uid);
-    this.subscriptionsChanged();
+    for (const [id, match] of this.valueMatches) if (match === sub) this.valueMatches.delete(id);
+    this.updatePeriod();
   }
 
   forget(topicId: number): void {
@@ -120,15 +131,14 @@ class Client {
     let found: Subscription | undefined;
     for (const sub of this.subs.values()) {
       if (wantValues && sub.topicsOnly) continue;
-      if (!sub.topics.some((t) => (sub.prefix ? topic.name.startsWith(t) : topic.name === t))) continue;
+      if (!covers(sub, topic.name)) continue;
       if (sub.all) return sub;
       found ??= sub;
     }
     return found;
   }
 
-  private subscriptionsChanged(): void {
-    this.valueMatches.clear();
+  private updatePeriod(): void {
     let period = Infinity;
     for (const sub of this.subs.values()) if (!sub.topicsOnly) period = Math.min(period, sub.periodMs);
     this.periodMs = period === Infinity ? DEFAULT_PERIOD_MS : period;
@@ -267,6 +277,11 @@ export class Nt4Server {
     this.forwardToRobot(topic, value);
   }
 
+  private coveredBy(sub: Subscription): Topic[] {
+    if (sub.prefix) return [...this.topics.values()].filter((topic) => covers(sub, topic.name));
+    return [...sub.topics].flatMap((name) => this.topics.get(name) ?? []);
+  }
+
   private isRetained(topic: Topic): boolean {
     return topic.properties.retained === true || topic.properties.persistent === true;
   }
@@ -373,8 +388,8 @@ export class Nt4Server {
         }
         case 'subscribe': {
           const options = params.options ?? {};
-          client.subscribe(params.subuid, {
-            topics: Array.isArray(params.topics) ? params.topics : [],
+          const sub: Subscription = {
+            topics: new Set(Array.isArray(params.topics) ? params.topics : []),
             prefix: options.prefix === true,
             topicsOnly: options.topicsonly === true,
             all: options.all === true,
@@ -384,12 +399,14 @@ export class Nt4Server {
                 : typeof options.periodic === 'number' && options.periodic >= 0
                   ? Math.max(options.periodic * 1000, FLUSH_MS)
                   : DEFAULT_PERIOD_MS,
-          });
-          for (const topic of this.topics.values()) {
-            if (!client.matches(topic, false)) continue;
-            if (!client.announced.has(topic.id)) this.announce(client, topic);
-            if (topic.value !== undefined && client.matches(topic, true)) client.values.set(topic.id, [[topic.timestamp, topic.value]]);
-          }
+          };
+          const topics = this.coveredBy(sub);
+          client.unsubscribe(params.subuid);
+          // As ntcore does, the last value goes only to a client that was not getting the topic's values
+          const unsent = sub.topicsOnly ? [] : topics.filter((topic) => topic.value !== undefined && !client.matches(topic, true));
+          client.subscribe(params.subuid, sub, topics);
+          for (const topic of topics) if (!client.announced.has(topic.id)) this.announce(client, topic);
+          for (const topic of unsent) client.values.set(topic.id, [[topic.timestamp, topic.value!]]);
           if (client.values.size) this.arm(client.nextSend);
           break;
         }

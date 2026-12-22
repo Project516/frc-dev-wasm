@@ -115,6 +115,12 @@ class Client {
     this.updatePeriod();
   }
 
+  queue(topicId: number, ts: number, value: NtValue, all: boolean): void {
+    const pending = this.values.get(topicId);
+    if (pending && all) pending.push([ts, value]);
+    else this.values.set(topicId, [[ts, value]]);
+  }
+
   forget(topicId: number): void {
     this.valueMatches.delete(topicId);
     this.values.delete(topicId);
@@ -344,9 +350,7 @@ export class Nt4Server {
       const sub = client.matches(topic, true);
       if (!sub) continue;
       if (!client.announced.has(topic.id)) this.announce(client, topic);
-      const pending = client.values.get(topic.id);
-      if (pending && sub.all) pending.push([ts, value]);
-      else client.values.set(topic.id, [[ts, value]]);
+      client.queue(topic.id, ts, value, sub.all);
       this.arm(client.nextSend);
     }
     this.emit({ kind: 'value', topic });
@@ -409,7 +413,7 @@ export class Nt4Server {
           for (const topic of unsent) {
             // A replaced subscription can leave samples that end with this value
             const queued = client.values.get(topic.id)?.at(-1);
-            if (queued?.[0] !== topic.timestamp) client.values.set(topic.id, [[topic.timestamp, topic.value!]]);
+            if (queued?.[0] !== topic.timestamp) client.queue(topic.id, topic.timestamp, topic.value!, client.matches(topic, true)!.all);
           }
           if (client.values.size) this.arm(client.nextSend);
           break;

@@ -306,9 +306,13 @@ export function createWpilibServices(host: FrcHost): FrcServices {
       warnings
     )
     for (const warning of warnings) write(`${YELLOW}warning: ${warning}${RESET}\n`)
-    const compiler = await getCompiler(assets.year)
-    const compiled = await compiler.compile(sources, { classes: built.result.jar, classpath: project.classpath, vendorJars: jars.compile })
-    reportDiagnostics(api, diagnostics, root, compiled, write, 'src/test/java')
+    const compile = { classes: built.result.jar, classpath: project.classpath, vendorJars: jars.compile }
+    const key = await compileKey(assets, sources, compile).catch(() => undefined)
+    const stored = key && (await storedBuild(api, root, key, 'compileTestJava'))
+    if (stored) write('UP-TO-DATE\n')
+    const compiled = stored || (await (await getCompiler(assets.year)).compile(sources, compile))
+    reportDiagnostics(api, diagnostics, root, compiled, stored ? () => undefined : write, 'src/test/java')
+    if (!stored && key && compiled.success) await storeBuild(api, root, key, compiled, 'compileTestJava')
     if (!compiled.success || !compiled.jar) {
       write(buildLine(false, started))
       void api.commands.executeCommand('workbench.actions.view.problems')

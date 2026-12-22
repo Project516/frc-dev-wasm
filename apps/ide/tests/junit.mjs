@@ -145,6 +145,7 @@ async function season(year) {
   const filtered = await shell('./gradlew test --tests ExampleTest.passes', 900_000)
   console.log(`time ${year}: filtered ./gradlew test ${seconds(started)}`)
   check(`${year}: --tests runs only the matching test`, /ExampleTest > passes\(\) PASSED/.test(filtered.text) && !/fails\(\)/.test(filtered.text) && filtered.status === 0, filtered.text.slice(-800))
+  check(`${year}: unchanged tests are not compiled again`, /> Task :compileTestJava\nUP-TO-DATE/.test(filtered.text), filtered.text.slice(-800))
 
   const fixed = await shell("sed -i 's/assertEquals(5,/assertEquals(4,/' src/test/java/frc/robot/ExampleTest.java")
   check(`${year}: the test is fixed`, fixed.status === 0, fixed.text.slice(-300))

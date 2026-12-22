@@ -1,52 +1,74 @@
 package dev.project516.frcdevwasm.shim.math.optimization;
 
+import dev.project516.frcdevwasm.shim.math.autodiff.Sparse;
+
 /**
- * Eigen::LDLT (diagonal pivoting, lower triangle only) on a dense row-major matrix, plus
- * Sleipnir's DenseRegularizedLDLT, which adds [δI, 0; 0, −γI] until the inertia is right.
+ * Sleipnir's RegularizedLDLT: factors the lower triangle of a symmetric matrix and adds
+ * [δI, 0; 0, −γI] until the inertia is right. Matrices under 25% filled are factored sparse.
  */
-final class Ldlt {
-  private final int numVars;
+abstract class Ldlt {
+  final int size;
+  final int numVars;
   private final int numEq;
   private final double gammaMin;
-  private double[] lu;
-  private int[] transpositions;
-  private int n;
   private boolean ok = true;
   private double prevDelta;
 
-  Ldlt(int numVars, int numEq, double gammaMin) {
+  Ldlt(int size, int numVars, int numEq, double gammaMin) {
+    this.size = size;
     this.numVars = numVars;
     this.numEq = numEq;
     this.gammaMin = gammaMin;
   }
 
-  /** Plain Eigen::LDLT of the lower triangle of a. */
-  static Ldlt of(double[] a, int n) {
-    Ldlt l = new Ldlt(n, 0, 0.0);
-    l.factor(a, n);
-    return l;
+  /** A solver for matrices whose lower triangle has that many nonzeros, all with the same pattern. */
+  static Ldlt create(int nonZeros, int numVars, int numEq, double gammaMin) {
+    int size = numVars + numEq;
+    return nonZeros < 0.25 * size * size
+        ? new SparseLdlt(size, numVars, numEq, gammaMin)
+        : new DenseLdlt(size, numVars, numEq, gammaMin);
   }
+
+  /** Solves a positive semidefinite system without regularizing it. Dependent rows need the pivoting of the dense solver. */
+  static double[] solveSemidefinite(Sparse lower, double[] b) {
+    Ldlt solver = create(lower.nonZeros(), lower.cols, 0, 0.0);
+    solver.load(lower);
+    boolean factored = solver.factor(0.0, 0.0);
+    if (solver instanceof SparseLdlt sparse && !(factored && sparse.accurate())) {
+      solver = new DenseLdlt(lower.cols, lower.cols, 0, 0.0);
+      solver.load(lower);
+      solver.factor(0.0, 0.0);
+    }
+    return solver.solve(b);
+  }
+
+  /** Takes the matrix that the next factorizations are of. */
+  abstract void load(Sparse lower);
+
+  /** Factors the loaded matrix plus [δI, 0; 0, −γI]; false if a zero pivot stops it. */
+  abstract boolean factor(double delta, double gamma);
+
+  /** An element of D. */
+  abstract double d(int i);
+
+  /** Solves with D's pseudo-inverse, as Eigen does. */
+  abstract double[] solve(double[] b);
 
   boolean success() {
     return ok;
   }
 
-  /** lhs is dense row-major with its lower triangle set; it is not modified. */
-  Ldlt compute(double[] lhs, int size) {
-    factor(lhs, size);
+  Ldlt compute(Sparse lower) {
+    load(lower);
+    ok = factor(0.0, 0.0);
     if (ok && idealInertia() && minAbsD() >= 1e-4) {
       prevDelta = 0.0;
       return this;
     }
     double delta = prevDelta == 0.0 ? 1e-4 : Vec.max(prevDelta / 2.0, Vec.EPSILON);
     double gamma = gammaMin;
-    double[] reg = new double[lhs.length];
     while (true) {
-      System.arraycopy(lhs, 0, reg, 0, lhs.length);
-      for (int i = 0; i < size; i++) {
-        reg[i * size + i] += i < numVars ? delta : -gamma;
-      }
-      factor(reg, size);
+      ok = factor(delta, gamma);
       if (ok) {
         int[] inertia = inertia();
         if (inertia[0] == numVars && inertia[1] == numEq && inertia[2] == 0) {
@@ -83,8 +105,8 @@ final class Ldlt {
 
   private double minAbsD() {
     double m = Double.POSITIVE_INFINITY;
-    for (int i = 0; i < n; i++) {
-      m = Math.min(m, Math.abs(lu[i * n + i]));
+    for (int i = 0; i < size; i++) {
+      m = Math.min(m, Math.abs(d(i)));
     }
     return m;
   }
@@ -92,8 +114,8 @@ final class Ldlt {
   /** {positive, negative, zero} counts of D. */
   private int[] inertia() {
     int[] out = new int[3];
-    for (int i = 0; i < n; i++) {
-      double d = lu[i * n + i];
+    for (int i = 0; i < size; i++) {
+      double d = d(i);
       if (d > Vec.EPSILON) {
         out[0]++;
       } else if (d < -Vec.EPSILON) {
@@ -103,128 +125,5 @@ final class Ldlt {
       }
     }
     return out;
-  }
-
-  /** ldlt_inplace<Lower>::unblocked from Eigen/src/Cholesky/LDLT.h. */
-  private void factor(double[] a, int size) {
-    n = size;
-    double[] m = a.clone();
-    lu = m;
-    int[] t = new int[size];
-    transpositions = t;
-    ok = true;
-    if (size <= 1) {
-      if (size == 1) {
-        t[0] = 0;
-      }
-      return;
-    }
-    boolean foundZeroPivot = false;
-    double[] temp = new double[size];
-    for (int k = 0; k < size; k++) {
-      int big = k;
-      double bigAbs = Math.abs(m[k * size + k]);
-      for (int i = k + 1; i < size; i++) {
-        double v = Math.abs(m[i * size + i]);
-        if (v > bigAbs) {
-          bigAbs = v;
-          big = i;
-        }
-      }
-      t[k] = big;
-      if (k != big) {
-        for (int j = 0; j < k; j++) {
-          swap(m, k * size + j, big * size + j);
-        }
-        for (int i = big + 1; i < size; i++) {
-          swap(m, i * size + k, i * size + big);
-        }
-        swap(m, k * size + k, big * size + big);
-        for (int i = k + 1; i < big; i++) {
-          double tmp = m[i * size + k];
-          m[i * size + k] = m[big * size + i];
-          m[big * size + i] = tmp;
-        }
-      }
-      int rs = size - k - 1;
-      if (k > 0) {
-        for (int j = 0; j < k; j++) {
-          temp[j] = m[j * size + j] * m[k * size + j];
-        }
-        double sum = 0.0;
-        for (int j = 0; j < k; j++) {
-          sum += m[k * size + j] * temp[j];
-        }
-        m[k * size + k] -= sum;
-        for (int i = k + 1; i < size; i++) {
-          double s = 0.0;
-          for (int j = 0; j < k; j++) {
-            s += m[i * size + j] * temp[j];
-          }
-          m[i * size + k] -= s;
-        }
-      }
-      double akk = m[k * size + k];
-      boolean valid = Math.abs(akk) > 0.0;
-      if (k == 0 && !valid) {
-        for (int j = 0; j < size; j++) {
-          t[j] = j;
-          for (int i = j + 1; i < size; i++) {
-            ok &= m[i * size + j] == 0.0;
-          }
-        }
-        return;
-      }
-      if (rs > 0 && valid) {
-        for (int i = k + 1; i < size; i++) {
-          m[i * size + k] /= akk;
-        }
-      } else if (rs > 0) {
-        for (int i = k + 1; i < size; i++) {
-          ok &= m[i * size + k] == 0.0;
-        }
-      }
-      if (foundZeroPivot && valid) {
-        ok = false;
-      } else if (!valid) {
-        foundZeroPivot = true;
-      }
-    }
-  }
-
-  private static void swap(double[] m, int a, int b) {
-    double t = m[a];
-    m[a] = m[b];
-    m[b] = t;
-  }
-
-  /** Solves with D's pseudo-inverse, as Eigen does. */
-  double[] solve(double[] b) {
-    double[] x = b.clone();
-    for (int k = 0; k < n; k++) {
-      swap(x, k, transpositions[k]);
-    }
-    for (int i = 0; i < n; i++) {
-      double s = x[i];
-      for (int j = 0; j < i; j++) {
-        s -= lu[i * n + j] * x[j];
-      }
-      x[i] = s;
-    }
-    for (int i = 0; i < n; i++) {
-      double d = lu[i * n + i];
-      x[i] = Math.abs(d) > Double.MIN_NORMAL ? x[i] / d : 0.0;
-    }
-    for (int i = n - 1; i >= 0; i--) {
-      double s = x[i];
-      for (int j = i + 1; j < n; j++) {
-        s -= lu[j * n + i] * x[j];
-      }
-      x[i] = s;
-    }
-    for (int k = n - 1; k >= 0; k--) {
-      swap(x, k, transpositions[k]);
-    }
-    return x;
   }
 }

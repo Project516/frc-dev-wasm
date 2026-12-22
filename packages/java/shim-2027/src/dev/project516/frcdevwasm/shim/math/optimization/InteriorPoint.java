@@ -73,12 +73,12 @@ final class InteriorPoint {
     final double tauMin = 0.99;
     double tau = tauMin;
     Filter filter = new Filter(Vec.norm1(ce) + Vec.norm1(Vec.minus(ci, s)));
-    int size = n + ne;
-    Ldlt solver = new Ldlt(n, ne, inRestoration ? 0.0 : 1e-10);
+    // Entries that H and AᵢᵀAᵢ share count twice, as in Sleipnir
+    int nonZeros = h.nonZeros() + Kkt.lhs(null, ai, Vec.filled(ni, 1.0), null, n).nonZeros() + ae.nonZeros();
+    Ldlt solver = Ldlt.create(nonZeros, n, ne, inRestoration ? 0.0 : 1e-10);
     final double alphaMin = 1e-7;
     int fullStepRejected = 0;
     double e0 = Kkt.unscaled(m.scaling, g, ae, ce, ai, ci, s, y, z, 0.0);
-    Sparse aiT = ai.transpose();
     while (e0 > o.tolerance) {
       double mu = st.mu[0];
       if (Infeasibility.equality(ae, ce)) {
@@ -109,23 +109,12 @@ final class InteriorPoint {
       for (int i = 0; i < ni; i++) {
         sigma[i] = sInv[i] * z[i];
       }
-      double[] lhs = new double[size * size];
-      addAtSigmaA(lhs, size, aiT, sigma);
-      double[] hDense = Newton.dense(h, size);
-      for (int i = 0; i < n * size; i++) {
-        lhs[i] += hDense[i];
-      }
-      for (int c = 0; c < ae.cols; c++) {
-        for (int i = ae.colStart[c]; i < ae.colStart[c + 1]; i++) {
-          lhs[(n + ae.rowIndex[i]) * size + c] = ae.values[i];
-        }
-      }
       double[] inner = new double[ni];
       for (int i = 0; i < ni; i++) {
         inner[i] = -sigma[i] * ci[i] + mu * sInv[i] + z[i];
       }
       double[] rhs = rhs(g, ae, y, ai, inner, ce, n, ne);
-      if (!solver.compute(lhs, size).success()) {
+      if (!solver.compute(Kkt.lhs(h, ai, sigma, ae, n)).success()) {
         return Status.FACTORIZATION_FAILED;
       }
       double[][] step = step(solver, rhs, Vec.minus(ci, s), ai, sigma, sInv, z, mu, n, ne);
@@ -300,7 +289,6 @@ final class InteriorPoint {
       }
       ae = m.ae(x);
       ai = m.ai(x);
-      aiT = ai.transpose();
       gS = m.g(x);
       g = gS.toDenseVector();
       h = m.h(x, y, z);
@@ -397,23 +385,5 @@ final class InteriorPoint {
       }
     }
     return alpha;
-  }
-
-  /** Adds the lower triangle of Aᵢᵀ Σ Aᵢ, accumulated by constraint as Eigen's product does. */
-  private static void addAtSigmaA(double[] lhs, int size, Sparse aiT, double[] sigma) {
-    for (int i = 0; i < aiT.cols; i++) {
-      int from = aiT.colStart[i];
-      int to = aiT.colStart[i + 1];
-      for (int a = from; a < to; a++) {
-        double va = aiT.values[a] * sigma[i];
-        int ra = aiT.rowIndex[a];
-        for (int b = from; b < to; b++) {
-          int rb = aiT.rowIndex[b];
-          if (ra >= rb) {
-            lhs[ra * size + rb] += va * aiT.values[b];
-          }
-        }
-      }
-    }
   }
 }

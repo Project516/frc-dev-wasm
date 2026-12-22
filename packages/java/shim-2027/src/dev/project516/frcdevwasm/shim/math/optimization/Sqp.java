@@ -37,8 +37,7 @@ final class Sqp {
       return Status.NONFINITE_INITIAL_GUESS;
     }
     Filter filter = new Filter(Vec.norm1(ce));
-    int size = n + ne;
-    Ldlt solver = new Ldlt(n, ne, 1e-10);
+    Ldlt solver = Ldlt.create(h.nonZeros() + ae.nonZeros(), n, ne, 1e-10);
     final double alphaMin = 1e-7;
     int fullStepRejected = 0;
     double e0 = Kkt.unscaled(m.scaling, g, ae, ce, y);
@@ -56,21 +55,15 @@ final class Sqp {
       if (Callbacks.run(callbacks, new Callbacks.Info(o.iterations, x, null, gS, h, ae, null))) {
         return Status.CALLBACK_REQUESTED_STOP;
       }
-      double[] lhs = Newton.dense(h, size);
-      for (int c = 0; c < ae.cols; c++) {
-        for (int i = ae.colStart[c]; i < ae.colStart[c + 1]; i++) {
-          lhs[(n + ae.rowIndex[i]) * size + c] = ae.values[i];
-        }
-      }
       double[] aeTy = ae.transposeTimes(y);
-      double[] rhs = new double[size];
+      double[] rhs = new double[n + ne];
       for (int i = 0; i < n; i++) {
         rhs[i] = -g[i] + aeTy[i];
       }
       for (int i = 0; i < ne; i++) {
         rhs[n + i] = -ce[i];
       }
-      if (!solver.compute(lhs, size).success()) {
+      if (!solver.compute(Kkt.lhs(h, null, null, ae, n)).success()) {
         return Status.FACTORIZATION_FAILED;
       }
       double[][] step = step(solver, rhs, n, ne);

@@ -406,7 +406,11 @@ export class Nt4Server {
           const unsent = sub.topicsOnly ? [] : topics.filter((topic) => topic.value !== undefined && !client.matches(topic, true));
           client.subscribe(params.subuid, sub, topics);
           for (const topic of topics) if (!client.announced.has(topic.id)) this.announce(client, topic);
-          for (const topic of unsent) client.values.set(topic.id, [[topic.timestamp, topic.value!]]);
+          for (const topic of unsent) {
+            // A replaced subscription can leave samples that end with this value
+            const queued = client.values.get(topic.id)?.at(-1);
+            if (queued?.[0] !== topic.timestamp) client.values.set(topic.id, [[topic.timestamp, topic.value!]]);
+          }
           if (client.values.size) this.arm(client.nextSend);
           break;
         }

@@ -170,6 +170,14 @@ test('another subscription to a topic neither sends its value again nor drops qu
   c.subscribe(['/'], { prefix: true }, 3);
   await sleep(150);
   assert.equal(c.values().length, 4);
+  for (let i = 4; i <= 6; i++) set(server, 1, i);
+  await sleep(150);
+  c.unsubscribe(2);
+  c.unsubscribe(3);
+  for (let i = 7; i <= 9; i++) set(server, 1, i);
+  c.subscribe(['/a'], { all: true }, 1);
+  await sleep(150);
+  assert.deepEqual(c.values().slice(4).map((v) => v[3]), [4, 5, 6, 7, 8, 9], 'replaced with the same id');
   c.conn.close();
 });
 

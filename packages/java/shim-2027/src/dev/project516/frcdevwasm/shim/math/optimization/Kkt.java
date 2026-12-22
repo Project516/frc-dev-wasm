@@ -1,8 +1,9 @@
 package dev.project516.frcdevwasm.shim.math.optimization;
 
 import dev.project516.frcdevwasm.shim.math.autodiff.Sparse;
+import java.util.Arrays;
 
-/** sleipnir/optimization/solver/util/kkt_error.hpp and problem_scaling.hpp. */
+/** The KKT matrix, and sleipnir/optimization/solver/util/kkt_error.hpp and problem_scaling.hpp. */
 final class Kkt {
   private Kkt() {}
 
@@ -37,6 +38,62 @@ final class Kkt {
     boolean isIdentity() {
       return f == 1.0 && ce.length == 0 && ci.length == 0;
     }
+  }
+
+  /**
+   * The lower triangle of [H + AᵢᵀΣAᵢ, 0; Aₑ, 0] with n variables, where h, ai and ae may be null.
+   * AᵢᵀΣAᵢ is summed by constraint, as Eigen's product is. Explicit zeros stay, so the pattern is
+   * the same on every iteration.
+   */
+  static Sparse lhs(Sparse h, Sparse ai, double[] sigma, Sparse ae, int n) {
+    int size = n + (ae == null ? 0 : ae.rows);
+    Sparse aiT = ai == null ? null : ai.transpose();
+    Sparse.Triplets out = new Sparse.Triplets(size);
+    double[] sum = new double[n];
+    int[] seenIn = Vec.filled(n, -1);
+    int[] rows = new int[n];
+    for (int col = 0; col < n; col++) {
+      int count = 0;
+      if (ai != null) {
+        for (int p = ai.colStart[col]; p < ai.colStart[col + 1]; p++) {
+          int i = ai.rowIndex[p];
+          for (int q = aiT.colStart[i]; q < aiT.colStart[i + 1]; q++) {
+            int row = aiT.rowIndex[q];
+            if (row >= col) {
+              if (seenIn[row] != col) {
+                seenIn[row] = col;
+                sum[row] = 0.0;
+                rows[count++] = row;
+              }
+              sum[row] += aiT.values[q] * sigma[i] * ai.values[p];
+            }
+          }
+        }
+      }
+      if (h != null) {
+        for (int p = h.colStart[col]; p < h.colStart[col + 1]; p++) {
+          int row = h.rowIndex[p];
+          if (row >= col) {
+            if (seenIn[row] != col) {
+              seenIn[row] = col;
+              sum[row] = 0.0;
+              rows[count++] = row;
+            }
+            sum[row] += h.values[p];
+          }
+        }
+      }
+      Arrays.sort(rows, 0, count);
+      for (int k = 0; k < count; k++) {
+        out.add(rows[k], col, sum[rows[k]]);
+      }
+      if (ae != null) {
+        for (int p = ae.colStart[col]; p < ae.colStart[col + 1]; p++) {
+          out.add(n + ae.rowIndex[p], col, ae.values[p]);
+        }
+      }
+    }
+    return Sparse.fromTriplets(out, size, size);
   }
 
   static final int INF_NORM_SCALED = 0;

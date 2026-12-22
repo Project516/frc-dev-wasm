@@ -106,6 +106,12 @@ final class Vec {
     return out;
   }
 
+  static int[] filled(int n, int v) {
+    int[] out = new int[n];
+    java.util.Arrays.fill(out, v);
+    return out;
+  }
+
   static double[] concat(double[]... parts) {
     int n = 0;
     for (double[] p : parts) {

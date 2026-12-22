@@ -251,8 +251,7 @@ final class FeasibilityRestoration {
 
   /** y = (AₑAₑᵀ)⁻¹Aₑ∇f. */
   static double[] multipliers(double[] g, Sparse ae) {
-    int m = ae.rows;
-    return Ldlt.of(lowerOfProduct(ae.transpose(), m), m).solve(ae.times(g));
+    return Ldlt.solveSemidefinite(lowerOfProduct(ae), ae.times(g));
   }
 
   /** [y; z] = (ÂÂᵀ)⁻¹Â[∇f; −μe] with Â = [Aₑ 0; Aᵢ −S], then z clamped. */
@@ -274,7 +273,7 @@ final class FeasibilityRestoration {
     }
     Sparse aHat = Sparse.fromTriplets(t, ne + ni, n + ni);
     double[] rhs = aHat.times(Vec.concat(g, Vec.filled(ni, -mu)));
-    double[] sol = Ldlt.of(lowerOfProduct(aHat.transpose(), ne + ni), ne + ni).solve(rhs);
+    double[] sol = Ldlt.solveSemidefinite(lowerOfProduct(aHat), rhs);
     double[] y = Vec.segment(sol, 0, ne);
     double[] z = Vec.segment(sol, ne, ni);
     for (int row = 0; row < ni; row++) {
@@ -283,28 +282,8 @@ final class FeasibilityRestoration {
     return new double[][] {y, z};
   }
 
-  /** Dense lower triangle of AAᵀ, given Aᵀ (columns are the rows of A). */
-  private static double[] lowerOfProduct(Sparse aT, int size) {
-    double[] out = new double[size * size];
-    for (int i = 0; i < size; i++) {
-      for (int j = 0; j <= i; j++) {
-        double sum = 0.0;
-        int a = aT.colStart[i];
-        int b = aT.colStart[j];
-        while (a < aT.colStart[i + 1] && b < aT.colStart[j + 1]) {
-          int ra = aT.rowIndex[a];
-          int rb = aT.rowIndex[b];
-          if (ra == rb) {
-            sum += aT.values[a++] * aT.values[b++];
-          } else if (ra < rb) {
-            a++;
-          } else {
-            b++;
-          }
-        }
-        out[i * size + j] = sum;
-      }
-    }
-    return out;
+  /** The lower triangle of AAᵀ. */
+  private static Sparse lowerOfProduct(Sparse a) {
+    return Kkt.lhs(null, a.transpose(), Vec.filled(a.cols, 1.0), null, a.rows);
   }
 }

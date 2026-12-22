@@ -18,7 +18,7 @@ final class Newton {
     }
     int n = m.numVars;
     Filter filter = new Filter(0.0);
-    Ldlt solver = new Ldlt(n, 0, 0.0);
+    Ldlt solver = Ldlt.create(h.nonZeros(), n, 0, 0.0);
     final double alphaMin = 1e-20;
     double e0 = Kkt.unscaled(m.scaling, g);
     while (e0 > o.tolerance) {
@@ -28,7 +28,7 @@ final class Newton {
       if (Callbacks.run(callbacks, new Callbacks.Info(o.iterations, x, null, gS, h, null, null))) {
         return Status.CALLBACK_REQUESTED_STOP;
       }
-      solver.compute(dense(h, n), n);
+      solver.compute(Kkt.lhs(h, null, null, null, n));
       double[] px = solver.solve(Vec.scale(-1.0, g));
       double alpha = 1.0;
       double dPhi = Vec.dot(g, px);
@@ -81,19 +81,5 @@ final class Newton {
   static double[] copyInto(double[] x, double[] src) {
     System.arraycopy(src, 0, x, 0, x.length);
     return x;
-  }
-
-  /** The lower triangle of a square sparse matrix as dense row-major. */
-  static double[] dense(Sparse a, int size) {
-    double[] out = new double[size * size];
-    for (int c = 0; c < a.cols; c++) {
-      for (int i = a.colStart[c]; i < a.colStart[c + 1]; i++) {
-        int r = a.rowIndex[i];
-        if (r >= c) {
-          out[r * size + c] += a.values[i];
-        }
-      }
-    }
-    return out;
   }
 }

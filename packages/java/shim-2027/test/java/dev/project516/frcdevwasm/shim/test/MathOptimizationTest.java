@@ -274,6 +274,85 @@ public final class MathOptimizationTest {
     }
   }
 
+  /** Large enough to be factored sparse; the expected values are the dense factorization's. */
+  public static void testLargeOptimalControlProblem() {
+    try (var p = new Problem()) {
+      int steps = 100;
+      double dt = 3.5 / steps;
+      var x = p.decisionVariable(2, steps + 1);
+      var u = p.decisionVariable(1, steps);
+      p.subjectTo(Constraints.eq(x.get(0, 0), 0.0));
+      p.subjectTo(Constraints.eq(x.get(1, 0), 0.0));
+      p.subjectTo(Constraints.eq(x.get(0, steps), 1.0));
+      p.subjectTo(Constraints.eq(x.get(1, steps), 0.0));
+      var cost = new Variable(0.0);
+      for (int k = 0; k < steps; k++) {
+        var moved = x.get(1, k).times(dt).plus(u.get(0, k).times(0.5 * dt * dt));
+        p.subjectTo(Constraints.eq(x.get(0, k + 1), x.get(0, k).plus(moved)));
+        p.subjectTo(Constraints.eq(x.get(1, k + 1), x.get(1, k).plus(u.get(0, k).times(dt))));
+        p.subjectTo(Constraints.bounds(-1.0, u.get(0, k), 1.0));
+        cost = cost.plus(u.get(0, k).times(u.get(0, k))).plus(x.get(0, k).minus(1).times(x.get(0, k).minus(1)));
+      }
+      p.minimize(cost);
+      int[] n = counter(p);
+      T.eq(ExitStatus.SUCCESS, p.solve());
+      T.near(0.9975106063020301, u.value(0, 0), 1e-8, "u0");
+      T.near(-0.1945063634848164, u.value(0, 50), 1e-8, "u50");
+      T.near(0.6497565608613158, x.value(0, 50), 1e-8, "x50");
+      T.near(41.3707385125, cost.value(), 1e-8, "cost");
+      T.eq(12, n[0], "iterations");
+    }
+  }
+
+  /** A chain couples only neighbors, so Newton factors it sparse. Every term is zero at all ones. */
+  public static void testLargeUnconstrainedChain() {
+    try (var p = new Problem()) {
+      var x = p.decisionVariable(50, 1);
+      var cost = new Variable(0.0);
+      for (int i = 0; i < 49; i++) {
+        x.get(i).setValue(0.8);
+        cost = cost.plus(rosenbrock(x.get(i), x.get(i + 1)));
+      }
+      x.get(49).setValue(0.8);
+      p.minimize(cost);
+      T.eq(ExitStatus.SUCCESS, p.solve());
+      for (int i = 0; i < 50; i++) {
+        T.near(1.0, x.value(i), 1e-8, "x" + i);
+      }
+    }
+  }
+
+  /**
+   * Copies of Waechter and Biegler's example, on which the line search fails and feasibility
+   * restoration has to find the way to x = 1, y = 0, z = 0.5.
+   */
+  public static void testLargeProblemNeedingFeasibilityRestoration() {
+    try (var p = new Problem()) {
+      var v = p.decisionVariable(3, 20);
+      var cost = new Variable(0.0);
+      for (int i = 0; i < 20; i++) {
+        var x = v.get(0, i);
+        var y = v.get(1, i);
+        var z = v.get(2, i);
+        x.setValue(-3.0);
+        y.setValue(1.0);
+        z.setValue(1.0);
+        cost = cost.plus(x);
+        p.subjectTo(Constraints.eq(x.times(x).minus(y).minus(1.0), 0.0));
+        p.subjectTo(Constraints.eq(x.minus(z).minus(0.5), 0.0));
+        p.subjectTo(Constraints.ge(y, 0.0));
+        p.subjectTo(Constraints.ge(z, 0.0));
+      }
+      p.minimize(cost);
+      T.eq(ExitStatus.SUCCESS, p.solve());
+      for (int i = 0; i < 20; i++) {
+        T.near(1.0, v.value(0, i), 1e-7, "x" + i);
+        T.near(0.0, v.value(1, i), 1e-7, "y" + i);
+        T.near(0.5, v.value(2, i), 1e-7, "z" + i);
+      }
+    }
+  }
+
   private static final double[][] ARM = {
     {1.0471975511965976, 1.0, 1.05, 7.528732135532033}, {1.0471975511965976, 1.0, 0.95, -2.5461620597327626},
     {1.0471975511965976, 1.0, 0.0, -98.4255779827279}, {1.0471975511965976, 1.0, -1.2, -219.99098794394865},

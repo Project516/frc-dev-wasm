@@ -281,6 +281,8 @@ try {
   await page.waitForTimeout(1000)
   const focused = await page.evaluate(() => document.activeElement?.closest('.terminal-wrapper') ? 'terminal' : document.activeElement?.className)
   check('the shell keeps the focus when the Sim GUI closes', focused === 'terminal', focused)
+  // After a failure the next commands would go into the editor
+  if (focused !== 'terminal') await focusTerminal()
 
   await page.keyboard.type('./gradlew build')
   await page.keyboard.press('Enter')

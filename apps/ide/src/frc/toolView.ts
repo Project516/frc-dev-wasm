@@ -66,7 +66,9 @@ export class FrameInput extends SimpleEditorInput {
   }
 
   close(): void {
-    for (const group of StandaloneServices.get(IEditorGroupsService).groups) void group.closeEditor(this)
+    // The next tab may take the focus only from the tool, not from the shell someone types in
+    const preserveFocus = document.activeElement !== this.frame
+    for (const group of StandaloneServices.get(IEditorGroupsService).groups) void group.closeEditor(this, { preserveFocus })
   }
 
   override dispose(): void {

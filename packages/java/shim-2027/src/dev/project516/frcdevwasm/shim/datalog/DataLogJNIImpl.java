@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -43,6 +44,9 @@ public final class DataLogJNIImpl {
     boolean paused;
     boolean stopped;
     volatile boolean closed;
+    /** Bytes in the file, and how many of them the last sync covered. */
+    long fileSize;
+    long synced;
     int nextId = 1;
     final Map<String, Entry> byName = new HashMap<>();
     final Map<Integer, String> names = new HashMap<>();
@@ -172,7 +176,7 @@ public final class DataLogJNIImpl {
     }
 
     // Without a file (it could not be opened or a write failed) records are dropped, so memory stays bounded.
-    void flushToFile() {
+    void flushToFile(boolean sync) {
       FileOutputStream written = null;
       synchronized (this) {
         if (memory) {
@@ -182,8 +186,10 @@ public final class DataLogJNIImpl {
           try {
             out.write(buf, 0, size);
             out.flush();
-            if (size > 0 && out instanceof FileOutputStream file) {
+            fileSize += size;
+            if (out instanceof FileOutputStream file && (sync ? fileSize > synced : fileSize - synced > synced / 8)) {
               written = file;
+              synced = fileSize;
             }
           } catch (IOException e) {
             out = null;
@@ -192,7 +198,9 @@ public final class DataLogJNIImpl {
         size = 0;
       }
       // java-web keeps written bytes in the descriptor until a sync or close, and the page reads the log
-      // after the program has stopped, without closing it. Outside the lock, so records do not wait for it.
+      // after the program has stopped, without closing it. A sync there copies the whole file, so the
+      // periodic flushes sync only when the log has grown by an eighth, and syncAtExit covers the rest.
+      // Outside the lock, so records do not wait for it.
       if (written != null) {
         try {
           written.getFD().sync();
@@ -235,6 +243,26 @@ public final class DataLogJNIImpl {
     return l;
   }
 
+  private static boolean exitHook;
+
+  private static synchronized void syncAtExit() {
+    if (exitHook) {
+      return;
+    }
+    exitHook = true;
+    Runtime.getRuntime()
+        .addShutdownHook(
+            new Thread(
+                () -> {
+                  List<Log> open;
+                  synchronized (DataLogJNIImpl.class) {
+                    open = List.copyOf(LOGS.values());
+                  }
+                  open.forEach(l -> l.flushToFile(true));
+                },
+                "frcdevwasm-datalog-exit"));
+  }
+
   public static long bgCreate(String dir, String filename, double period, String extraHeader) {
     Log l = new Log(false, extraHeader);
     String name =
@@ -249,6 +277,7 @@ public final class DataLogJNIImpl {
       if (BridgeLoop.isStarted()) {
         BridgeLoop.send("datalog.file", "", Map.of("path", file.getAbsolutePath()));
       }
+      syncAtExit();
       flushEvery(l, period);
     } catch (IOException e) {
       l.out = null;
@@ -268,7 +297,7 @@ public final class DataLogJNIImpl {
                 } catch (InterruptedException e) {
                   return;
                 }
-                l.flushToFile();
+                l.flushToFile(false);
               }
             },
             "frcdevwasm-datalog");
@@ -301,7 +330,7 @@ public final class DataLogJNIImpl {
       }
       String newDir = dir.isEmpty() ? "." : dir;
       File target = new File(newDir, l.file.getName());
-      l.flushToFile();
+      l.flushToFile(true);
       if (l.out == null || newDir.equals(l.dir) || !target.getParentFile().isDirectory() || target.exists() || l.file.length() > maxSize) {
         return;
       }
@@ -317,6 +346,7 @@ public final class DataLogJNIImpl {
       }
       closeQuietly(l.out);
       l.out = moved;
+      l.synced = 0;
       l.file.delete();
       l.file = target;
       l.dir = newDir;
@@ -339,6 +369,7 @@ public final class DataLogJNIImpl {
   public static long fgCreate(String filename, String extraHeader) throws IOException {
     Log l = new Log(false, extraHeader);
     l.out = new FileOutputStream(filename);
+    syncAtExit();
     return add(l);
   }
 
@@ -347,7 +378,7 @@ public final class DataLogJNIImpl {
   }
 
   public static void flush(long impl) {
-    log(impl).flushToFile();
+    log(impl).flushToFile(true);
   }
 
   /** Copies pending bytes starting at pos into buf. Returns 0 and clears when pos is at the end. */
@@ -374,7 +405,7 @@ public final class DataLogJNIImpl {
 
   public static void stop(long impl) {
     Log l = log(impl);
-    l.flushToFile();
+    l.flushToFile(true);
     l.stopped = true;
   }
 
@@ -396,7 +427,7 @@ public final class DataLogJNIImpl {
     }
     if (l != null) {
       l.closed = true;
-      l.flushToFile();
+      l.flushToFile(true);
       try {
         if (l.out != null) {
           l.out.close();

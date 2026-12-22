@@ -28,6 +28,9 @@ public final class AddressableLedData {
 
   /** The page sees the colors of the output's own range, from its start, as "&lt;data". */
   private final class DataValue extends SimValue {
+    /** The colors the page has, or null before the first message. */
+    private volatile byte[] sent;
+
     DataValue() {
       super("Data");
     }
@@ -50,6 +53,7 @@ public final class AddressableLedData {
     @Override
     public Object toJson() {
       byte[] bytes = getData(start.get(), length.get());
+      sent = bytes;
       List<Object> leds = new ArrayList<>(bytes.length / BYTES_PER_LED);
       for (int i = 0; i + 2 < bytes.length; i += BYTES_PER_LED) {
         Map<String, Object> led = new LinkedHashMap<>();
@@ -64,8 +68,11 @@ public final class AddressableLedData {
     @Override
     public void fromJson(Object json) {}
 
-    void changed() {
-      notifyChanged();
+    /** Robot code usually writes its buffer every loop, so equal colors are not sent again. */
+    void written() {
+      if (!Arrays.equals(getData(start.get(), length.get()), sent)) {
+        notifyChanged();
+      }
     }
   }
 
@@ -118,7 +125,7 @@ public final class AddressableLedData {
     DATA_CALLBACKS.invokeCatching(cb -> cb.callback(DATA_CALLBACKS.name, written, count));
     for (AddressableLedData led : ALL) {
       if (led.initialized.get() && led.overlaps(start, len)) {
-        led.dataValue.changed();
+        led.dataValue.written();
       }
     }
   }
@@ -151,6 +158,7 @@ public final class AddressableLedData {
     start.reset(0);
     length.reset(0);
     dataValue.clearCallbacks();
+    dataValue.sent = null;
     ws.rebind();
   }
 }

@@ -277,8 +277,11 @@ try {
   await page.keyboard.press('Control+C')
   await page.waitForFunction(() => /\^C[\s\S]*frc:\S*\$\s*$/.test(document.querySelector('.terminal-wrapper.active .xterm-rows')?.textContent ?? ''), undefined, { timeout: 60_000 })
   check('Ctrl+C stops the simulation and returns the prompt', true)
+  await page.waitForSelector('iframe[title="Simulation GUI"]', { state: 'detached', timeout: 60_000 })
+  await page.waitForTimeout(1000)
+  const focused = await page.evaluate(() => document.activeElement?.closest('.terminal-wrapper') ? 'terminal' : document.activeElement?.className)
+  check('the shell keeps the focus when the Sim GUI closes', focused === 'terminal', focused)
 
-  await focusTerminal()
   await page.keyboard.type('./gradlew build')
   await page.keyboard.press('Enter')
   await page.waitForTimeout(800)

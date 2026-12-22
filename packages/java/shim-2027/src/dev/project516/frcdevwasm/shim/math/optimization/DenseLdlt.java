@@ -34,11 +34,6 @@ final class DenseLdlt extends Ldlt {
   }
 
   @Override
-  boolean factorSemidefinite() {
-    return factor(0.0, 0.0);
-  }
-
-  @Override
   double d(int i) {
     return lu[i * size + i];
   }

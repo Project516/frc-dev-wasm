@@ -353,6 +353,28 @@ public final class MathOptimizationTest {
     }
   }
 
+  /** Only the shared time step has a cost, so every other row starts with a zero on the diagonal. */
+  public static void testSharedTimeStep() {
+    try (var p = new Problem()) {
+      int steps = 100;
+      var dt = p.decisionVariable();
+      var x = p.decisionVariable(2, steps + 1);
+      var u = p.decisionVariable(1, steps);
+      dt.setValue(0.01);
+      p.subjectTo(Constraints.eq(x.get(0, 0), 0.0));
+      p.subjectTo(Constraints.eq(x.get(1, 0), 0.0));
+      p.subjectTo(Constraints.eq(x.get(0, steps), 1.0));
+      for (int k = 0; k < steps; k++) {
+        p.subjectTo(Constraints.eq(x.get(0, k + 1), x.get(0, k).plus(x.get(1, k).times(dt))));
+        p.subjectTo(Constraints.eq(x.get(1, k + 1), x.get(1, k).plus(u.get(0, k).times(dt))));
+      }
+      p.minimize(dt.minus(0.01).times(dt.minus(0.01)));
+      T.eq(ExitStatus.SUCCESS, p.solve());
+      T.near(0.01, dt.value(), 1e-8, "dt");
+      T.near(1.0, x.value(0, steps), 1e-8, "x");
+    }
+  }
+
   private static final double[][] ARM = {
     {1.0471975511965976, 1.0, 1.05, 7.528732135532033}, {1.0471975511965976, 1.0, 0.95, -2.5461620597327626},
     {1.0471975511965976, 1.0, 0.0, -98.4255779827279}, {1.0471975511965976, 1.0, -1.2, -219.99098794394865},

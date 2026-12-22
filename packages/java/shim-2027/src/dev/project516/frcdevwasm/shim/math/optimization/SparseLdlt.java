@@ -32,6 +32,9 @@ final class SparseLdlt extends Ldlt {
   private double[] diagonal;
   private double[] values;
 
+  /** The smallest part of a pivot that its elimination left. */
+  private double accuracy;
+
   SparseLdlt(int size, int numVars, int numEq, double gammaMin) {
     super(size, numVars, numEq, gammaMin);
   }
@@ -45,7 +48,10 @@ final class SparseLdlt extends Ldlt {
   }
 
   private void analyze(Sparse a) {
-    perm = minimumDegree(a);
+    perm = minimumDegree(a, true);
+    if (perm == null) {
+      perm = minimumDegree(a, false);
+    }
     pivotOf = new int[size];
     for (int k = 0; k < size; k++) {
       pivotOf[perm[k]] = k;
@@ -96,10 +102,13 @@ final class SparseLdlt extends Ldlt {
   }
 
   /**
-   * Minimum degree on the elimination graph. A row with a zero diagonal, as constraints have, waits
-   * until a neighbor's elimination fills it, because it would be a zero pivot before that.
+   * Minimum degree on the elimination graph. With wait, a row with a zero diagonal, as constraints have,
+   * waits until a neighbor's elimination fills it, because it would be a zero pivot before that. Returns
+   * null when only such rows are left: the matrix then needs regularization in any order. A row that
+   * touches a large part of the matrix, such as a shared time step, comes last, as in Eigen's AMD: its
+   * elimination would connect all of its neighbors.
    */
-  private static int[] minimumDegree(Sparse a) {
+  private static int[] minimumDegree(Sparse a, boolean wait) {
     int n = a.cols;
     List<HashSet<Integer>> neighbors = new ArrayList<>(n);
     for (int i = 0; i < n; i++) {
@@ -118,17 +127,19 @@ final class SparseLdlt extends Ldlt {
         }
       }
     }
-    // Keys order by zero diagonal, then degree, then index.
-    long waiting = (long) n * n;
     long[] key = new long[n];
     TreeSet<Long> queue = new TreeSet<>();
     for (int i = 0; i < n; i++) {
-      key[i] = (zeroDiagonal[i] ? waiting : 0) + (long) neighbors.get(i).size() * n + i;
+      key[i] = key(i, neighbors.get(i).size(), wait && zeroDiagonal[i], n);
       queue.add(key[i]);
     }
     int[] order = new int[n];
     for (int k = 0; k < n; k++) {
-      int v = (int) (queue.pollFirst() % n);
+      long first = queue.pollFirst();
+      if (first / n / n == WAITING) {
+        return null;
+      }
+      int v = (int) (first % n);
       order[k] = v;
       HashSet<Integer> clique = neighbors.get(v);
       for (int u : clique) {
@@ -140,7 +151,7 @@ final class SparseLdlt extends Ldlt {
             of.add(w);
           }
         }
-        key[u] = (long) of.size() * n + u;
+        key[u] = key(u, of.size(), false, n);
         queue.add(key[u]);
       }
       neighbors.set(v, null);
@@ -148,18 +159,18 @@ final class SparseLdlt extends Ldlt {
     return order;
   }
 
+  private static final int WAITING = 1;
+  private static final int DENSE = 2;
+
+  /** Orders by dense, then waiting, then degree, then index. */
+  private static long key(int node, int degree, boolean waits, int n) {
+    int tier = degree > Math.max(16.0, 10.0 * Math.sqrt(n)) ? DENSE : waits ? WAITING : 0;
+    return ((long) tier * n + degree) * n + node;
+  }
+
   @Override
   boolean factor(double delta, double gamma) {
-    return factor(delta, gamma, false);
-  }
-
-  @Override
-  boolean factorSemidefinite() {
-    return factor(0.0, 0.0, true);
-  }
-
-  /** With semidefinite, a zero pivot is a dependent row, left out of the solution. */
-  private boolean factor(double delta, double gamma, boolean semidefinite) {
+    accuracy = 1.0;
     double[] y = new double[size];
     int[] seenIn = new int[size];
     int[] pattern = new int[size];
@@ -181,6 +192,7 @@ final class SparseLdlt extends Ldlt {
       }
       double dk = y[k] + (perm[k] < numVars ? delta : -gamma);
       y[k] = 0.0;
+      double unreduced = Math.abs(dk);
       for (; top < size; top++) {
         int i = pattern[top];
         double yi = y[i];
@@ -189,18 +201,24 @@ final class SparseLdlt extends Ldlt {
         for (int p = lStart[i]; p < end; p++) {
           y[lRow[p]] -= lValue[p] * yi;
         }
-        double l = semidefinite && diagonal[i] == 0.0 ? 0.0 : yi / diagonal[i];
+        double l = yi / diagonal[i];
         dk -= l * yi;
         lRow[end] = k;
         lValue[end] = l;
         lCount[i]++;
       }
       diagonal[k] = dk;
-      if (dk == 0.0 && !semidefinite) {
+      if (dk == 0.0) {
         return false;
       }
+      accuracy = Math.min(accuracy, Math.abs(dk) / unreduced);
     }
     return true;
+  }
+
+  /** Whether the last factorization can be trusted without pivoting. */
+  boolean accurate() {
+    return accuracy > 1e-10;
   }
 
   @Override

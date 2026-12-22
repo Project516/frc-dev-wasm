@@ -29,11 +29,16 @@ abstract class Ldlt {
         : new DenseLdlt(size, numVars, numEq, gammaMin);
   }
 
-  /** Solves a positive semidefinite system without regularizing it. */
+  /** Solves a positive semidefinite system without regularizing it. Dependent rows need the pivoting of the dense solver. */
   static double[] solveSemidefinite(Sparse lower, double[] b) {
     Ldlt solver = create(lower.nonZeros(), lower.cols, 0, 0.0);
     solver.load(lower);
-    solver.factorSemidefinite();
+    boolean factored = solver.factor(0.0, 0.0);
+    if (solver instanceof SparseLdlt sparse && !(factored && sparse.accurate())) {
+      solver = new DenseLdlt(lower.cols, lower.cols, 0, 0.0);
+      solver.load(lower);
+      solver.factor(0.0, 0.0);
+    }
     return solver.solve(b);
   }
 
@@ -42,8 +47,6 @@ abstract class Ldlt {
 
   /** Factors the loaded matrix plus [δI, 0; 0, −γI]; false if a zero pivot stops it. */
   abstract boolean factor(double delta, double gamma);
-
-  abstract boolean factorSemidefinite();
 
   /** An element of D. */
   abstract double d(int i);

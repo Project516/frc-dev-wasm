@@ -26,6 +26,8 @@ export function batchWrites(write: (text: string) => void, delayMs = 50) {
 // A pseudoterminal that build and simulation output goes to, mirrored in an output channel.
 export function createOutput(api: typeof vscode) {
   const channel = api.window.createOutputChannel(NAME)
+  // VS Code reads and writes the channel's whole log file each time it saves an append
+  const mirror = batchWrites((text) => channel.append(text), 1000)
   const emitter = new api.EventEmitter<string>()
   let terminal: vscode.Terminal | undefined
   let opened = false
@@ -52,10 +54,10 @@ export function createOutput(api: typeof vscode) {
   return {
     // Output channel only, for messages that should not open the terminal
     log(text: string) {
-      channel.append(text)
+      mirror.push(text)
     },
     write(text: string) {
-      channel.append(text)
+      mirror.push(text)
       ensureTerminal()
       const data = text.replace(/\r?\n/g, '\r\n')
       if (opened) emitter.fire(data)

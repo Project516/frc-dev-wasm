@@ -13,10 +13,10 @@ import {
   hasKotlinBuildScript,
   isRobotProject,
   limiter,
+  loadProjectLibraries,
   loadRobotProject,
   loadRuntimeAssets,
   loadTestSources,
-  loadVendorRequirements,
   projectYear,
   resolveProjectJars,
   resolveTestJars,
@@ -120,7 +120,7 @@ export function createWpilibServices(host: FrcHost): FrcServices {
       (await findRobotProjects(api)).map(async (root) => {
         const { year } = await yearOf(root)
         const rt = await runtime(year).catch((error) => void host.log(`${basename(root)}: ${String(error)}\n`))
-        return rt && { year, ...(await loadVendorRequirements(workspaceFiles(api, root), rt)) }
+        return rt && { year, ...(await loadProjectLibraries(workspaceFiles(api, root), rt)) }
       })
     )
     const byYear = new Map<string, VendorRequirement[]>()
@@ -371,7 +371,7 @@ export function createWpilibServices(host: FrcHost): FrcServices {
       const assets = await runtime(year)
       const failed = (error: unknown) => (host.log(`Java language support: ${String(error)}\n`), undefined)
       // A project the build cannot read still gets WPILib
-      const project = await loadRobotProject(workspaceFiles(api, folder), assets, basename(folder), { git: (args) => host.git(args, root) }).catch(failed)
+      const project = await loadProjectLibraries(workspaceFiles(api, folder), assets).catch(failed)
       if (!project) return { assets, site: assets.wpilibClasspath, vendor: [] }
       const support = vendors(year)
       const resolve: TestResolver['resolve'] = (requirements) => support.resolve(requirements, host.log)

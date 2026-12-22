@@ -346,7 +346,8 @@ async function writeBack(mount: Mount, changes: Changes, keep: boolean): Promise
   })
   await inBatches(changes.writes, WRITE_CONCURRENCY, async (write) => {
     const data = write.data ?? copies.get(write.from!)!
-    close(mount, write.path)
+    mount.files.get(write.path)?.sync?.close()
+    mount.files.delete(write.path)
     const handle = await (await parentOf(write.path)).getFileHandle(split(write.path).pop()!, { create: true })
     await writeFile(handle, data)
     if (keep) mount.files.set(write.path, await openFile(write.path, handle, mount.source.disk))

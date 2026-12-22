@@ -123,9 +123,25 @@ export class GitHost {
   }
 }
 
+// What FS.mkdir and FS.writeFile give a new node
+const DIRECTORY_MODE = 0o40777
+const FILE_MODE = 0o100666
+
 function mountLazily(FS, MEMFS, root, dirs, files) {
   FS.mkdirTree(root)
-  for (const dir of dirs) FS.mkdirTree(`${root}/${dir}`)
+  // Every command mounts the whole tree, and FS.mkdirTree and FS.writeFile look up each path from the root
+  const folders = new Map([['', FS.lookupPath(root).node]])
+  const child = (parent, name, mode) => (Object.hasOwn(parent.contents, name) ? parent.contents[name] : MEMFS.createNode(parent, name, mode, 0))
+  const place = (path, mode) => {
+    const slash = path.lastIndexOf('/')
+    return child(folder(path.slice(0, Math.max(slash, 0))), path.slice(slash + 1), mode)
+  }
+  const folder = (path) => {
+    let node = folders.get(path)
+    if (!node) folders.set(path, (node = place(path, DIRECTORY_MODE)))
+    return node
+  }
+  for (const dir of dirs) folder(dir)
   const originalDirs = new Set(dirs)
   const originalFiles = new Set()
   const file = MEMFS.ops_table.file
@@ -181,9 +197,7 @@ function mountLazily(FS, MEMFS, root, dirs, files) {
   }
 
   for (const f of files) {
-    const path = `${root}/${f.path}`
-    FS.writeFile(path, new Uint8Array(0))
-    const node = FS.lookupPath(path).node
+    const node = place(f.path, FILE_MODE)
     node.lazy = { size: f.size, read: f.read }
     node.origin = f.path
     node.atime = node.mtime = node.ctime = f.mtime

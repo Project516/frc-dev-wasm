@@ -157,6 +157,41 @@ export async function loadRobotProject(files: ProjectFiles, assets: RuntimeAsset
     generated[result.file.projectPath] = result.file.source;
   }
 
+  const { classpath, vendor, processors, libraries, test } = await readProjectLibraries(files, gradle, assets, warnings);
+
+  const deployFiles: Record<string, Uint8Array> = {};
+  for (const [path, data] of await readAll(files, await files.list('src/main/deploy/'))) {
+    deployFiles[path.slice('src/main/deploy/'.length)] = data;
+  }
+  const deploy = Object.keys(deployFiles).length ? zipSync(deployFiles, { level: 0 }) : undefined;
+
+  return { name, mainClass, sources, generated, classpath, vendor, processors, libraries, test, deploy, warnings };
+}
+
+// Only https repositories: the browser blocks plain http downloads for a page served over https, and the proxy takes https only.
+function mavenRepositories(dep: VendorDep, path: string, warnings: string[]): string[] {
+  const urls = Array.isArray(dep.mavenUrls) ? dep.mavenUrls : [];
+  if (dep.mavenUrls !== undefined && !Array.isArray(dep.mavenUrls)) warnings.push(`${path}: mavenUrls is not a list, so it is ignored`);
+  const repos: string[] = [];
+  for (const url of urls) {
+    if (typeof url !== 'string') warnings.push(`${path}: a mavenUrls entry is not text, so it is ignored`);
+    else if (!url.startsWith('https://')) warnings.push(`${path}: ${url} is ignored because only https repositories can be used from the browser`);
+    else repos.push(url.replace(/\/$/, ''));
+  }
+  return repos;
+}
+
+type ProjectLibraries = Pick<RobotProject, 'classpath' | 'vendor' | 'processors' | 'libraries' | 'test'>;
+
+/** What the project's vendordeps and its build.gradle put on the classpaths, without reading its sources or downloading anything. */
+export async function loadProjectLibraries(files: ProjectFiles, assets: RuntimeAssets): Promise<ProjectLibraries & { warnings: string[] }> {
+  const warnings: string[] = [];
+  const gradleBytes = await files.read('build.gradle');
+  const gradle = gradleBytes ? stripComments(decoder.decode(gradleBytes)) : '';
+  return { ...(await readProjectLibraries(files, gradle, assets, warnings)), warnings };
+}
+
+async function readProjectLibraries(files: ProjectFiles, gradle: string, assets: RuntimeAssets, warnings: string[]): Promise<ProjectLibraries> {
   const index = await loadVendorIndex(assets);
   const { classpath, vendor, repos, fixed } = await readVendorDeps(files, assets, index, warnings);
   const { libraries, test } = await readLibraries(files, gradle, assets, index, { repos, fixed }, warnings);
@@ -175,40 +210,7 @@ export async function loadRobotProject(files: ProjectFiles, assets: RuntimeAsset
       if (jar) processors.add(jar);
     }
   }
-
-  const deployFiles: Record<string, Uint8Array> = {};
-  for (const [path, data] of await readAll(files, await files.list('src/main/deploy/'))) {
-    deployFiles[path.slice('src/main/deploy/'.length)] = data;
-  }
-  const deploy = Object.keys(deployFiles).length ? zipSync(deployFiles, { level: 0 }) : undefined;
-
-  return { name, mainClass, sources, generated, classpath, vendor, processors: [...processors], libraries, test, deploy, warnings };
-}
-
-// Only https repositories: the browser blocks plain http downloads for a page served over https, and the proxy takes https only.
-function mavenRepositories(dep: VendorDep, path: string, warnings: string[]): string[] {
-  const urls = Array.isArray(dep.mavenUrls) ? dep.mavenUrls : [];
-  if (dep.mavenUrls !== undefined && !Array.isArray(dep.mavenUrls)) warnings.push(`${path}: mavenUrls is not a list, so it is ignored`);
-  const repos: string[] = [];
-  for (const url of urls) {
-    if (typeof url !== 'string') warnings.push(`${path}: a mavenUrls entry is not text, so it is ignored`);
-    else if (!url.startsWith('https://')) warnings.push(`${path}: ${url} is ignored because only https repositories can be used from the browser`);
-    else repos.push(url.replace(/\/$/, ''));
-  }
-  return repos;
-}
-
-/** The jars that the project's vendordeps and its build.gradle need, without downloading anything. */
-export async function loadVendorRequirements(
-  files: ProjectFiles,
-  assets: RuntimeAssets,
-): Promise<{ vendor: VendorRequirement[]; libraries: Libraries; warnings: string[] }> {
-  const warnings: string[] = [];
-  const index = await loadVendorIndex(assets);
-  const { vendor, repos, fixed } = await readVendorDeps(files, assets, index, warnings);
-  const gradleBytes = await files.read('build.gradle');
-  const gradle = gradleBytes ? stripComments(decoder.decode(gradleBytes)) : '';
-  return { vendor, libraries: (await readLibraries(files, gradle, assets, index, { repos, fixed }, warnings)).libraries, warnings };
+  return { classpath, vendor, processors: [...processors], libraries, test };
 }
 
 async function readLibraries(

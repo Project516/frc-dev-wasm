@@ -347,6 +347,13 @@ public final class Hal2027Test {
         a.setData(three);
         a.setData(three);
         Tests.eq(9, ledMessages("0", mark).get(0).size(), "writes in one flush keep the whole range");
+
+        mark = ledMark();
+        a.setData(three);
+        Tests.eq(List.of(), ledMessages("0", mark), "equal colors are not sent again");
+        a.setLength(2);
+        a.setData(three);
+        Tests.eq(List.of(List.of(10, 20, 30, 11, 21, 31)), ledMessages("0", mark), "a new length sends the colors again");
       }
     });
 

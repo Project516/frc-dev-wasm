@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Nt4Server, fromBridge } from '../src/nt4-server.ts';
-import { unpackAll } from '../src/msgpack.ts';
+import { unpackAll, Writer } from '../src/msgpack.ts';
 
 const PROTOCOL = 'v4.1.networktables.first.wpi.edu';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -156,6 +156,40 @@ test('an all subscription wins over a plain one for the same topic', async () =>
   for (let i = 1; i <= 3; i++) set(server, 1, i);
   await sleep(40);
   assert.deepEqual(c.values().map((v) => v[3]), [1, 2, 3]);
+  c.conn.close();
+});
+
+test('another subscription to a topic neither sends its value again nor drops queued ones', async () => {
+  const server = serverWith('/a', '/b');
+  set(server, 2, 7);
+  const c = connect(server, [{ topics: ['/a'], options: { all: true } }]);
+  for (let i = 1; i <= 3; i++) set(server, 1, i);
+  c.subscribe(['/a', '/b'], {}, 2);
+  await sleep(40);
+  assert.deepEqual(c.values().map((v) => v[3]), [1, 2, 3, 7]);
+  c.subscribe(['/'], { prefix: true }, 3);
+  await sleep(150);
+  assert.equal(c.values().length, 4);
+  for (let i = 4; i <= 6; i++) set(server, 1, i);
+  await sleep(150);
+  c.unsubscribe(2);
+  c.unsubscribe(3);
+  for (let i = 7; i <= 9; i++) set(server, 1, i);
+  c.subscribe(['/a'], { all: true }, 1);
+  await sleep(150);
+  assert.deepEqual(c.values().slice(4).map((v) => v[3]), [4, 5, 6, 7, 8, 9], 'replaced with the same id');
+
+  // The server does not send a client its own values, so the queue can end before the topic's last value
+  for (let i = 10; i <= 11; i++) set(server, 1, i);
+  c.conn.send(JSON.stringify([{ method: 'publish', params: { name: '/a', pubuid: 1, type: 'double' } }]));
+  const own = new Writer();
+  own.array(4);
+  for (const n of [1, ++stamp, 1]) own.int(n);
+  own.f64(12.5);
+  c.conn.send(own.finish());
+  c.subscribe(['/a'], { all: true }, 1);
+  await sleep(150);
+  assert.deepEqual(c.values().slice(10).map((v) => v[3]), [10, 11, 12.5], 'replaced after its own value');
   c.conn.close();
 });
 

@@ -55,10 +55,11 @@ public final class SwerveSim {
   public final Module[] modules;
   private final TalonFxSim[] drive;
   private final TalonFxSim[] steer;
-  private final Pigeon2Sim pigeon;
+  private final PigeonSim pigeon;
   private final SwerveDriveKinematics kinematics;
   private final SwerveDrivePoseEstimator estimator;
   private final SwerveModuleVelocity[] targets;
+  private final TalonFxSim.DynamicLimits[] driveLimits;
   private final double maxSpeed;
   private final double odometryFrequency;
 
@@ -69,14 +70,15 @@ public final class SwerveSim {
   private boolean syncing;
 
   public SwerveSim(
-      int id, int pigeonId, Module[] modules, double odometryFrequency, double[] odometryStdDevs, double[] visionStdDevs) {
+      int id, int pigeonType, int pigeonId, Module[] modules, double odometryFrequency, double[] odometryStdDevs, double[] visionStdDevs) {
     this.id = id;
     this.modules = modules;
     this.odometryFrequency = odometryFrequency;
-    this.pigeon = PhoenixSim.pigeon(pigeonId);
+    this.pigeon = PhoenixSim.pigeon(pigeonType, pigeonId);
     drive = new TalonFxSim[modules.length];
     steer = new TalonFxSim[modules.length];
     targets = new SwerveModuleVelocity[modules.length];
+    driveLimits = new TalonFxSim.DynamicLimits[modules.length];
     Translation2d[] locations = new Translation2d[modules.length];
     double max = 0;
     for (int i = 0; i < modules.length; i++) {
@@ -345,8 +347,7 @@ public final class SwerveSim {
     speed *= Math.cos(error);
     targets[i] = new SwerveModuleVelocity(speed, Rotation2d.fromRadians(angle));
 
-    Unit steerUnit = m.steerClosedLoopOutput() == OUTPUT_TORQUE_CURRENT ? Unit.TORQUE : Unit.VOLTAGE;
-    Request steerRequest = new Request(steerType == STEER_POSITION ? Kind.POSITION : Kind.MOTION_MAGIC_EXPO, steerUnit);
+    Request steerRequest = new Request(steerType == STEER_POSITION ? Kind.POSITION : Kind.MOTION_MAGIC_EXPO, steerUnit(i));
     steerRequest.position = angle / (2 * Math.PI);
     steer[i].control(steerRequest);
 
@@ -357,10 +358,60 @@ public final class SwerveSim {
       driveRequest = new Request(Kind.VELOCITY, driveUnit);
       driveRequest.velocity = rps;
     } else {
-      driveRequest = new Request(Kind.OPEN_LOOP, Unit.VOLTAGE);
-      driveRequest.output = speed / m.speedAt12Volts() * 12;
+      driveRequest = openLoop(speed / m.speedAt12Volts() * 12);
     }
+    driveRequest.limits = driveLimits[i];
     drive[i].control(driveRequest);
+  }
+
+  /** Limits the drive motor's currents from the next request on. */
+  public void limitDriveCurrents(int i, TalonFxSim.DynamicLimits limits) {
+    synchronized (PhoenixSim.LOCK) {
+      driveLimits[i] = limits;
+    }
+  }
+
+  /** Drives straight ahead at a voltage, to characterize the drive motors. */
+  public void characterizeTranslation(double volts) {
+    for (int i = 0; i < modules.length; i++) {
+      characterize(i, volts, 0);
+    }
+  }
+
+  /** Turns in place, with the drive voltage for a rate in radians per second. */
+  public void characterizeRotation(double rate) {
+    for (int i = 0; i < modules.length; i++) {
+      Translation2d location = new Translation2d(modules[i].x(), modules[i].y());
+      double angle = Math.atan2(location.getY(), location.getX()) + Math.PI / 2;
+      characterize(i, rate * location.getNorm() / maxSpeed * 12, wrap(angle) / (2 * Math.PI));
+    }
+  }
+
+  /** Applies a voltage to the steer motors while the drive motors coast. */
+  public void characterizeSteer(double volts) {
+    for (int i = 0; i < modules.length; i++) {
+      drive[i].control(new Request(Kind.NEUTRAL, Unit.VOLTAGE));
+      steer[i].control(openLoop(volts));
+    }
+  }
+
+  private void characterize(int i, double driveVolts, double steerRotations) {
+    Request steerRequest = new Request(Kind.POSITION, steerUnit(i));
+    steerRequest.position = steerRotations;
+    steer[i].control(steerRequest);
+    Request driveRequest = openLoop(driveVolts);
+    driveRequest.limits = driveLimits[i];
+    drive[i].control(driveRequest);
+  }
+
+  private static Request openLoop(double volts) {
+    Request request = new Request(Kind.OPEN_LOOP, Unit.VOLTAGE);
+    request.output = volts;
+    return request;
+  }
+
+  private Unit steerUnit(int i) {
+    return modules[i].steerClosedLoopOutput() == OUTPUT_TORQUE_CURRENT ? Unit.TORQUE : Unit.VOLTAGE;
   }
 
   private static double wrap(double radians) {

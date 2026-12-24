@@ -3,6 +3,7 @@ package dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.controls.jni;
 import dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.hardware.jni.HardwareJNIImpl;
 import dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.sim.PhoenixSim;
 import dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.sim.TalonFxSim;
+import dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.sim.TalonFxSim.DynamicLimits;
 import dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.sim.TalonFxSim.Kind;
 import dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.sim.TalonFxSim.Request;
 import dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.sim.TalonFxSim.Unit;
@@ -19,6 +20,15 @@ public final class ControlJNIImpl {
     HardwareJNIImpl.Device device = HardwareJNIImpl.deviceOf(deviceHash);
     if (device != null && device.model().equals("talon fx")) {
       PhoenixSim.talon(device.id()).control(request);
+    }
+    return 0;
+  }
+
+  /** Sets the dynamic current limits of the request that a Talon FX just got. */
+  public static int limitCurrents(int deviceHash, DynamicLimits limits) {
+    HardwareJNIImpl.Device device = HardwareJNIImpl.deviceOf(deviceHash);
+    if (device != null && device.model().equals("talon fx")) {
+      PhoenixSim.talon(device.id()).limitCurrents(limits);
     }
     return 0;
   }

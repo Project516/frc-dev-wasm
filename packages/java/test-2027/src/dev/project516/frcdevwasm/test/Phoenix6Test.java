@@ -25,7 +25,7 @@ public final class Phoenix6Test {
           Pigeon2 pigeon = new Pigeon2(3, new CANBus("rio"));
           pigeon.getSimState().setRawYaw(30);
           pigeon.getSimState().addYaw(15);
-          pigeon.getSimState().setAngularVelocityZ(90);
+          pigeon.getSimState().%SET_RATE%(90);
           out.append("yaw=").append(pigeon.getYaw().refresh().getValueAsDouble()).append('\\n');
           out.append("yawRate=").append(pigeon.getAngularVelocityZWorld().refresh().getValueAsDouble()).append('\\n');
           out.append("yawStatus=").append(pigeon.getYaw().refresh().getStatus()).append('\\n');
@@ -58,13 +58,14 @@ public final class Phoenix6Test {
       }
       """;
 
-  /** The JNI release and the java.lang.foreign release of the 2027 alphas. */
-  private static final String[] VERSIONS = {"26.50", "26.70"};
+  /** The JNI release and the java.lang.foreign release of the 2027 alphas, and the beta. */
+  private static final String[] VERSIONS = {"26.50", "26.70", "27.0"};
 
   public static void run(Tests t) {
     for (String version : VERSIONS) {
+      String rate = version.equals("27.0") ? "setAngularVelocityZProj" : "setAngularVelocityZ";
       t.test("Phoenix 6 " + version + " devices construct and signals mirror sim state inputs", () -> {
-        String result = VendorProbe.run("com/ctre/phoenix6/wpiapi-java", version, PROBE);
+        String result = VendorProbe.run("com/ctre/phoenix6/wpiapi-java", version, PROBE.replace("%SET_RATE%", rate));
         if (result == null) {
           System.out.println("skipped: no Phoenix 6 " + version + " downloaded");
           return;

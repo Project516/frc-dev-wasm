@@ -42,7 +42,7 @@ public final class CanCoderSim extends Device {
   }
 
   private double magnetOffset() {
-    return config.get("CANCoder_MagnetOffset");
+    return config.get("CANcoder_MagnetOffset");
   }
 
   /** The relative position in rotations. */
@@ -71,10 +71,10 @@ public final class CanCoderSim extends Device {
     synchronized (PhoenixSim.LOCK) {
       return switch (spn) {
         case "CANcoder_Position" -> position();
-        case "CANCoder_RawPos" -> direction() * rawPosition;
+        case "CANcoder_RawPos" -> direction() * rawPosition;
         case "CANcoder_AbsPosition" -> absolutePosition();
-        case "CANcoder_Velocity", "CANCoder_RawVel" -> velocity();
-        case "CANCoder_SupplyVoltage" -> supplyVoltage;
+        case "CANcoder_Velocity", "CANcoder_RawVel" -> velocity();
+        case "CANcoder_SupplyVoltage" -> supplyVoltage;
         case "CANcoder_MagHealth" -> magnetHealth;
         default -> Double.NaN;
       };

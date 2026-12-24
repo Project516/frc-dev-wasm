@@ -10,6 +10,7 @@ import com.ctre.phoenix6.swerve.ffi.SwerveNative.swerve_module_velocity_t;
 import dev.project516.frcdevwasm.shim.vendor.Upcalls;
 import dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.sim.PhoenixSim;
 import dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.sim.SwerveSim;
+import dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.sim.TalonFxSim.DynamicLimits;
 import dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.swerve.jni.SwerveJNIImpl;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -23,12 +24,13 @@ import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 
 /**
- * The swerve drivetrain of Phoenix 6 26.70 on the same {@link SwerveSim} as the JNI binding. Handles
+ * The swerve drivetrain of Phoenix 6 26.70 and later on the same {@link SwerveSim} as the JNI binding. Handles
  * to constants are the handles of {@link SwerveJNIImpl} as addresses. Requests that Java code wrote
  * run through the Java target of their upcall stub, with a parameters struct filled from the sim.
  */
 public final class SwerveNativeImpl {
   private static final long TELEMETRY_MILLIS = 20;
+  private static final int PIGEON3_ARRANGEMENT = 0;
   private static final Map<Integer, Thread> telemetry = new HashMap<>();
 
   private SwerveNativeImpl() {}
@@ -49,6 +51,10 @@ public final class SwerveNativeImpl {
 
   public static MemorySegment c_ctre_phoenix6_swerve_create_drivetrain_constants(MemorySegment network, int pigeon2Id) {
     return handle(SwerveJNIImpl.JNI_CreateDrivetrainConstants("", pigeon2Id));
+  }
+
+  public static MemorySegment c_ctre_phoenix6_swerve_create_drivetrain_constants(MemorySegment network, int pigeonType, int pigeonId) {
+    return handle(SwerveJNIImpl.createDrivetrainConstants(pigeonType == PIGEON3_ARRANGEMENT ? PhoenixSim.PIGEON3 : PhoenixSim.PIGEON2, pigeonId));
   }
 
   public static MemorySegment c_ctre_phoenix6_swerve_create_module_constants_arr(long numModules) {
@@ -109,6 +115,40 @@ public final class SwerveNativeImpl {
         driveInertia,
         steerFrictionVoltage,
         driveFrictionVoltage);
+  }
+
+  public static void c_ctre_phoenix6_swerve_set_module_constants(
+      MemorySegment constantsArr,
+      long moduleIdx,
+      int steerMotorId,
+      int driveMotorId,
+      int encoderId,
+      double encoderOffset,
+      double locationX,
+      double locationY,
+      boolean driveMotorInverted,
+      boolean steerMotorInverted,
+      boolean encoderInverted,
+      double driveMotorGearRatio,
+      double steerMotorGearRatio,
+      double couplingGearRatio,
+      double wheelRadius,
+      int steerMotorClosedLoopOutput,
+      int driveMotorClosedLoopOutput,
+      double slipCurrent,
+      double speedAt12Volts,
+      int driveMotorType,
+      int steerMotorType,
+      int feedbackSource,
+      double steerInertia,
+      double driveInertia,
+      double steerFrictionVoltage,
+      double driveFrictionVoltage,
+      double steerMotionMagicExpoKv,
+      double steerMotionMagicExpoKa) {
+    // The library puts the Motion Magic Expo gains in the steer motor config itself
+    c_ctre_phoenix6_swerve_set_module_constants(
+        constantsArr, moduleIdx, steerMotorId, driveMotorId, encoderId, encoderOffset, locationX, locationY, driveMotorInverted, steerMotorInverted, encoderInverted, driveMotorGearRatio, steerMotorGearRatio, couplingGearRatio, wheelRadius, steerMotorClosedLoopOutput, driveMotorClosedLoopOutput, slipCurrent, speedAt12Volts, driveMotorType, steerMotorType, feedbackSource, steerInertia, driveInertia, steerFrictionVoltage, driveFrictionVoltage);
   }
 
   // drivetrain
@@ -408,6 +448,25 @@ public final class SwerveNativeImpl {
     SwerveJNIImpl.JNI_Module_ResetPosition(id, (int) moduleIndex);
   }
 
+  public static void c_ctre_phoenix6_swerve_module_set_drive_dynamic_current_limits(
+      int id, long moduleIndex,
+      boolean dynamicStator, boolean dynamicSupply, boolean statorEnabled, boolean supplyEnabled, double statorLimit, double supplyLimit, double supplyLowerLimit, double supplyLowerTime) {
+    SwerveSim sim = SwerveJNIImpl.sim(id);
+    if (sim != null) {
+      sim.limitDriveCurrents((int) moduleIndex, new DynamicLimits(dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit));
+    }
+  }
+
+  public static void c_ctre_phoenix6_swerve_drivetrain_set_drive_dynamic_current_limits(
+      int id,
+      boolean dynamicStator, boolean dynamicSupply, boolean statorEnabled, boolean supplyEnabled, double statorLimit, double supplyLimit, double supplyLowerLimit, double supplyLowerTime) {
+    SwerveSim sim = SwerveJNIImpl.sim(id);
+    for (int i = 0; sim != null && i < sim.modules.length; i++) {
+      c_ctre_phoenix6_swerve_module_set_drive_dynamic_current_limits(
+          id, i, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit, supplyLowerLimit, supplyLowerTime);
+    }
+  }
+
   // native requests
 
   public static void c_ctre_phoenix6_swerve_drivetrain_set_control_idle(int id) {
@@ -472,5 +531,37 @@ public final class SwerveNativeImpl {
   public static int c_ctre_phoenix6_swerve_request_apply_apply_field_velocity(
       int id, double vx, double vy, double omega, MemorySegment feedforwardX, long countX, MemorySegment feedforwardY, long countY, double corX, double corY, int driveRequestType, int steerRequestType, boolean desaturate, int forwardPerspective) {
     return SwerveJNIImpl.JNI_Request_Apply_ApplyFieldVelocity(id, vx, vy, omega, null, null, corX, corY, driveRequestType, steerRequestType, desaturate, forwardPerspective);
+  }
+
+  public static void c_ctre_phoenix6_swerve_drivetrain_set_control_coast(int id) {
+    SwerveJNIImpl.setNative(id, SwerveSim::idle);
+  }
+
+  public static int c_ctre_phoenix6_swerve_request_apply_coast(int id) {
+    return SwerveJNIImpl.applyNow(id, SwerveSim::idle);
+  }
+
+  public static void c_ctre_phoenix6_swerve_drivetrain_set_control_sys_id_swerve_translation(int id, double volts) {
+    SwerveJNIImpl.setNative(id, s -> s.characterizeTranslation(volts));
+  }
+
+  public static int c_ctre_phoenix6_swerve_request_apply_sys_id_swerve_translation(int id, double volts) {
+    return SwerveJNIImpl.applyNow(id, s -> s.characterizeTranslation(volts));
+  }
+
+  public static void c_ctre_phoenix6_swerve_drivetrain_set_control_sys_id_swerve_rotation(int id, double rate) {
+    SwerveJNIImpl.setNative(id, s -> s.characterizeRotation(rate));
+  }
+
+  public static int c_ctre_phoenix6_swerve_request_apply_sys_id_swerve_rotation(int id, double rate) {
+    return SwerveJNIImpl.applyNow(id, s -> s.characterizeRotation(rate));
+  }
+
+  public static void c_ctre_phoenix6_swerve_drivetrain_set_control_sys_id_swerve_steer_gains(int id, double volts) {
+    SwerveJNIImpl.setNative(id, s -> s.characterizeSteer(volts));
+  }
+
+  public static int c_ctre_phoenix6_swerve_request_apply_sys_id_swerve_steer_gains(int id, double volts) {
+    return SwerveJNIImpl.applyNow(id, s -> s.characterizeSteer(volts));
   }
 }

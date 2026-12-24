@@ -1,7 +1,7 @@
 package dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.sim;
 
-/** A Pigeon 2. The sim state writes the raw yaw, which integrates so that a later setYaw survives. */
-public final class Pigeon2Sim extends Device {
+/** A Pigeon 2 or 3. The sim state writes the raw yaw, which integrates so that a later setYaw survives. */
+public final class PigeonSim extends Device {
   private double rawYaw;
   private double lastRaw;
   private double yawOffset;
@@ -12,8 +12,8 @@ public final class Pigeon2Sim extends Device {
   private double rateZ;
   private double supplyVoltage = 12;
 
-  Pigeon2Sim(int id) {
-    super("pigeon 2", id);
+  PigeonSim(String model, int id) {
+    super(model, id);
   }
 
   @Override
@@ -50,19 +50,19 @@ public final class Pigeon2Sim extends Device {
   public double signal(String spn) {
     synchronized (PhoenixSim.LOCK) {
       return switch (spn) {
-        case "Pigeon2Yaw" -> yaw();
-        case "Pigeon2Pitch" -> pitch;
-        case "Pigeon2Roll" -> roll;
-        case "Pigeon2AngularVelocityX", "Pigeon2AngularVelocityXWorld" -> rateX;
-        case "Pigeon2AngularVelocityY", "Pigeon2AngularVelocityYWorld" -> rateY;
-        case "Pigeon2AngularVelocityZ", "Pigeon2AngularVelocityZWorld" -> rateZ;
-        case "Pigeon2_SupplyVoltage" -> supplyVoltage;
-        case "Pigeon2Temperature" -> 30;
-        case "Pigeon2QuatW", "Pigeon2QuatX", "Pigeon2QuatY", "Pigeon2QuatZ" -> quaternion(spn);
-        case "Pigeon2GravityVectorX" -> -Math.sin(Math.toRadians(pitch));
-        case "Pigeon2GravityVectorY" ->
+        case "PigeonYaw" -> yaw();
+        case "PigeonPitch" -> pitch;
+        case "PigeonRoll" -> roll;
+        case "PigeonAngularVelocityX", "PigeonAngularVelocityXProj", "PigeonAngularVelocityXWorld" -> rateX;
+        case "PigeonAngularVelocityY", "PigeonAngularVelocityYProj", "PigeonAngularVelocityYWorld" -> rateY;
+        case "PigeonAngularVelocityZ", "PigeonAngularVelocityZProj", "PigeonAngularVelocityZWorld" -> rateZ;
+        case "Pigeon_SupplyVoltage" -> supplyVoltage;
+        case "PigeonTemperature" -> 30;
+        case "PigeonQuatW", "PigeonQuatX", "PigeonQuatY", "PigeonQuatZ" -> quaternion(spn);
+        case "PigeonGravityVectorX" -> -Math.sin(Math.toRadians(pitch));
+        case "PigeonGravityVectorY" ->
             Math.sin(Math.toRadians(roll)) * Math.cos(Math.toRadians(pitch));
-        case "Pigeon2GravityVectorZ" ->
+        case "PigeonGravityVectorZ" ->
             Math.cos(Math.toRadians(roll)) * Math.cos(Math.toRadians(pitch));
         default -> Double.NaN;
       };
@@ -77,16 +77,16 @@ public final class Pigeon2Sim extends Device {
     double cr = Math.cos(Math.toRadians(roll) / 2);
     double sr = Math.sin(Math.toRadians(roll) / 2);
     return switch (spn) {
-      case "Pigeon2QuatW" -> cr * cp * cy + sr * sp * sy;
-      case "Pigeon2QuatX" -> sr * cp * cy - cr * sp * sy;
-      case "Pigeon2QuatY" -> cr * sp * cy + sr * cp * sy;
+      case "PigeonQuatW" -> cr * cp * cy + sr * sp * sy;
+      case "PigeonQuatX" -> sr * cp * cy - cr * sp * sy;
+      case "PigeonQuatY" -> cr * sp * cy + sr * cp * sy;
       default -> cr * cp * sy - sr * sp * cy;
     };
   }
 
   @Override
   protected void action(String spn, double value) {
-    if (spn.equals("Pigeon2_SetYaw")) {
+    if (spn.equals("Pigeon_SetYaw")) {
       yawOffset = value - rawYaw;
     }
   }

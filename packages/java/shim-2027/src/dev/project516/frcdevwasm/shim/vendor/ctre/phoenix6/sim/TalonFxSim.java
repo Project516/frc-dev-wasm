@@ -36,6 +36,10 @@ public final class TalonFxSim extends Device {
     TORQUE
   }
 
+  /** Current limits a request carries, which replace the config while it runs. A zero limit keeps the configured one. */
+  public record DynamicLimits(
+      boolean stator, boolean supply, boolean statorEnabled, boolean supplyEnabled, double statorLimit, double supplyLimit) {}
+
   /** A control request as the application sent it. Unset profile limits use the config. */
   public static final class Request {
     public Kind kind = Kind.NEUTRAL;
@@ -52,6 +56,7 @@ public final class TalonFxSim extends Device {
     public int slot;
     public int leaderId;
     public boolean opposed;
+    public DynamicLimits limits;
 
     public Request(Kind kind, Unit unit) {
       this.kind = kind;
@@ -317,6 +322,14 @@ public final class TalonFxSim extends Device {
     }
   }
 
+  /** Sets the dynamic current limits of the running request. */
+  public void limitCurrents(DynamicLimits limits) {
+    synchronized (PhoenixSim.LOCK) {
+      request.limits = limits;
+      dirty = true;
+    }
+  }
+
   /** True while the request is a closed loop on the motor's sensor. */
   public boolean isClosedLoop() {
     return request.kind.ordinal() >= Kind.POSITION.ordinal()
@@ -410,12 +423,11 @@ public final class TalonFxSim extends Device {
       out = ramp(out, unit == Unit.DUTY ? dutyRamp : voltageRamp, unit == Unit.DUTY ? 1 : 12, closedLoop, dt);
     }
     double u;
-    double current = Double.NaN;
     switch (unit) {
       case DUTY -> u = out * s;
       case VOLTAGE -> u = out;
       default -> {
-        current = Math.max(peakReverseTorque, Math.min(peakForwardTorque, out));
+        double current = Math.max(peakReverseTorque, Math.min(peakForwardTorque, out));
         u = current * ohms() + omega / rpsPerVolt();
       }
     }
@@ -430,7 +442,7 @@ public final class TalonFxSim extends Device {
     duty = s > 0 ? u / s : 0;
     statorCurrent = (u - omega / rpsPerVolt()) / ohms();
     supplyCurrent = Math.max(0, duty * statorCurrent);
-    torqueCurrent = Double.isNaN(current) ? statorCurrent : current;
+    torqueCurrent = statorCurrent;
     if (!closedLoop) {
       closedLoopOutput = 0;
     }
@@ -448,6 +460,19 @@ public final class TalonFxSim extends Device {
 
   private double limitCurrent(double u, double omega, double s) {
     double emf = omega / rpsPerVolt();
+    boolean statorLimited = this.statorLimited;
+    boolean supplyLimited = this.supplyLimited;
+    double statorLimit = this.statorLimit;
+    double supplyLimit = this.supplyLimit;
+    DynamicLimits dynamic = request.limits;
+    if (dynamic != null && dynamic.stator()) {
+      statorLimited = dynamic.statorEnabled();
+      statorLimit = dynamic.statorLimit() != 0 ? dynamic.statorLimit() : statorLimit;
+    }
+    if (dynamic != null && dynamic.supply()) {
+      supplyLimited = dynamic.supplyEnabled();
+      supplyLimit = dynamic.supplyLimit() != 0 ? dynamic.supplyLimit() : supplyLimit;
+    }
     double limit = Double.POSITIVE_INFINITY;
     if (statorLimited && statorLimit > 0) {
       limit = statorLimit;

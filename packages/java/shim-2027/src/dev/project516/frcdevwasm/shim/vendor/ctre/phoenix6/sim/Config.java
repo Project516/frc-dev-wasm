@@ -16,8 +16,9 @@ public final class Config {
 
   static {
     for (SpnValue spn : SpnValue.values()) {
-      BY_NAME.put(spn.name(), spn.value);
-      BY_VALUE.put(spn.value, spn.name());
+      String name = currentName(spn.name());
+      BY_NAME.put(name, spn.value);
+      BY_VALUE.put(spn.value, name);
     }
   }
 
@@ -30,14 +31,23 @@ public final class Config {
     this.model = model;
   }
 
-  static String nameOf(int spn) {
+  /** The name Phoenix 6 27.0 gave an SPN that earlier versions name differently. */
+  private static String currentName(String name) {
+    if (name.startsWith("Pigeon2")) {
+      return "Pigeon" + name.substring("Pigeon2".length());
+    }
+    return name.startsWith("CANCoder_") ? "CANcoder_" + name.substring("CANCoder_".length()) : name;
+  }
+
+  /** The 27.0 name of an SPN, in any version. */
+  public static String nameOf(int spn) {
     return BY_VALUE.get(spn);
   }
 
   static boolean isAction(String name) {
     return name.equals("TalonFX_SetSensorPosition")
         || name.equals("CANcoder_SetSensorPosition")
-        || name.equals("Pigeon2_SetYaw")
+        || name.equals("Pigeon_SetYaw")
         || name.startsWith("ClearStickyFault_")
         || name.equals("SPN_ClearStickyFaults");
   }
@@ -73,6 +83,7 @@ public final class Config {
       case "talon fx" -> "TalonFXConfiguration";
       case "cancoder" -> "CANcoderConfiguration";
       case "pigeon 2" -> "Pigeon2Configuration";
+      case "pigeon 3" -> "Pigeon3Configuration";
       case "talon fxs" -> "TalonFXSConfiguration";
       case "canrange" -> "CANrangeConfiguration";
       case "candi" -> "CANdiConfiguration";

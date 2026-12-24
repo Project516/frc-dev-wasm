@@ -399,7 +399,9 @@ public final class SwerveSim {
     Request steerRequest = new Request(Kind.POSITION, steerUnit(i));
     steerRequest.position = steerRotations;
     steer[i].control(steerRequest);
-    drive[i].control(openLoop(driveVolts));
+    Request driveRequest = openLoop(driveVolts);
+    driveRequest.limits = driveLimits[i];
+    drive[i].control(driveRequest);
   }
 
   private static Request openLoop(double volts) {

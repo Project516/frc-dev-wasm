@@ -423,12 +423,11 @@ public final class TalonFxSim extends Device {
       out = ramp(out, unit == Unit.DUTY ? dutyRamp : voltageRamp, unit == Unit.DUTY ? 1 : 12, closedLoop, dt);
     }
     double u;
-    double current = Double.NaN;
     switch (unit) {
       case DUTY -> u = out * s;
       case VOLTAGE -> u = out;
       default -> {
-        current = Math.max(peakReverseTorque, Math.min(peakForwardTorque, out));
+        double current = Math.max(peakReverseTorque, Math.min(peakForwardTorque, out));
         u = current * ohms() + omega / rpsPerVolt();
       }
     }
@@ -443,7 +442,7 @@ public final class TalonFxSim extends Device {
     duty = s > 0 ? u / s : 0;
     statorCurrent = (u - omega / rpsPerVolt()) / ohms();
     supplyCurrent = Math.max(0, duty * statorCurrent);
-    torqueCurrent = Double.isNaN(current) ? statorCurrent : current;
+    torqueCurrent = statorCurrent;
     if (!closedLoop) {
       closedLoopOutput = 0;
     }

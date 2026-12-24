@@ -1,6 +1,7 @@
 package dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.controls.ffi;
 
 import dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.controls.jni.ControlJNIImpl;
+import dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.sim.PhoenixSim;
 import dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.sim.TalonFxSim.DynamicLimits;
 import java.lang.foreign.MemorySegment;
 
@@ -60,8 +61,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlDutyCycleOut(canbus, deviceHash, updateFrequency, Output, EnableFOC, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlDutyCycleOut(canbus, deviceHash, updateFrequency, Output, EnableFOC, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlTorqueCurrentFOC(
@@ -101,8 +104,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlTorqueCurrentFOC(canbus, deviceHash, updateFrequency, Output, MaxAbsDutyCycle, Deadband, OverrideCoastDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlTorqueCurrentFOC(canbus, deviceHash, updateFrequency, Output, MaxAbsDutyCycle, Deadband, OverrideCoastDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlVoltageOut(
@@ -140,8 +145,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlVoltageOut(canbus, deviceHash, updateFrequency, Output, EnableFOC, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlVoltageOut(canbus, deviceHash, updateFrequency, Output, EnableFOC, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlPositionDutyCycle(
@@ -185,8 +192,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlPositionDutyCycle(canbus, deviceHash, updateFrequency, Position, Velocity, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlPositionDutyCycle(canbus, deviceHash, updateFrequency, Position, Velocity, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlPositionVoltage(
@@ -230,8 +239,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlPositionVoltage(canbus, deviceHash, updateFrequency, Position, Velocity, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlPositionVoltage(canbus, deviceHash, updateFrequency, Position, Velocity, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlPositionTorqueCurrentFOC(
@@ -273,8 +284,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlPositionTorqueCurrentFOC(canbus, deviceHash, updateFrequency, Position, Velocity, FeedForward, Slot, OverrideCoastDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlPositionTorqueCurrentFOC(canbus, deviceHash, updateFrequency, Position, Velocity, FeedForward, Slot, OverrideCoastDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlVelocityDutyCycle(
@@ -318,8 +331,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlVelocityDutyCycle(canbus, deviceHash, updateFrequency, Velocity, Acceleration, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlVelocityDutyCycle(canbus, deviceHash, updateFrequency, Velocity, Acceleration, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlVelocityVoltage(
@@ -363,8 +378,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlVelocityVoltage(canbus, deviceHash, updateFrequency, Velocity, Acceleration, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlVelocityVoltage(canbus, deviceHash, updateFrequency, Velocity, Acceleration, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlVelocityTorqueCurrentFOC(
@@ -406,8 +423,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlVelocityTorqueCurrentFOC(canbus, deviceHash, updateFrequency, Velocity, Acceleration, FeedForward, Slot, OverrideCoastDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlVelocityTorqueCurrentFOC(canbus, deviceHash, updateFrequency, Velocity, Acceleration, FeedForward, Slot, OverrideCoastDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlMotionMagicDutyCycle(
@@ -449,8 +468,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlMotionMagicDutyCycle(canbus, deviceHash, updateFrequency, Position, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlMotionMagicDutyCycle(canbus, deviceHash, updateFrequency, Position, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlMotionMagicVoltage(
@@ -492,8 +513,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlMotionMagicVoltage(canbus, deviceHash, updateFrequency, Position, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlMotionMagicVoltage(canbus, deviceHash, updateFrequency, Position, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlMotionMagicTorqueCurrentFOC(
@@ -533,8 +556,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlMotionMagicTorqueCurrentFOC(canbus, deviceHash, updateFrequency, Position, FeedForward, Slot, OverrideCoastDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlMotionMagicTorqueCurrentFOC(canbus, deviceHash, updateFrequency, Position, FeedForward, Slot, OverrideCoastDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlFollower(
@@ -560,8 +585,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlFollower(canbus, deviceHash, updateFrequency, LeaderID, MotorAlignment);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlFollower(canbus, deviceHash, updateFrequency, LeaderID, MotorAlignment);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlStrictFollower(
@@ -585,8 +612,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlStrictFollower(canbus, deviceHash, updateFrequency, LeaderID);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlStrictFollower(canbus, deviceHash, updateFrequency, LeaderID);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlNeutralOut(
@@ -610,8 +639,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlNeutralOut(canbus, deviceHash, updateFrequency, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlNeutralOut(canbus, deviceHash, updateFrequency, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlCoastOut(
@@ -643,8 +674,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlStaticBrake(canbus, deviceHash, updateFrequency, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlStaticBrake(canbus, deviceHash, updateFrequency, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlMotionMagicVelocityDutyCycle(
@@ -688,8 +721,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlMotionMagicVelocityDutyCycle(canbus, deviceHash, updateFrequency, Velocity, Acceleration, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlMotionMagicVelocityDutyCycle(canbus, deviceHash, updateFrequency, Velocity, Acceleration, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlMotionMagicVelocityTorqueCurrentFOC(
@@ -731,8 +766,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlMotionMagicVelocityTorqueCurrentFOC(canbus, deviceHash, updateFrequency, Velocity, Acceleration, FeedForward, Slot, OverrideCoastDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlMotionMagicVelocityTorqueCurrentFOC(canbus, deviceHash, updateFrequency, Velocity, Acceleration, FeedForward, Slot, OverrideCoastDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlMotionMagicVelocityVoltage(
@@ -776,8 +813,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlMotionMagicVelocityVoltage(canbus, deviceHash, updateFrequency, Velocity, Acceleration, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlMotionMagicVelocityVoltage(canbus, deviceHash, updateFrequency, Velocity, Acceleration, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlMotionMagicExpoDutyCycle(
@@ -819,8 +858,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlMotionMagicExpoDutyCycle(canbus, deviceHash, updateFrequency, Position, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlMotionMagicExpoDutyCycle(canbus, deviceHash, updateFrequency, Position, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlMotionMagicExpoVoltage(
@@ -862,8 +903,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlMotionMagicExpoVoltage(canbus, deviceHash, updateFrequency, Position, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlMotionMagicExpoVoltage(canbus, deviceHash, updateFrequency, Position, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlMotionMagicExpoTorqueCurrentFOC(
@@ -903,8 +946,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlMotionMagicExpoTorqueCurrentFOC(canbus, deviceHash, updateFrequency, Position, FeedForward, Slot, OverrideCoastDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlMotionMagicExpoTorqueCurrentFOC(canbus, deviceHash, updateFrequency, Position, FeedForward, Slot, OverrideCoastDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlDynamicMotionMagicDutyCycle(
@@ -952,8 +997,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlDynamicMotionMagicDutyCycle(canbus, deviceHash, updateFrequency, Position, Velocity, Acceleration, Jerk, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlDynamicMotionMagicDutyCycle(canbus, deviceHash, updateFrequency, Position, Velocity, Acceleration, Jerk, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlDynamicMotionMagicVoltage(
@@ -1001,8 +1048,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlDynamicMotionMagicVoltage(canbus, deviceHash, updateFrequency, Position, Velocity, Acceleration, Jerk, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlDynamicMotionMagicVoltage(canbus, deviceHash, updateFrequency, Position, Velocity, Acceleration, Jerk, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlDynamicMotionMagicTorqueCurrentFOC(
@@ -1048,8 +1097,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlDynamicMotionMagicTorqueCurrentFOC(canbus, deviceHash, updateFrequency, Position, Velocity, Acceleration, Jerk, FeedForward, Slot, OverrideCoastDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlDynamicMotionMagicTorqueCurrentFOC(canbus, deviceHash, updateFrequency, Position, Velocity, Acceleration, Jerk, FeedForward, Slot, OverrideCoastDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlDynamicMotionMagicExpoDutyCycle(
@@ -1097,8 +1148,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlDynamicMotionMagicExpoDutyCycle(canbus, deviceHash, updateFrequency, Position, kV, kA, Velocity, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlDynamicMotionMagicExpoDutyCycle(canbus, deviceHash, updateFrequency, Position, kV, kA, Velocity, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlDynamicMotionMagicExpoVoltage(
@@ -1146,8 +1199,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlDynamicMotionMagicExpoVoltage(canbus, deviceHash, updateFrequency, Position, kV, kA, Velocity, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlDynamicMotionMagicExpoVoltage(canbus, deviceHash, updateFrequency, Position, kV, kA, Velocity, EnableFOC, FeedForward, Slot, OverrideBrakeDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlDynamicMotionMagicExpoTorqueCurrentFOC(
@@ -1193,8 +1248,10 @@ public final class ControlNativeImpl {
       double supplyLimit,
       double supplyLowerLimit,
       double supplyLowerTime) {
-    c_ctre_phoenix6_RequestControlDynamicMotionMagicExpoTorqueCurrentFOC(canbus, deviceHash, updateFrequency, Position, kV, kA, Velocity, FeedForward, Slot, OverrideCoastDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
-    return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    synchronized (PhoenixSim.LOCK) {
+      c_ctre_phoenix6_RequestControlDynamicMotionMagicExpoTorqueCurrentFOC(canbus, deviceHash, updateFrequency, Position, kV, kA, Velocity, FeedForward, Slot, OverrideCoastDurNeutral, LimitForwardMotion, LimitReverseMotion, IgnoreHardwareLimits, IgnoreSoftwareLimits, UseTimesync);
+      return limits(deviceHash, dynamicStator, dynamicSupply, statorEnabled, supplyEnabled, statorLimit, supplyLimit);
+    }
   }
 
   public static int c_ctre_phoenix6_RequestControlModulateVBatOut(

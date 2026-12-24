@@ -47,7 +47,8 @@ public final class Tests {
   }
 
   public static void near(double expected, double actual, double tol, String message) {
-    if (Math.abs(expected - actual) > tol) {
+    // Negated, so NaN fails
+    if (!(Math.abs(expected - actual) <= tol)) {
       throw new AssertionError(message + ": expected <" + expected + "> but was <" + actual + ">");
     }
   }

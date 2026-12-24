@@ -264,6 +264,10 @@ public final class Phoenix6SimTest {
           limited.FDCurrentLimits.StatorCurrentLimit = 20;
           talon.setControl(limited);
           out.append(line("dynamic", talon.getStatorCurrent().refresh().getValueAsDouble()));
+          TorqueCurrentFOC torque = new TorqueCurrentFOC(100);
+          torque.FDCurrentLimits = limited.FDCurrentLimits;
+          talon.setControl(torque);
+          out.append(line("dynamicTorque", talon.getTorqueCurrent().refresh().getValueAsDouble()));
           limited.FDCurrentLimits.StatorCurrentLimitEnable = false;
           talon.setControl(limited);
           out.append(line("disabled", talon.getStatorCurrent().refresh().getValueAsDouble()));
@@ -516,6 +520,7 @@ public final class Phoenix6SimTest {
       }
       Tests.near(40, num(r, "configured"), 0.5, "configured limit");
       Tests.near(20, num(r, "dynamic"), 0.5, "dynamic limit");
+      Tests.near(20, num(r, "dynamicTorque"), 0.5, "dynamic limit of a torque request");
       Tests.check(num(r, "disabled") > 100, "dynamic limit turned off");
       Tests.near(40, num(r, "after"), 0.5, "configured limit again");
     });

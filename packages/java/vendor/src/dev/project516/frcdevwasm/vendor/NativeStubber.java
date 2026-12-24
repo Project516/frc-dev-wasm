@@ -50,10 +50,7 @@ public final class NativeStubber {
   private static final Pattern SIGNATURE = Pattern.compile("META-INF/[^/]+\\.(SF|RSA|DSA|EC)");
   private static final Set<String> TLDS = Set.of("com", "org", "net", "io", "dev");
   private static final Set<String> LOADERS =
-      Set.of(
-          "java/lang/System",
-          "edu/wpi/first/util/RuntimeLoader",
-          "edu/wpi/first/util/CombinedRuntimeLoader");
+      Set.of("java/lang/System", "org/wpilib/util/runtime/RuntimeLoader");
 
   // JDK calls the browser JVM cannot run, mapped to a static method with the same name and descriptor.
   private static final String NET = "dev/project516/frcdevwasm/shim/net/UnavailableHttpClient";

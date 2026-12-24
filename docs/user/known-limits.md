@@ -45,7 +45,6 @@ What the browser IDE does not do yet, or does differently from the desktop WPILi
   behaviour is approximated. See [vendor-sim.md](vendor-sim.md).
 - OpenCV runs without its native library. What PhotonVision's camera simulation needs (matrices, projection, pose
   estimation, contours) is computed, and drawing, filtering and camera frames do nothing.
-- REVLib devices are not simulated.
 
 ## Java debugger
 

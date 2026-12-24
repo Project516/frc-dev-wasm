@@ -82,6 +82,8 @@ Approximations:
 - The smart current limit is the stall limit at every speed.
 - REV's simulator reports no current while the output is negative, never reports `isAtSetpoint`, and applies kCos as if
   the arm were horizontal. Here all three follow REV's documentation.
+- MAXMotion position control barely moves until `allowedProfileError` is set, as in REV's simulator: at its default of 0,
+  any lag restarts the profile.
 - Not emulated: faults, motor heating, the D filter, sensor noise, the realistic CAN bus, the
   simulator websocket and a detached encoder as the feedback sensor.
 - The MAXSpline encoder and CAN encoder adapter keep the position that robot code sets, and nothing turns them. The A301

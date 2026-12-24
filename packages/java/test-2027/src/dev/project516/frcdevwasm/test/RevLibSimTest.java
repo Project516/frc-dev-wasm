@@ -101,6 +101,16 @@ public final class RevLibSimTest {
           line("isFollower", follower.isFollower().get());
           follower.configure(new SparkMaxConfig(), ResetMode.kResetSafeParameters, PersistMode.kNoPersistParameters);
           line("unfollowed", output(follower, 0.05));
+          follower.configure(follow, ResetMode.kResetSafeParameters, PersistMode.kNoPersistParameters);
+          SimHooks.stepTiming(0.05);
+          follower.pauseFollowerMode();
+          follower.setThrottle(0.1);
+          line("pausedCommand", output(follower, 0.05));
+          follower.resumeFollowerMode();
+          SimHooks.stepTiming(0.05);
+          follower.configure(new SparkMaxConfig(), ResetMode.kResetSafeParameters, PersistMode.kNoPersistParameters);
+          follower.setThrottle(0.2);
+          line("unfollowedCommand", output(follower, 0.05));
           first.close();
 
           config = new SparkMaxConfig();
@@ -253,6 +263,8 @@ public final class RevLibSimTest {
       Tests.near(2838, num(r, "freeSpeed"), 5, "half output spins a NEO at half its free speed");
       Tests.near(0.5, num(r, "enabledAgain"), 1e-3, "the setpoint survives a disable");
       Tests.near(0.5, num(r, "follower"), 1e-3, "an inverted follower reports the leader's output");
+      Tests.near(0.1, num(r, "pausedCommand"), 1e-3, "a command right after pausing follower mode");
+      Tests.near(0.2, num(r, "unfollowedCommand"), 1e-3, "a command right after a config without a leader");
       Tests.near(0.119, num(r, "pi"), 2e-3, "the I term counts in milliseconds");
       Tests.near(0.4168, num(r, "compensated"), 1e-3, "voltage compensation");
       // REV's status frame is 10 ms older, and reads 2.75

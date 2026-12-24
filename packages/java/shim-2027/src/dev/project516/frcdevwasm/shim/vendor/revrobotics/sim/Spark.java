@@ -224,6 +224,9 @@ public final class Spark {
     if (isFollower()) {
       return;
     }
+    if (wasFollower) {
+      stop();
+    }
     if (controlType != mode || pidSlot != slot) {
       resetLoop();
     } else if (value != setpoint && controlType == MAX_MOTION_POSITION) {
@@ -255,6 +258,7 @@ public final class Spark {
   }
 
   private void stop() {
+    wasFollower = false;
     resetLoop();
     setpoint = 0;
     mode = DUTY_CYCLE;

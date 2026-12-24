@@ -30,7 +30,7 @@
     "build:simgui": "pnpm --filter @frc-dev-wasm/wpigui-tools build simgui"
   },
   "devDependencies": {
-    "binaryen": "132.0.0",
+    "binaryen": "134.0.0",
     "fflate": "0.8.4"
   }
 }

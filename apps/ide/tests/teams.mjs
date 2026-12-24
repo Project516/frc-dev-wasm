@@ -37,20 +37,35 @@ const SEASONS = {
       url: 'https://github.com/Team488/FRCRobotTemplate',
       sha: '521e6102326856da47e0d6ab90fbae77c61e9620',
       // GradleRIO 2027.0.0-alpha-7, Commands v2, AdvantageKit, Phoenix 6, REVLib, PathPlanner, PhotonLib
-      gaps: []
+      gaps: [
+        {
+          // The WPILib beta renamed simulationInit to simulationStart, and AdvantageKit 27.0.0-alpha-6 calls the old name
+          name: 'AdvantageKit for WPILib 2027 alpha 7',
+          stage: 'simulate start',
+          match: /NoSuchMethodError: .*LoggedRobot\.simulationInit/
+        }
+      ]
     },
     {
       name: 'Zixi',
       url: 'https://github.com/StuyPulse/Zixi',
       sha: 'f2cb51dbc49fd9cae461f29842f1283ad66cd66d',
-      // Commands v3, AdvantageKit, Phoenix 6, PathPlanner
-      gaps: []
+      // GradleRIO 2027.0.0-alpha-7, Commands v3, AdvantageKit, Phoenix 6, PathPlanner. Later commits use build.gradle.kts,
+      // which the IDE does not read.
+      gaps: [
+        {
+          // The WPILib beta renamed the robot's *Init and *Exit methods to *Start and *End. Robot.java overrides 7 of them.
+          name: 'WPILib 2027 alpha-7 API',
+          stage: 'build',
+          match: /Robot\.java:\d+: error: method does not override .*\nErrors: 7, missing symbols: $/
+        }
+      ]
     },
     {
       name: 'FM-SystemCore',
       url: 'https://github.com/Spectrum3847/2026-FM-SystemCore',
       sha: '8679621fb2e5cabf98b95d4644f8889bf9f4ecd3',
-      // GradleRIO 2027.0.0-alpha-6 (the site runs alpha-8), Commands v2, AdvantageKit, Phoenix 6 26.50.0-alpha-1 (JNI),
+      // GradleRIO 2027.0.0-alpha-6, Commands v2, AdvantageKit, Phoenix 6 26.50.0-alpha-1 (JNI),
       // PathPlanner, PhotonLib, gversion, lombok
       gaps: [
         {

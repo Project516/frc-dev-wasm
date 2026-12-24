@@ -308,6 +308,14 @@ jobs:
       # Downloads the browser only when the cache lacks this Playwright's build. The runner image has the libraries
       # Chrome needs, so the system packages of --with-deps are not installed.
       - run: pnpm --filter @frc-dev-wasm/ide exec playwright-core install chromium-headless-shell
+      # Only for a team repository that lost its pinned commit. Without the secrets (pull requests from forks) its suite fails.
+      - if: matrix.group == 'java-browser' || matrix.group == 'teams'
+        continue-on-error: true
+        run: node scripts/test-repos.mjs restore "$RUNNER_TEMP/test-repos"
+        env:
+          TEST_REPOS_R2_URL: ${{ secrets.TEST_REPOS_R2_URL }}
+          TEST_REPOS_R2_ACCESS_KEY_ID: ${{ secrets.TEST_REPOS_R2_ACCESS_KEY_ID }}
+          TEST_REPOS_R2_SECRET_ACCESS_KEY: ${{ secrets.TEST_REPOS_R2_SECRET_ACCESS_KEY }}
       # The test browsers reach the proxy at CI's own address (scripts/ci-proxy.mjs), kept out of the logs
       - name: Run the ${{ matrix.group }} suites
         id: suites
@@ -319,6 +327,7 @@ jobs:
         env:
           GROUP: ${{ matrix.group }}
           CI_PROXY_URL: ${{ secrets.CI_PROXY_URL }}
+          TEST_REPOS: ${{ runner.temp }}/test-repos
           NODE_OPTIONS: --import ${{ github.workspace }}/scripts/ci-proxy.mjs
       - if: failure() || steps.suites.outcome == 'failure' || steps.suites.outputs.retried == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

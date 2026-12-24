@@ -14,6 +14,9 @@ Devices catch up to the HAL clock whenever the program touches them, so
 firmware loop runs once per catch-up with the elapsed time, capped at 0.1 s, and the output is the
 one the firmware would hold at that moment. All JNI entry points share one lock.
 
+REVLib's devices catch up a millisecond at a time instead, as in REV's simulator. On a running clock they skip whatever is
+more than 0.1 s behind.
+
 ## Phoenix 6
 
 | Area | State |
@@ -56,22 +59,35 @@ Approximations:
 
 ## REVLib
 
+Checked against the simulator in REV's desktop library, 2027.0.0-beta-1. Robot code on the 2027 alphas runs too, but their
+`SparkSim.iterate` closed loops do not.
+
 | Area | State |
 | --- | --- |
-| Parameters | `c_Spark_Set/GetParameter*`, configs through `configure`, reset modes, the types REVLib flattens with. Defaults: output range -1 to 1, conversion factors 1, smart current limit 80 A. |
-| Closed loop | `SparkSim.iterate` closed loops through the native hooks: position, velocity and current control with kP, kI, kD, kV, kS, kG, kCos, I zone, max I accumulation, output range and position wrap. |
-| MAXMotion | Position (trapezoid) and velocity (acceleration limit), with cruise velocity and max acceleration. |
-| Encoders | Position and velocity from the sim device, in the units of the conversion factors. |
-| Current limit | `GetSimCurrentLimitOutput` scales the output to the smart current limit. |
+| Devices | SPARK MAX, SPARK Flex and SPARK Lite. |
+| Configs | `configure` with both reset modes, `configAccessor`, and the defaults of the firmware. |
+| Control | Duty cycle, voltage, velocity, position, current, MAXMotion position and velocity, arbitrary feedforward, followers, ramps, voltage compensation. |
+| Closed loop | kP, kI, kD, kS, kV, kA, kG, kCos, I zone, max I accumulation, output range, allowed error and position wrap, in all four slots, on the primary, alternate or external, absolute or analog sensor. |
+| Limits | Smart current limit, soft limits, limit switches and their set-position behavior. |
+| `REVPlant` | Motor shaft (what a SPARK drives until told otherwise), flywheel, elevator and arm, with travel limits and `setLoad`. |
+| `SparkSim` | `iterate`, `getState`, enable and disable, bus voltage, sensor links, and the sensor and limit switch sims. |
+| `REVSim` | The battery with its sag and added loads, and the robot controller's input voltage. `REVSimExtension` works in tests. |
+| Servo Hub | Channel commands and configs read back and show in the Sim GUI. |
 
 Approximations:
 
-- Gains in volts (kS, kV, kA, kG, kCos) become duty cycle with the bus voltage that `iterate` last
-  reported.
-- The I accumulator and the D term count in 1 ms firmware ticks. This is assumed, not measured.
-- The smart current limit is the stall limit at every speed, not the speed-dependent curve.
-- Not emulated: absolute, alternate and analog sensor sims, limit switches, followers, faults,
-  open loop ramp, the D filter, closed loop ramp.
+- Status frames are always on and current. On a robot, and in REV's simulator, a value arrives up to one frame period
+  late, and the first read of some values fails while the frame turns on.
+- Encoder velocity is exact, without the measurement filter's delay.
+- The smart current limit is the stall limit at every speed.
+- REV's simulator reports no current while the output is negative, never reports `isAtSetpoint`, and applies kCos as if
+  the arm were horizontal. Here all three follow REV's documentation.
+- MAXMotion position control barely moves until `allowedProfileError` is set, as in REV's simulator: at its default of 0,
+  any lag restarts the profile.
+- Not emulated: faults, motor heating, the D filter, sensor noise, the realistic CAN bus, the
+  simulator websocket and a detached encoder as the feedback sensor.
+- The MAXSpline encoder and CAN encoder adapter keep the position that robot code sets, and nothing turns them. The A301
+  reads as idle.
 
 ## ReduxLib
 

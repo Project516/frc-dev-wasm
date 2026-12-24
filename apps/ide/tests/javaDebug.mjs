@@ -31,7 +31,7 @@ const needed = [
   'runtime/vscode-java/java/dist/browser/extension.js',
   'runtime/vscode-java/java-debug/dist/browser/extension.js',
   'runtime/vscode-java/java-debug/server/java-web.list',
-  'runtime/java-web/jdk/jdk.jdi.jar'
+  'runtime/java-web/jdk/jdk.jdi/0.pack'
 ]
 const missing = process.env.SMOKE_URL ? [] : needed.filter((file) => !existsSync(join(root, 'dist', file)))
 if (missing.length > 0) {

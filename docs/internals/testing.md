@@ -43,3 +43,14 @@ it passes.
 - `test:junit-team` and the runtime scenarios (`packages/runtime/test/run.mjs`) run by hand.
 - CI reaches the proxy at an address kept in a secret (`scripts/ci-proxy.mjs`). Pull requests from forks get no
   secrets, so their clones and vendor downloads can fail.
+
+## Backups of the team repositories
+
+`test:maven` and the team suites clone other teams' repositories. `scripts/test-repos.mjs` keeps a git bundle of each
+pinned one in a private bucket, because most have no license that lets us publish a copy. Never make the bucket public.
+
+- After you add or move a pin, run `node scripts/test-repos.mjs backup` with a key that can write to the bucket. CI's
+  key only reads.
+- Tests clone from GitHub while it has the pin. When it does not, CI prints a warning and answers the clone's git
+  requests from the bundle, through the same `Git: Clone`. Pull requests from forks have no key, so the suite fails there.
+- A HAR recording is not a backup: it leaves out the clone's git requests.

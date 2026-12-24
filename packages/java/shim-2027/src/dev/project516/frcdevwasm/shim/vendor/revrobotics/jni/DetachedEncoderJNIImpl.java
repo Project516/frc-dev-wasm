@@ -76,8 +76,10 @@ public final class DetachedEncoderJNIImpl {
   }
 
   public static int setEncoderPosition(long handle, double position) {
-    encoder(handle).position = position;
-    return RevSim.OK;
+    synchronized (RevSim.LOCK) {
+      encoder(handle).position = position;
+      return RevSim.OK;
+    }
   }
 
   public static int getParameterType(int index) {
@@ -94,12 +96,14 @@ public final class DetachedEncoderJNIImpl {
   }
 
   public static int configure(long handle, String flattened, boolean reset) {
-    Encoder encoder = encoder(handle);
-    if (reset) {
-      encoder.params.reset();
+    synchronized (RevSim.LOCK) {
+      Encoder encoder = encoder(handle);
+      if (reset) {
+        encoder.params.reset();
+      }
+      encoder.params.apply(flattened);
+      return RevSim.OK;
     }
-    encoder.params.apply(flattened);
-    return RevSim.OK;
   }
 
   private static int intOf(long handle, DetachedEncoderParameter p) {
@@ -172,7 +176,9 @@ public final class DetachedEncoderJNIImpl {
   }
 
   public static PeriodicStatus3 getStatus3(long handle) {
-    return new PeriodicStatus3((float) encoder(handle).position, RevSim.OK, RevSim.timestamp());
+    synchronized (RevSim.LOCK) {
+      return new PeriodicStatus3((float) encoder(handle).position, RevSim.OK, RevSim.timestamp());
+    }
   }
 
   public static PeriodicStatus4 getStatus4(long handle) {

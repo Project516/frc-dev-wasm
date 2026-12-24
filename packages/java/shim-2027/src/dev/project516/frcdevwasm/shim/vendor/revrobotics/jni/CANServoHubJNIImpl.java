@@ -120,14 +120,16 @@ public final class CANServoHubJNIImpl {
   }
 
   public static int c_ServoHub_Configure(long handle, String flattenedString, boolean resetSafeParameters) {
-    Hub hub = hub(handle);
-    if (hub != null) {
-      if (resetSafeParameters) {
-        hub.params.reset();
+    synchronized (RevSim.LOCK) {
+      Hub hub = hub(handle);
+      if (hub != null) {
+        if (resetSafeParameters) {
+          hub.params.reset();
+        }
+        hub.params.apply(flattenedString);
       }
-      hub.params.apply(flattenedString);
+      return RevSim.OK;
     }
-    return RevSim.OK;
   }
 
   public static int c_ServoHub_ConfigureAsync(long handle, String flattenedString, boolean resetSafeParameters) {
@@ -135,71 +137,85 @@ public final class CANServoHubJNIImpl {
   }
 
   public static void c_ServoHub_GetChannelPulseRange(long handle, int channel, PulseRange pulseRange) {
-    Hub hub = hub(handle);
-    if (hub != null) {
-      pulseRange.minPulse_us = hub.params.getInt(channel * PULSE_PARAMETERS);
-      pulseRange.centerPulse_us = hub.params.getInt(channel * PULSE_PARAMETERS + 1);
-      pulseRange.maxPulse_us = hub.params.getInt(channel * PULSE_PARAMETERS + 2);
+    synchronized (RevSim.LOCK) {
+      Hub hub = hub(handle);
+      if (hub != null) {
+        pulseRange.minPulse_us = hub.params.getInt(channel * PULSE_PARAMETERS);
+        pulseRange.centerPulse_us = hub.params.getInt(channel * PULSE_PARAMETERS + 1);
+        pulseRange.maxPulse_us = hub.params.getInt(channel * PULSE_PARAMETERS + 2);
+      }
     }
   }
 
   public static boolean c_ServoHub_GetChannelDisableBehavior(long handle, int channel) {
-    Hub hub = hub(handle);
-    return hub != null && hub.params.getBool(ServoHubParameter.kChannel0_DisableBehavior.value + channel);
+    synchronized (RevSim.LOCK) {
+      Hub hub = hub(handle);
+      return hub != null && hub.params.getBool(ServoHubParameter.kChannel0_DisableBehavior.value + channel);
+    }
   }
 
   public static int c_ServoHub_SetBankPulsePeriod(long handle, int bank, int pulsePeriod_us) {
-    Hub hub = hub(handle);
-    if (hub != null && hub.device != null) {
-      hub.bankPeriods[bank].set(pulsePeriod_us);
+    synchronized (RevSim.LOCK) {
+      Hub hub = hub(handle);
+      if (hub != null && hub.device != null) {
+        hub.bankPeriods[bank].set(pulsePeriod_us);
+      }
+      return RevSim.OK;
     }
-    return RevSim.OK;
   }
 
   public static int c_ServoHub_SetChannelPulseWidth(long handle, int channel, int pulseWidth_us) {
-    Hub hub = hub(handle);
-    if (hub != null) {
-      hub.pulseWidths[channel] = pulseWidth_us;
-      if (hub.device != null) {
-        hub.pulseValues[channel].set(pulseWidth_us);
+    synchronized (RevSim.LOCK) {
+      Hub hub = hub(handle);
+      if (hub != null) {
+        hub.pulseWidths[channel] = pulseWidth_us;
+        if (hub.device != null) {
+          hub.pulseValues[channel].set(pulseWidth_us);
+        }
       }
+      return RevSim.OK;
     }
-    return RevSim.OK;
   }
 
   public static int c_ServoHub_SetChannelEnabled(long handle, int channel, boolean enabled) {
-    Hub hub = hub(handle);
-    if (hub != null) {
-      hub.enabled[channel] = enabled;
-      if (hub.device != null) {
-        hub.enabledValues[channel].set(enabled);
+    synchronized (RevSim.LOCK) {
+      Hub hub = hub(handle);
+      if (hub != null) {
+        hub.enabled[channel] = enabled;
+        if (hub.device != null) {
+          hub.enabledValues[channel].set(enabled);
+        }
       }
+      return RevSim.OK;
     }
-    return RevSim.OK;
   }
 
   public static int c_ServoHub_SetChannelPowered(long handle, int channel, boolean powered) {
-    Hub hub = hub(handle);
-    if (hub != null && hub.device != null) {
-      hub.poweredValues[channel].set(powered);
+    synchronized (RevSim.LOCK) {
+      Hub hub = hub(handle);
+      if (hub != null && hub.device != null) {
+        hub.poweredValues[channel].set(powered);
+      }
+      return RevSim.OK;
     }
-    return RevSim.OK;
   }
 
   public static PeriodicStatus0 c_ServoHub_GetPeriodStatus0(long handle) {
-    Hub hub = hub(handle);
-    boolean live = hub != null && hub.device != null;
-    return new PeriodicStatus0(
-        live ? hub.voltage.get() : 0,
-        live ? hub.servoVoltage.get() : 0,
-        live ? hub.current.get() : 0,
-        true,
-        DriverStationData.get().robotEnabled(),
-        CAN_MODE,
-        false,
-        false,
-        RevSim.OK,
-        RevSim.timestamp());
+    synchronized (RevSim.LOCK) {
+      Hub hub = hub(handle);
+      boolean live = hub != null && hub.device != null;
+      return new PeriodicStatus0(
+          live ? hub.voltage.get() : 0,
+          live ? hub.servoVoltage.get() : 0,
+          live ? hub.current.get() : 0,
+          true,
+          DriverStationData.get().robotEnabled(),
+          CAN_MODE,
+          false,
+          false,
+          RevSim.OK,
+          RevSim.timestamp());
+    }
   }
 
   public static PeriodicStatus1 c_ServoHub_GetPeriodStatus1(long handle) {
@@ -214,23 +230,27 @@ public final class CANServoHubJNIImpl {
   }
 
   public static PeriodicStatus2 c_ServoHub_GetPeriodStatus2(long handle) {
-    Hub h = hub(handle);
-    if (h == null) {
+    synchronized (RevSim.LOCK) {
+      Hub h = hub(handle);
+      if (h == null) {
+        return new PeriodicStatus2(
+            (short) 0, (short) 0, (short) 0, false, false, false, false, false, false, RevSim.OK, RevSim.timestamp());
+      }
       return new PeriodicStatus2(
-          (short) 0, (short) 0, (short) 0, false, false, false, false, false, false, RevSim.OK, RevSim.timestamp());
+          h.pulse(0), h.pulse(1), h.pulse(2), h.enabled[0], h.enabled[1], h.enabled[2], false, false, false, RevSim.OK, RevSim.timestamp());
     }
-    return new PeriodicStatus2(
-        h.pulse(0), h.pulse(1), h.pulse(2), h.enabled[0], h.enabled[1], h.enabled[2], false, false, false, RevSim.OK, RevSim.timestamp());
   }
 
   public static PeriodicStatus3 c_ServoHub_GetPeriodStatus3(long handle) {
-    Hub h = hub(handle);
-    if (h == null) {
+    synchronized (RevSim.LOCK) {
+      Hub h = hub(handle);
+      if (h == null) {
+        return new PeriodicStatus3(
+            (short) 0, (short) 0, (short) 0, false, false, false, false, false, false, RevSim.OK, RevSim.timestamp());
+      }
       return new PeriodicStatus3(
-          (short) 0, (short) 0, (short) 0, false, false, false, false, false, false, RevSim.OK, RevSim.timestamp());
+          h.pulse(3), h.pulse(4), h.pulse(5), h.enabled[3], h.enabled[4], h.enabled[5], false, false, false, RevSim.OK, RevSim.timestamp());
     }
-    return new PeriodicStatus3(
-        h.pulse(3), h.pulse(4), h.pulse(5), h.enabled[3], h.enabled[4], h.enabled[5], false, false, false, RevSim.OK, RevSim.timestamp());
   }
 
   public static PeriodicStatus4 c_ServoHub_GetPeriodStatus4(long handle) {

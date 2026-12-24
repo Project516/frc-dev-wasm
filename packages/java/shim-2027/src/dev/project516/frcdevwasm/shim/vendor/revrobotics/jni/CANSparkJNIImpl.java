@@ -368,7 +368,7 @@ public final class CANSparkJNIImpl {
     synchronized (RevSim.LOCK) {
       Spark spark = RevSim.spark(handle);
       if (spark == null) {
-        return new PeriodicStatus6(0, 0, true, RevSim.OK, RevSim.timestamp());
+        return new PeriodicStatus6(0, 0, false, RevSim.OK, RevSim.timestamp());
       }
       return new PeriodicStatus6(
           spark.rawPosition(Spark.ABSOLUTE),

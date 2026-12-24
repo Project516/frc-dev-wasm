@@ -186,8 +186,8 @@ importers:
   .:
     devDependencies:
       binaryen:
-        specifier: 132.0.0
-        version: 132.0.0
+        specifier: 134.0.0
+        version: 134.0.0
       fflate:
         specifier: 0.8.4
         version: 0.8.4
@@ -1121,8 +1121,8 @@ packages:
   base64-js@1.5.1:
     resolution: {integrity: sha512-AKpaYlHn8t4SVbOHCy+b5+KKgvR4vrsD8vbvrbiQJps7fKDTkjkDry6ji0rUJjC0kzbNePLwzxq8iypo41qeWA==}
 
-  binaryen@132.0.0:
-    resolution: {integrity: sha512-4Usg7yEvwO3FMso3Oov6qkOOHSod1IEv+boKkh77kTljM+eNBouqCTbqWswGzbG+vDNO/b/v2C4gfEh1WgB9Lg==}
+  binaryen@134.0.0:
+    resolution: {integrity: sha512-iKmXcktGAG8SaA5fO89u/d+c4CI5cFttwa1jy092kLMaRsleMssPWa5cTDlc39iNVd5gzA+nv+ssqzR1eVUeJQ==}
     hasBin: true
 
   bl@4.1.0:
@@ -2293,7 +2293,7 @@ snapshots:
 
   base64-js@1.5.1: {}
 
-  binaryen@132.0.0: {}
+  binaryen@134.0.0: {}
 
   bl@4.1.0:
     dependencies:

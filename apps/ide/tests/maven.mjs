@@ -1,18 +1,25 @@
-// Acceptance test: clone a team project that declares maven dependencies in build.gradle (by default one that uses
-// AdvantageKit's @AutoLog processor) and build it. It needs a build (pnpm build) and spends
-// 3 of the 60 unauthenticated GitHub API requests per hour on the clone.
-// MAVEN_REPO=<clone url> and MAVEN_SHA=<commit> pick the project. MAVEN_HAR=<file> records the clone traffic and replays it afterwards.
+// Acceptance test: clone a team project that declares maven dependencies in build.gradle, build it, and start the
+// simulation. It needs a build (pnpm build) and spends 3 of the 60 unauthenticated GitHub API requests per hour on the clone.
+// usage: node tests/maven.mjs [autolog]
+// MAVEN_REPO=<clone url> and MAVEN_SHA=<commit> pick another project. MAVEN_HAR=<file> records the clone traffic and replays it afterwards.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
-import { buildCode, runCommand as runWpilibCommand, shell } from './wpilib.mjs'
+import { buildCode, runCommand as runWpilibCommand, shell, simulate } from './wpilib.mjs'
 import { preview } from 'vite'
 import { quickInputReady } from './quickInput.mjs'
 
-const REPO = process.env.MAVEN_REPO ?? 'https://github.com/Team488/FRCRobotTemplate'
-// The commit teams.mjs pins: later ones get SeriouslyCommonLib from an ivy repository, which the IDE does not read
-const SHA = process.env.MAVEN_SHA ?? (process.env.MAVEN_REPO ? undefined : '521e6102326856da47e0d6ab90fbae77c61e9620')
+const PROJECTS = {
+  // The WPILib and AdvantageKit betas
+  simulation: { repo: 'https://github.com/reniejoshi/xrp-2027-beta', sha: '09ef85b97e3ae1d90c453814a6072d7a7608f527', simulated: true },
+  // AdvantageKit's @AutoLog processor. Its AdvantageKit alpha calls simulationInit, which the WPILib beta renamed, so it only builds.
+  // The commit teams.mjs pins: later ones get SeriouslyCommonLib from an ivy repository, which the IDE does not read
+  autolog: { repo: 'https://github.com/Team488/FRCRobotTemplate', sha: '521e6102326856da47e0d6ab90fbae77c61e9620', simulated: false }
+}
+const { repo: REPO, sha: SHA, simulated: SIMULATED } = process.env.MAVEN_REPO
+  ? { repo: process.env.MAVEN_REPO, sha: process.env.MAVEN_SHA, simulated: true }
+  : PROJECTS[process.argv[2] ?? 'simulation']
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const results = join(root, 'test-results')
@@ -98,6 +105,23 @@ try {
   const warnings = buildLog.split('\n').filter((l) => /warning:/.test(l) && !/Pre-releases change their API|build\.gradle: test\w+ \S+ is not used$/.test(l))
   check('build reports no other warnings', warnings.length === 0, warnings.join(' | '))
   if (!built) throw new Error('build failed')
+
+  if (SIMULATED) {
+    const pick = !/"wpilib\.skipSelectSimulateExtension"\s*:\s*true/.test(await shell(page, 'grep skipSelect .vscode/settings.json'))
+    await simulate(page, { gui: true, pick })
+    const frame = await (await page.waitForSelector('iframe[title="Simulation GUI"]', { timeout: 300_000 })).contentFrame()
+    await frame.waitForFunction(() => Module.frcSim?.host?.status() === 'running', undefined, { timeout: 300_000 })
+    await page.waitForFunction(() => (document.querySelector('.terminal-wrapper.active .xterm-rows')?.textContent ?? '').includes('Robot program startup complete'), undefined, { timeout: 300_000 })
+    const simLog = await terminalText()
+    check('robot program starts', true)
+    check('robot output has no class loading errors', !/UnsatisfiedLinkError|Exception in thread|NoClassDefFoundError|ClassNotFoundException/.test(simLog), simLog.split('\n').filter((l) => /Error|Exception/.test(l)).slice(0, 8).join(' | '))
+    // AdvantageKit reads the HAL through its conduit buffer on every loop
+    await page.waitForTimeout(10_000)
+    const loopLog = await terminalText()
+    const status = await frame.evaluate(() => Module.frcSim.host.status())
+    check('robot keeps running its loop', status === 'running' && !/Unhandled exception|Exception in thread|quit unexpectedly/.test(loopLog), `${status} ${loopLog.split('\n').filter((l) => /xception|unexpectedly/.test(l)).slice(0, 6).join(' | ')}`)
+    await runCommand('WPILib: Stop Robot Simulation')
+  }
 } catch (error) {
   failures.push('exception')
   console.error(error)

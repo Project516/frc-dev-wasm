@@ -1,8 +1,9 @@
 package dev.project516.frcdevwasm.test;
 
 /**
- * Phoenix 6 device firmware on the shim: control requests and closed loops with a WPILib physics
- * model in the loop. Time is paused and stepped, so runs are deterministic.
+ * Phoenix 6 device firmware on the shim: control requests, closed loops with a WPILib physics model
+ * in the loop, and a Tuner X style swerve drivetrain. Time is paused and stepped, so runs are
+ * deterministic.
  */
 public final class Phoenix6SimTest {
   private Phoenix6SimTest() {}
@@ -240,6 +241,198 @@ public final class Phoenix6SimTest {
       }
       """;
 
+  private static final String DYNAMIC_LIMITS =
+      IMPORTS
+          + """
+      public final class Probe {
+      """
+          + PROLOGUE
+          + """
+        public static String run() {
+          start(true);
+          StringBuilder out = new StringBuilder();
+          TalonFXConfiguration config = new TalonFXConfiguration();
+          config.CurrentLimits.StatorCurrentLimit = 40;
+          config.CurrentLimits.StatorCurrentLimitEnable = true;
+          config.CurrentLimits.SupplyCurrentLimitEnable = false;
+          TalonFX talon = new TalonFX(1, new CANBus("rio"));
+          talon.getConfigurator().apply(config);
+          talon.setControl(new VoltageOut(12));
+          out.append(line("configured", talon.getStatorCurrent().refresh().getValueAsDouble()));
+          VoltageOut limited = new VoltageOut(12);
+          limited.FDCurrentLimits.EnableDynamicStatorCurrentLimit = true;
+          limited.FDCurrentLimits.StatorCurrentLimit = 20;
+          talon.setControl(limited);
+          out.append(line("dynamic", talon.getStatorCurrent().refresh().getValueAsDouble()));
+          limited.FDCurrentLimits.StatorCurrentLimitEnable = false;
+          talon.setControl(limited);
+          out.append(line("disabled", talon.getStatorCurrent().refresh().getValueAsDouble()));
+          talon.setControl(new VoltageOut(12));
+          out.append(line("after", talon.getStatorCurrent().refresh().getValueAsDouble()));
+          return out.toString();
+        }
+      }
+      """;
+
+  private static final String SWERVE =
+      """
+      package probe;
+
+      import static org.wpilib.units.Units.*;
+
+      import com.ctre.phoenix6.CANBus;
+      import com.ctre.phoenix6.configs.*;
+      import com.ctre.phoenix6.hardware.*;
+      import com.ctre.phoenix6.signals.StaticFeedforwardSignValue;
+      import com.ctre.phoenix6.swerve.*;
+      import com.ctre.phoenix6.swerve.SwerveModuleConstants.*;
+      import org.wpilib.hardware.hal.HAL;
+      import org.wpilib.math.geometry.Pose2d;
+      import org.wpilib.math.geometry.Rotation2d;
+      import org.wpilib.simulation.DriverStationSim;
+      import org.wpilib.simulation.SimHooks;
+
+      public final class Probe {
+        static String line(String key, double value) {
+          return key + "=" + value + "\\n";
+        }
+
+        static SwerveDrivetrain<TalonFX, TalonFX, CANcoder, %PIGEON%> drivetrain() {
+          Slot0Configs steerGains =
+              new Slot0Configs()
+                  .withKP(100).withKI(0).withKD(0.5).withKS(0.1).withKV(1.91).withKA(0)
+                  .withStaticFeedforwardSign(StaticFeedforwardSignValue.UseClosedLoopSign);
+          Slot0Configs driveGains = new Slot0Configs().withKP(0.1).withKI(0).withKD(0).withKS(0).withKV(0.124);
+          var creator =
+              new SwerveModuleConstantsFactory<TalonFXConfiguration, TalonFXConfiguration, CANcoderConfiguration>()
+                  .withDriveMotorGearRatio(5.14)
+                  .withSteerMotorGearRatio(12.8)
+                  .withCouplingGearRatio(3.5714)
+                  .withWheelRadius(Inches.of(2))
+                  .withSteerMotorGains(steerGains)
+                  .withDriveMotorGains(driveGains)
+                  .withSteerMotorClosedLoopOutput(ClosedLoopOutputType.Voltage)
+                  .withDriveMotorClosedLoopOutput(ClosedLoopOutputType.Voltage)
+                  .withSlipCurrent(Amps.of(120))
+                  .withSpeedAt12Volts(MetersPerSecond.of(4.69))
+                  .withDriveMotorType(DriveMotorArrangement.TalonFX_Integrated_KrakenX60)
+                  .withSteerMotorType(SteerMotorArrangement.TalonFX_Integrated_KrakenX60)
+                  .withFeedbackSource(SteerFeedbackType.FusedCANcoder)
+                  .withDriveMotorInitialConfigs(new TalonFXConfiguration())
+                  .withSteerMotorInitialConfigs(
+                      new TalonFXConfiguration()
+                          .withCurrentLimits(new CurrentLimitsConfigs().withStatorCurrentLimit(Amps.of(60)).withStatorCurrentLimitEnable(true)))
+                  .withEncoderInitialConfigs(new CANcoderConfiguration())
+                  .withSteerInertia(KilogramSquareMeters.of(0.004))
+                  .withDriveInertia(KilogramSquareMeters.of(0.025))
+                  .withSteerFrictionVoltage(Volts.of(0.2))
+                  .withDriveFrictionVoltage(Volts.of(0.2));
+          double x = Inches.of(10.5).in(Meters);
+          return new SwerveDrivetrain<TalonFX, TalonFX, CANcoder, %PIGEON%>(
+              TalonFX::new,
+              TalonFX::new,
+              CANcoder::new,
+              %PIGEON%::new,
+              new SwerveDrivetrainConstants<%PIGEON%Configuration>()
+                  .withNetwork(new CANBus("rio"))
+                  .withPigeonType(SwerveDrivetrainConstants.PigeonArrangement.%PIGEON%)
+                  .withPigeonId(0),
+              creator.createModuleConstants(1, 11, 21, Rotations.of(0.1), Meters.of(x), Meters.of(x), false, true, false),
+              creator.createModuleConstants(2, 12, 22, Rotations.of(-0.2), Meters.of(x), Meters.of(-x), true, true, false),
+              creator.createModuleConstants(3, 13, 23, Rotations.of(0.3), Meters.of(-x), Meters.of(x), false, true, false),
+              creator.createModuleConstants(4, 14, 24, Rotations.of(0), Meters.of(-x), Meters.of(-x), true, true, false));
+        }
+
+        static SwerveDrivetrain.SwerveDriveState drive(SwerveRequest request, double seconds, SwerveDrivetrain<TalonFX, TalonFX, CANcoder, %PIGEON%> drivetrain) {
+          for (int i = 0; i < Math.round(seconds / 0.02); i++) {
+            drivetrain.setControl(request);
+            drivetrain.updateSimState(0.02, 12);
+            SimHooks.stepTiming(0.02);
+          }
+          return drivetrain.getStateCopy();
+        }
+
+        public static String run() {
+          HAL.initialize();
+          SimHooks.pauseTiming();
+          DriverStationSim.setEnabled(true);
+          DriverStationSim.notifyNewData();
+          StringBuilder out = new StringBuilder();
+          SwerveDrivetrain<TalonFX, TalonFX, CANcoder, %PIGEON%> drivetrain = drivetrain();
+          drivetrain.setOperatorForwardDirectionCustom(Rotation2d.ZERO);
+
+          var state = drive(new SwerveRequest.RobotCentric().withDriveRequestType(SwerveModule.DriveRequestType.Velocity).withVelocityX(1.0), 1.0, drivetrain);
+          out.append(line("forwardX", state.Pose.getX()));
+          out.append(line("forwardY", state.Pose.getY()));
+          out.append(line("forwardHeading", state.Pose.getRotation().getRadians()));
+          out.append(line("forwardSpeed", state.Velocity.vx));
+          out.append(line("moduleSpeed", state.ModuleVelocities[0].velocity));
+          out.append(line("moduleTarget", state.ModuleTargets[0].velocity));
+          out.append(line("pigeonYaw", drivetrain.getPigeon().getYaw().refresh().getValueAsDouble()));
+
+          drivetrain.resetPose(new Pose2d(3, 2, Rotation2d.ZERO));
+          state = drive(new SwerveRequest.FieldCentric().withDriveRequestType(SwerveModule.DriveRequestType.Velocity).withVelocityY(1.0), 1.0, drivetrain);
+          out.append(line("strafeX", state.Pose.getX() - 3));
+          out.append(line("strafeY", state.Pose.getY() - 2));
+
+          state = drive(new SwerveRequest.RobotCentric().withRotationalRate(Math.PI / 2), 1.0, drivetrain);
+          out.append(line("spinHeading", state.Pose.getRotation().getRadians()));
+          out.append(line("spinYaw", drivetrain.getPigeon().getYaw().refresh().getValueAsDouble()));
+
+          state = drive(new SwerveRequest.SwerveDriveBrake(), 0.5, drivetrain);
+          out.append(line("brakeSpeed", Math.abs(state.ModuleVelocities[0].velocity)));
+
+          state = drive(new SwerveRequest.SysIdSwerveTranslation().withVoltage(3), 1.0, drivetrain);
+          out.append(line("sysIdVolts", drivetrain.getModule(0).getDriveMotor().getMotorVoltage().refresh().getValueAsDouble()));
+          out.append(line("sysIdSpeed", state.Velocity.vx));
+          state = drive(new SwerveRequest.SysIdSwerveRotation().withRotationalRate(1), 1.5, drivetrain);
+          out.append(line("sysIdRate", state.Velocity.omega));
+          drive(new SwerveRequest.SysIdSwerveSteerGains().withVoltage(1), 0.1, drivetrain);
+          out.append(line("sysIdSteerVolts", drivetrain.getModule(0).getSteerMotor().getMotorVoltage().refresh().getValueAsDouble()));
+          drive(new SwerveRequest.Coast(), 0.1, drivetrain);
+          out.append(line("coastVolts", drivetrain.getModule(0).getDriveMotor().getMotorVoltage().refresh().getValueAsDouble()));
+          return out.toString();
+        }
+      }
+      """;
+
+  // A request that Java code wrote reaches the drivetrain as a callback, and telemetry calls back too
+  private static final String CUSTOM_SWERVE =
+      SWERVE.substring(0, SWERVE.indexOf("  public static String run() {"))
+          + """
+        static final class Custom implements SwerveRequest {
+          @Override
+          public com.ctre.phoenix6.StatusCode apply(SwerveDrivetrain.SwerveControlParameters parameters, SwerveModule<?, ?, ?>... modules) {
+            for (SwerveModule<?, ?, ?> module : modules) {
+              module.apply(
+                  new SwerveModule.ModuleRequest()
+                      .withVelocity(new org.wpilib.math.kinematics.SwerveModuleVelocity(1.0, Rotation2d.ZERO))
+                      .withDriveRequest(SwerveModule.DriveRequestType.Velocity));
+            }
+            return com.ctre.phoenix6.StatusCode.OK;
+          }
+        }
+
+        public static String run() throws Exception {
+          HAL.initialize();
+          SimHooks.pauseTiming();
+          DriverStationSim.setEnabled(true);
+          DriverStationSim.notifyNewData();
+          StringBuilder out = new StringBuilder();
+          SwerveDrivetrain<TalonFX, TalonFX, CANcoder, %PIGEON%> drivetrain = drivetrain();
+          drivetrain.setOperatorForwardDirectionCustom(Rotation2d.ZERO);
+          java.util.concurrent.atomic.AtomicInteger frames = new java.util.concurrent.atomic.AtomicInteger();
+          drivetrain.registerTelemetry(state -> frames.incrementAndGet());
+          var state = drive(new Custom(), 1.0, drivetrain);
+          Thread.sleep(300);
+          out.append(line("customX", state.Pose.getX()));
+          out.append(line("customSpeed", state.ModuleVelocities[0].velocity));
+          out.append(line("telemetry", frames.get() > 5 ? 1 : 0));
+          return out.toString();
+        }
+      }
+      """;
+
   private static double num(String result, String key) {
     return VendorProbe.num(result, key);
   }
@@ -253,7 +446,7 @@ public final class Phoenix6SimTest {
   }
 
   /** The JNI release and the java.lang.foreign release of the 2027 alphas. */
-  private static final String[] VERSIONS = {"26.50", "26.70"};
+  private static final String[] VERSIONS = {"26.50", "26.70", "27.0"};
 
   public static void run(Tests t) {
     for (String version : VERSIONS) {
@@ -313,6 +506,54 @@ public final class Phoenix6SimTest {
         Tests.near(4.0, num(r, "velocity@1.0"), 0.15, "cruise velocity");
         Tests.near(4.0, num(r, "maxVelocity"), 0.2, "peak velocity");
         Tests.near(8.0, num(r, "position"), 0.03, "final position");
+      });
+    }
+
+    t.test("Phoenix 6 27.0 TalonFX dynamic current limits replace the config while the request runs", () -> {
+      String r = probe("27.0", DYNAMIC_LIMITS);
+      if (r == null) {
+        return;
+      }
+      Tests.near(40, num(r, "configured"), 0.5, "configured limit");
+      Tests.near(20, num(r, "dynamic"), 0.5, "dynamic limit");
+      Tests.check(num(r, "disabled") > 100, "dynamic limit turned off");
+      Tests.near(40, num(r, "after"), 0.5, "configured limit again");
+    });
+
+    // The swerve simulation of older releases calls a WPILib method that the beta renamed
+    for (String pigeon : new String[] {"Pigeon2", "Pigeon3"}) {
+      t.test("Phoenix 6 27.0 swerve drivetrain with a " + pigeon + " moves the robot like a Tuner X project", () -> {
+        String r = probe("27.0", SWERVE.replace("%PIGEON%", pigeon));
+        if (r == null) {
+          return;
+        }
+        Tests.near(1.0, num(r, "forwardX"), 0.12, "1 m/s for 1 s");
+        Tests.near(0, num(r, "forwardY"), 0.05, "straight");
+        Tests.near(0, num(r, "forwardHeading"), 0.05, "no turn");
+        Tests.near(1.0, num(r, "forwardSpeed"), 0.1, "chassis speed");
+        Tests.near(1.0, num(r, "moduleSpeed"), 0.1, "module speed");
+        Tests.near(1.0, num(r, "moduleTarget"), 0.01, "module target");
+        Tests.near(0, num(r, "pigeonYaw"), 3, "pigeon yaw in degrees");
+        Tests.near(0, num(r, "strafeX"), 0.1, "field centric strafe");
+        Tests.near(0.9, num(r, "strafeY"), 0.15, "field centric strafe");
+        Tests.near(Math.PI / 2, num(r, "spinHeading"), 0.2, "rotation");
+        Tests.near(90, num(r, "spinYaw"), 12, "pigeon yaw follows the rotation");
+        Tests.check(num(r, "brakeSpeed") < 0.1, "brake stops the wheels");
+        Tests.near(3, num(r, "sysIdVolts"), 0.01, "SysId translation voltage");
+        Tests.check(num(r, "sysIdSpeed") > 0.5, "SysId translation drives forward");
+        Tests.near(1, num(r, "sysIdRate"), 0.25, "SysId rotation rate");
+        Tests.near(1, num(r, "sysIdSteerVolts"), 0.01, "SysId steer voltage");
+        Tests.near(0, num(r, "coastVolts"), 1e-9, "coast");
+      });
+
+      t.test("Phoenix 6 27.0 swerve drivetrain with a " + pigeon + " runs a request written in Java and reports telemetry", () -> {
+        String r = probe("27.0", CUSTOM_SWERVE.replace("%PIGEON%", pigeon));
+        if (r == null) {
+          return;
+        }
+        Tests.near(1.0, num(r, "customX"), 0.12, "module requests move the robot");
+        Tests.near(1.0, num(r, "customSpeed"), 0.1, "module speed");
+        Tests.near(1, num(r, "telemetry"), 1e-9, "telemetry callback runs");
       });
     }
   }

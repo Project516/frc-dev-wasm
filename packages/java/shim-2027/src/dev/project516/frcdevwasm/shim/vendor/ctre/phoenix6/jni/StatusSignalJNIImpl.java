@@ -1,13 +1,11 @@
 package dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.jni;
 
 import com.ctre.phoenix6.jni.StatusSignalJNI;
-import com.ctre.phoenix6.spns.SpnValue;
 import dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.hardware.jni.HardwareJNIImpl;
+import dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.sim.Config;
 import dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.sim.Device;
 import dev.project516.frcdevwasm.shim.vendor.ctre.phoenix6.sim.PhoenixSim;
 import java.nio.ByteBuffer;
-import java.util.HashMap;
-import java.util.Map;
 
 /**
  * Status signals report OK with the values of the simulated device. Signals the device does not
@@ -16,13 +14,6 @@ import java.util.Map;
  */
 public final class StatusSignalJNIImpl {
   private static final long WAIT_MILLIS = 4;
-  private static final Map<Integer, String> NAMES = new HashMap<>();
-
-  static {
-    for (SpnValue spn : SpnValue.values()) {
-      NAMES.put(spn.value, spn.name());
-    }
-  }
 
   private StatusSignalJNIImpl() {}
 
@@ -40,7 +31,7 @@ public final class StatusSignalJNIImpl {
       return r;
     }
     HardwareJNIImpl.Device hardware = HardwareJNIImpl.deviceOf(deviceHash);
-    String name = NAMES.get(spn);
+    String name = Config.nameOf(spn);
     if (hardware == null || name == null) {
       return null;
     }

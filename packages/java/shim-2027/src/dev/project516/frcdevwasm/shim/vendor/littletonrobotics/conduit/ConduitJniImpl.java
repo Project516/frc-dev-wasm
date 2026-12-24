@@ -1,6 +1,7 @@
 package dev.project516.frcdevwasm.shim.vendor.littletonrobotics.conduit;
 
 import dev.project516.frcdevwasm.sim.DriverStationData;
+import java.lang.reflect.Field;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -17,6 +18,7 @@ import org.wpilib.hardware.hal.HALUtil;
 import org.wpilib.hardware.hal.MatchInfoData;
 import org.wpilib.hardware.hal.PowerDistributionJNI;
 import org.wpilib.hardware.hal.PowerJNI;
+import org.wpilib.hardware.power.PowerDistribution;
 
 /**
  * Port of AdvantageKit's conduit natives, as built for simulation: a CoreInputs struct in a shared
@@ -33,10 +35,12 @@ public final class ConduitJniImpl {
   private static final int CHANNELS = 24;
   private static final int JOYSTICK_NAME_BYTES = 256;
   private static final int TEXT_BYTES = 65;
+  private static final int SERIAL_NUMBER_BYTES = 32;
 
   private static ByteBuffer buffer;
   private static CoreInputs inputs;
   private static int pdHandle;
+  private static final AlertReader ALERTS = new AlertReader();
 
   // capture is synchronized, so its scratch state is shared.
   private static final float[] AXES_TMP = new float[AXES];
@@ -64,6 +68,10 @@ public final class ConduitJniImpl {
     return buffer;
   }
 
+  public static synchronized ByteBuffer getAlertBuffer() {
+    return ALERTS.buffer();
+  }
+
   public static void start() {}
 
   public static synchronized void capture() {
@@ -72,20 +80,38 @@ public final class ConduitJniImpl {
     readDs(inputs.ds());
     readPdp(inputs.pdp());
     readSystem(inputs.sys());
+    ALERTS.read(inputs);
   }
 
-  public static synchronized void configurePowerDistribution(int bus, int module, int type) {
+  public static synchronized void configurePowerDistribution(PowerDistribution powerDistribution) {
     getBuffer();
     PDPData pdp = inputs.pdp();
+    pdHandle = handle(powerDistribution);
+    pdp.mutateHandle(pdHandle);
+    if (pdHandle == 0) {
+      return;
+    }
     try {
-      pdHandle = PowerDistributionJNI.initialize(bus, module, type);
       pdp.mutateModuleId(PowerDistributionJNI.getModuleNumber(pdHandle));
       pdp.mutateType(PowerDistributionJNI.getType(pdHandle));
     } catch (RuntimeException e) {
       // The native reader ignores HAL errors in simulation.
     }
-    pdp.mutateHandle(pdHandle);
     pdp.mutateChannelCount(CHANNELS);
+  }
+
+  // The native reader takes the private handle too
+  private static int handle(PowerDistribution powerDistribution) {
+    if (powerDistribution == null) {
+      return 0;
+    }
+    try {
+      Field field = PowerDistribution.class.getDeclaredField("m_handle");
+      field.setAccessible(true);
+      return field.getInt(powerDistribution);
+    } catch (ReflectiveOperationException e) {
+      return 0;
+    }
   }
 
   private static void readDs(DSData ds) {
@@ -174,13 +200,18 @@ public final class ConduitJniImpl {
 
   private static void readSystem(SystemData sys) {
     sys.mutateBatteryVoltage(PowerJNI.getVinVoltage());
-    sys.mutateWatchdogActive(HAL.getSystemActive());
+    sys.mutateSystemActive(HAL.getSystemActive());
     sys.mutateTeamNumber(Integer.toUnsignedLong(HALUtil.getTeamNumber()));
     sys.mutateEpochTime(System.currentTimeMillis() * 1000);
     sys.mutateEpochTimeValid(HAL.getSystemTimeValid());
+    putBytes(HALUtil.getSerialNumber(), SERIAL_NUMBER_BYTES - 1, sys::mutateSerialNumber);
+    sys.mutateRuntimeType(HALUtil.getHALRuntimeType());
+    sys.mutateCommsDisableCount(HAL.getCommsDisableCount());
     sys.mutateFaultBrownout(HAL.getBrownedOut());
+    sys.mutateFaultCountBrownout(HAL.getBrownoutCount());
     // WPILib 2027 has no RSL state to read
     sys.mutateFaultRsl(false);
+    sys.mutateCpuPercent(HAL.getCPUUtilization());
     sys.mutateCpuTemp(PowerJNI.getCPUTemp());
     sys.mutateCurrent3v3(PowerJNI.getUserCurrent3V3());
   }

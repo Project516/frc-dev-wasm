@@ -17,7 +17,7 @@ import java.util.function.IntSupplier;
  * lives in {@link SwerveSim}. Telemetry callbacks run on their own thread at 50 Hz.
  */
 public final class SwerveJNIImpl {
-  private record DrivetrainConstants(int pigeonId) {}
+  private record DrivetrainConstants(int pigeonType, int pigeonId) {}
 
   private static final double[] ODOMETRY_STD_DEVS = {0.1, 0.1, 0.1};
   private static final double[] VISION_STD_DEVS = {0.9, 0.9, 0.9};
@@ -45,9 +45,13 @@ public final class SwerveJNIImpl {
   // constants
 
   public static long JNI_CreateDrivetrainConstants(String canbusName, int pigeon2Id) {
+    return createDrivetrainConstants(PhoenixSim.PIGEON2, pigeon2Id);
+  }
+
+  public static long createDrivetrainConstants(int pigeonType, int pigeonId) {
     synchronized (PhoenixSim.LOCK) {
       long handle = nextHandle++;
-      constants.put(handle, new DrivetrainConstants(pigeon2Id));
+      constants.put(handle, new DrivetrainConstants(pigeonType, pigeonId));
       return handle;
     }
   }
@@ -143,7 +147,7 @@ public final class SwerveJNIImpl {
       DrivetrainConstants drivetrain = (DrivetrainConstants) constants.get(drivetrainConstants);
       SwerveSim.Module[] modules = ((SwerveSim.Module[]) constants.get(moduleConstants)).clone();
       int id = nextId++;
-      drivetrains.put(id, new SwerveSim(id, drivetrain.pigeonId(), modules, hertz > 0 ? hertz : DEFAULT_ODOMETRY_HERTZ, odometryStdDevs, visionStdDevs));
+      drivetrains.put(id, new SwerveSim(id, drivetrain.pigeonType(), drivetrain.pigeonId(), modules, hertz > 0 ? hertz : DEFAULT_ODOMETRY_HERTZ, odometryStdDevs, visionStdDevs));
       return id;
     }
   }
@@ -228,7 +232,7 @@ public final class SwerveJNIImpl {
     params.updatePeriod = sim.odometryPeriod();
   }
 
-  private static void setNative(int id, SwerveSim.Control control) {
+  public static void setNative(int id, SwerveSim.Control control) {
     synchronized (PhoenixSim.LOCK) {
       SwerveSim sim = drivetrains.get(id);
       if (sim != null) {
@@ -238,7 +242,7 @@ public final class SwerveJNIImpl {
     }
   }
 
-  private static int applyNow(int id, SwerveSim.Control control) {
+  public static int applyNow(int id, SwerveSim.Control control) {
     synchronized (PhoenixSim.LOCK) {
       SwerveSim sim = drivetrains.get(id);
       if (sim != null) {

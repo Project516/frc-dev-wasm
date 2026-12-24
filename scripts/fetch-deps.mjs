@@ -53,7 +53,7 @@ const SEASONS = {
         central('io.avaje', 'avaje-jsonb-generator', '3.16'),
         LOMBOK,
       ],
-      marketplace: 'https://frcmaven.wpi.edu/artifactory/vendordeps/vendordep-marketplace/2027_alpha7.json',
+      marketplace: 'https://frcmaven.wpi.edu/artifactory/vendordeps/vendordep-marketplace/2027.1-1.json',
       // Commands are vendordeps in 2027 and share the WPILib version, like the Romi and XRP libraries.
       wpilibVendorJars: [
         { repo: FRC_MAVEN, group: 'org.wpilib.commandsv2', artifact: 'commandsv2-java', version },
@@ -62,7 +62,7 @@ const SEASONS = {
         { repo: FRC_MAVEN, group: 'org.wpilib.xrpVendordep', artifact: 'xrpVendordep-java', version },
       ],
       // Older releases that projects still use. Only the Impl classes and desktop tests need them.
-      olderVendorJars: [{ repo: 'https://maven.ctr-electronics.com/release', group: 'com.ctre.phoenix6', artifact: 'wpiapi-java', version: '26.50.0-alpha-1' }],
+      olderVendorJars: ['26.50.0-alpha-1', '26.70.0-alpha-2'].map((version) => ({ repo: 'https://maven.ctr-electronics.com/release', group: 'com.ctre.phoenix6', artifact: 'wpiapi-java', version })),
       // Its Selectable needs Elastic 2027 alpha 9 or newer (WPILib 2027 alpha 7 release notes).
       elastic: {
         url: 'https://github.com/Gold872/elastic_dashboard/releases/download/v2027.0.0-beta1/Elastic-Web.zip',

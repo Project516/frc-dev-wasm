@@ -25,12 +25,12 @@ one the firmware would hold at that moment. All JNI entry points share one lock.
 | TalonFX closed loop | Position, Velocity, MotionMagic, MotionMagicExpo, MotionMagicVelocity and the Dynamic variants, in Voltage, DutyCycle and TorqueCurrentFOC. |
 | Gains | kP, kI, kD, kS (velocity sign or closed loop sign), kV, kA, kG (static or arm cosine with offset), slots 0 to 2, FeedForward, continuous wrap. |
 | Ratios | SensorToMechanismRatio, RotorToSensorRatio, and Remote, Fused or Sync CANcoder and Pigeon 2 yaw as the feedback sensor. |
-| Limits | Peak duty, peak voltage, neutral deadband, supply voltage, voltage and duty ramps, stator and supply current limits (from the motor model, see below). |
+| Limits | Peak duty, peak voltage, neutral deadband, supply voltage, voltage and duty ramps, stator and supply current limits (from the motor model, see below), and the dynamic current limits of a request. |
 | Signals | MotorVoltage, DutyCycle, TorqueCurrent, StatorCurrent, SupplyCurrent, SupplyVoltage, rotor and mechanism Position and Velocity, ClosedLoopReference, Error, Output and its terms, MotionMagic state, enable state. Everything else reads zero. |
 | TalonFXSimState | `setRawRotorPosition`, `addRotorPosition`, `setRotorVelocity`, `setRotorAcceleration`, `setSupplyVoltage`, `getMotorVoltage`, `getTorqueCurrent`, `getSupplyCurrent`, orientation. `setPosition` survives later raw updates. |
 | CANcoder | Raw position integrates with homing, sensor direction, magnet offset, absolute position wrap, velocity. |
-| Pigeon 2 | Raw yaw integrates with `setYaw`, pitch, roll, angular velocity, quaternion and gravity vector from the angles. |
-| Swerve | SwerveJNI in `SwerveSim`: Idle, SwerveDriveBrake, FieldCentric, RobotCentric, PointWheelsAt, ApplyRobotSpeeds, ApplyFieldSpeeds, Java requests, module state and position, a WPILib pose estimator over the module positions and Pigeon yaw, `resetPose`, `seedFieldCentric`, `tareEverything`, `addVisionMeasurement`, `samplePoseAt`, telemetry callback. `updateSimState` moves the pose through the module and Pigeon sim states. |
+| Pigeon 2 and 3 | Raw yaw integrates with `setYaw`, pitch, roll, angular velocity, quaternion and gravity vector from the angles. |
+| Swerve | `SwerveSim`: Idle, Coast, SwerveDriveBrake, FieldCentric, RobotCentric, PointWheelsAt, ApplyRobotSpeeds, ApplyFieldSpeeds, the SysId requests, Java requests, module state and position, a WPILib pose estimator over the module positions and Pigeon yaw, `resetPose`, `seedFieldCentric`, `tareEverything`, `addVisionMeasurement`, `samplePoseAt`, telemetry callback. `updateSimState` moves the pose through the module and Pigeon sim states. |
 
 Approximations:
 
@@ -50,8 +50,9 @@ Approximations:
   Orchestra, the signal logger, hoot replay, hardware and software limit switches, faults,
   temperature (25 C) and the Sim GUI device views.
 - Devices on different CAN buses with the same id share state.
-- Phoenix 6 26.1 passes the CAN bus to some natives as a string and later versions as a buffer.
-  Both are handled.
+- Phoenix 6 26.50, 26.70 and 27.0 work. Swerve needs 27.0, because the swerve simulation of the
+  alpha releases calls a method that WPILib 2027.1-1 renamed.
+- The lower supply current limit and its time are ignored.
 
 ## REVLib
 

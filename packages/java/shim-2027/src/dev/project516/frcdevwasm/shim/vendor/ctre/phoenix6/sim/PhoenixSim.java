@@ -15,6 +15,7 @@ public final class PhoenixSim {
   public static final int TALON_FX = 4;
   public static final int CANCODER = 5;
   public static final int PIGEON2 = 6;
+  public static final int PIGEON3 = 11;
 
   private static final Map<Integer, Device> devices = new HashMap<>();
   private static volatile int generation;
@@ -30,6 +31,7 @@ public final class PhoenixSim {
       case "talon fx" -> TALON_FX;
       case "cancoder" -> CANCODER;
       case "pigeon 2" -> PIGEON2;
+      case "pigeon 3" -> PIGEON3;
       case "talon fxs" -> 7;
       case "canrange" -> 8;
       case "candi" -> 9;
@@ -43,6 +45,7 @@ public final class PhoenixSim {
       case TALON_FX -> "talon fx";
       case CANCODER -> "cancoder";
       case PIGEON2 -> "pigeon 2";
+      case PIGEON3 -> "pigeon 3";
       case 7 -> "talon fxs";
       case 8 -> "canrange";
       case 9 -> "candi";
@@ -60,7 +63,7 @@ public final class PhoenixSim {
               switch (type) {
                 case TALON_FX -> new TalonFxSim(id);
                 case CANCODER -> new CanCoderSim(id);
-                case PIGEON2 -> new Pigeon2Sim(id);
+                case PIGEON2, PIGEON3 -> new PigeonSim(modelOf(type), id);
                 default -> new Device(modelOf(type), id);
               });
     }
@@ -74,8 +77,15 @@ public final class PhoenixSim {
     return (CanCoderSim) device(CANCODER, id);
   }
 
-  public static Pigeon2Sim pigeon(int id) {
-    return (Pigeon2Sim) device(PIGEON2, id);
+  public static PigeonSim pigeon(int type, int id) {
+    return (PigeonSim) device(type, id);
+  }
+
+  /** The Pigeon with this id, for a remote sensor config, which does not say which model it is. */
+  public static PigeonSim pigeon(int id) {
+    synchronized (LOCK) {
+      return pigeon(devices.containsKey(PIGEON3 * 1000 + id) ? PIGEON3 : PIGEON2, id);
+    }
   }
 
   /** Changes whenever a device is destroyed, so a cached device reference can tell it is stale. */

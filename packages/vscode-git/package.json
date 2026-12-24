@@ -19,6 +19,6 @@
     "vscode-uri": "2.0.0"
   },
   "devDependencies": {
-    "rolldown": "1.5.1"
+    "rolldown": "1.6.0"
   }
 }

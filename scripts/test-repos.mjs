@@ -40,7 +40,13 @@ const bucket = (name, ...args) => {
 // The suites clone the default branch and then check out the pin, so the branch must contain it
 function clone(from, to, sha, ...args) {
   run('git', ['clone', '-q', '--bare', ...args, from, to])
-  run('git', ['-C', to, 'merge-base', '--is-ancestor', sha, 'HEAD'])
+  try {
+    run('git', ['-C', to, 'merge-base', '--is-ancestor', sha, 'HEAD'])
+  } catch (error) {
+    // The proxy would serve what stays here
+    rmSync(to, { recursive: true, force: true })
+    throw error
+  }
 }
 
 const [command, folder] = process.argv.slice(2)

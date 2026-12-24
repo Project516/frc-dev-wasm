@@ -30,7 +30,12 @@ function run(command, args, input) {
 const bucket = (name, ...args) => {
   if (!BUCKET) throw new Error('TEST_REPOS_R2_URL is not set')
   // The key goes through standard input, since other processes can read arguments
-  return run('curl', ['-sSf', '--retry', '3', '-K', '-', '--aws-sigv4', 'aws:amz:auto:s3', ...args, `${BUCKET}/${name}`], `user = "${KEY}:${SECRET}"\n`)
+  try {
+    return run('curl', ['-sSf', '--retry', '3', '-K', '-', '--aws-sigv4', 'aws:amz:auto:s3', ...args, `${BUCKET}/${name}`], `user = "${KEY}:${SECRET}"\n`)
+  } catch (error) {
+    // CI logs are public, and curl names the host, which has the account's ID
+    throw new Error(error.message.replaceAll(new URL(BUCKET).host, '<bucket>'))
+  }
 }
 // The suites clone the default branch and then check out the pin, so the branch must contain it
 function clone(from, to, sha, ...args) {

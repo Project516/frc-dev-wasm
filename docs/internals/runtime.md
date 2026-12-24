@@ -15,8 +15,9 @@ java-web traps:
 - Its own tests have no FRC code. After each bump, run `pnpm --filter @frc-dev-wasm/java-web test` and
   `pnpm --filter @frc-dev-wasm/ide test:2027`. Report a failure java-web causes upstream with a minimal Java
   reproducer.
-- The JDK modules are served as `.jar` files and read with HTTP Range. Hosts such as GitHub Pages compress other
-  types and then apply Range to the compressed bytes.
+- The JDK image is cut into small `.pack` files that are read whole, so hosts can compress them. Classpath jars are
+  read with HTTP Range and keep the `.jar` type: hosts such as GitHub Pages compress other types and then apply Range
+  to the compressed bytes.
 - `jdk.localedata` is left out to save 26 MB, so other locales format as English.
 - It needs HTTP Range support from the server. Vite's dev and preview servers have it. `python -m http.server`
   does not.

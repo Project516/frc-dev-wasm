@@ -1,13 +1,14 @@
 // Builds java-web, the JVM that runs WPILib 2027 (Java 25) in the browser, from its sources at COMMIT in
 // .cache/java-web/source, and copies it into apps/ide/public/runtime/java-web/: java-web.js, its worker, boot.pack
-// and jdk/ (image.jar with java.base, one jar per other module, app.pack, javac.pack and the OpenJDK license notices).
+// and jdk/ (image/ with java.base, a folder per other module, app.pack, javac.pack, javac.code.json and the OpenJDK
+// license notices).
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
 // Built from source because npm does not serve the releases after 0.1.3
 const REPO = 'https://github.com/Project516/java-web.git'
-const COMMIT = '39bc7b4009bded53f710fb66e83bfdf09a0097b8'
+const COMMIT = '139ebe76020ac16b091417e784a5e4df9094af69'
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..')
 const OUT = path.join(ROOT, 'apps', 'ide', 'public', 'runtime', 'java-web')
@@ -42,10 +43,6 @@ fs.mkdirSync(OUT, { recursive: true })
 fs.cpSync(path.join(DIST, 'java-web.js'), path.join(OUT, 'java-web.js'))
 fs.cpSync(path.join(DIST, 'java-web-worker.js'), path.join(OUT, 'java-web-worker.js'))
 fs.cpSync(path.join(DIST, 'boot.pack'), path.join(OUT, 'boot.pack'))
-for (const name of fs.readdirSync(path.join(DIST, 'jdk'))) {
-  if ((name.endsWith('.jar') && !name.startsWith('jdk.localedata.')) || ['app.pack', 'javac.pack', 'legal'].includes(name)) {
-    fs.cpSync(path.join(DIST, 'jdk', name), path.join(OUT, 'jdk', name), { recursive: true })
-  }
-}
+fs.cpSync(path.join(DIST, 'jdk'), path.join(OUT, 'jdk'), { recursive: true, filter: (file) => path.basename(file) !== 'jdk.localedata' })
 fs.writeFileSync(stamp, COMMIT)
 console.log(`built java-web ${COMMIT} into ${OUT}`)

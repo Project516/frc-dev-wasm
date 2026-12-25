@@ -132,7 +132,7 @@ async function openTerminal() {
     }
   }
   await page.waitForFunction(
-    () => [...document.querySelectorAll('.terminal-wrapper .xterm-rows')].some((r) => r.textContent?.includes('FRC Dev shell')),
+    () => [...document.querySelectorAll('.terminal-wrapper .xterm-rows')].some((r) => r.textContent?.includes('FRC Dev WASM shell')),
     undefined,
     { timeout: 30_000 }
   )

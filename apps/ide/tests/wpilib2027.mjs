@@ -95,7 +95,7 @@ const writeWorkspace = (path, text) =>
 // Runs a command in a new FRC Shell and returns once the prompt is back
 async function shell(command) {
   await runCommand(page, 'Terminal: Create New Terminal')
-  await page.waitForFunction(() => [...document.querySelectorAll('.terminal-wrapper .xterm-rows')].some((r) => r.textContent?.includes('FRC Dev shell')), undefined, { timeout: 30_000 })
+  await page.waitForFunction(() => [...document.querySelectorAll('.terminal-wrapper .xterm-rows')].some((r) => r.textContent?.includes('FRC Dev WASM shell')), undefined, { timeout: 30_000 })
   await page.waitForFunction(() => /frc:\S*\$\s*$/.test([...document.querySelectorAll('.terminal-wrapper')].find((w) => w.offsetParent)?.querySelector('.xterm-rows')?.innerText ?? ''), undefined, { timeout: 30_000 })
   // Keys typed before the terminal has focus are lost. A click can miss it while a task terminal is still
   // being hidden, so focus the shown terminal's input directly.

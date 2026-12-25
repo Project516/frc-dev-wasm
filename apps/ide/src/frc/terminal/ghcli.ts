@@ -30,7 +30,7 @@ class GhError extends Error {
   }
 }
 
-const USAGE = `GitHub CLI for the FRC Dev shell, over the GitHub REST API. Supported:
+const USAGE = `GitHub CLI for the FRC Dev WASM shell, over the GitHub REST API. Supported:
   gh api <endpoint> [-X <method>] [-f <key=value>] [-F <key=value>]
   gh auth login | logout | status
   gh repo view [<owner/repo>]
@@ -459,7 +459,7 @@ export async function runGh(args: string[], host: GhHost): Promise<number> {
       return command === undefined ? 1 : 0
     }
     if (command === '--version' || command === 'version') {
-      host.out('gh version (FRC Dev shell built-in, over the GitHub REST API)\n')
+      host.out('gh version (FRC Dev WASM shell built-in, over the GitHub REST API)\n')
       return 0
     }
     if (command === 'api') return await api(host, args.slice(1))

@@ -76,7 +76,7 @@ try {
   check('project clones through Git: Clone', true)
 
   await runCommand(page, 'Terminal: Create New Terminal')
-  await page.waitForFunction(() => [...document.querySelectorAll('.terminal-wrapper .xterm-rows')].some((r) => r.textContent?.includes('FRC Dev shell')), undefined, { timeout: 30_000 })
+  await page.waitForFunction(() => [...document.querySelectorAll('.terminal-wrapper .xterm-rows')].some((r) => r.textContent?.includes('FRC Dev WASM shell')), undefined, { timeout: 30_000 })
   await page.locator('.terminal-wrapper:visible .xterm-rows').first().click({ force: true })
   const started = Date.now()
   await page.keyboard.type('./gradlew test; echo status=$?', { delay: 2 })

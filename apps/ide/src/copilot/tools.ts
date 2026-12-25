@@ -89,7 +89,7 @@ const DEFINITIONS: Contribution[] = [
     name: 'run_in_terminal',
     displayName: 'Run in Terminal',
     modelDescription:
-      'Run a bash command line in the FRC Dev shell, in the project folder, and return its output and exit code. The shell has git, gh, common Unix tools and ./gradlew, which supports build, clean and tasks. Commands run until they finish: do not start ./gradlew simulateJava or run, they run until stopped.',
+      'Run a bash command line in the FRC Dev WASM shell, in the project folder, and return its output and exit code. The shell has git, gh, common Unix tools and ./gradlew, which supports build, clean and tasks. Commands run until they finish: do not start ./gradlew simulateJava or run, they run until stopped.',
     inputSchema: {
       type: 'object',
       properties: { command: { type: 'string' }, explanation: { type: 'string', description: 'One sentence on what the command does' } },

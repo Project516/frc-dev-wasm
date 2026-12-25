@@ -14,7 +14,7 @@ WPILib 2027 pre-release.
 
 See what it does at [about.frcdev.project516.dev](https://about.frcdev.project516.dev).
 
-Open [frcdev.project516.dev](https://frcdev.project516.dev) in a Chromium browser (Chrome, Edge or a Chromebook). It opens a VS Code workbench with the WPILib
+Open [frcdev.project516.dev](https://frcdev.project516.dev) in a modern browser. It opens a VS Code workbench with the WPILib
 extension. From the command palette (Ctrl+Shift+P):
 
 - **WPILib: Create a new project** from a template or example, or clone a team repository with **Git: Clone**.

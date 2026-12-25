@@ -6,7 +6,6 @@ const W=1200,H=786,Z=1.4,ALL=[0,0,W,H],TERM=[353,500,843,253],LOW=[53,500,745,25
 const S=['hero',...all('[data-s]').map(e=>e.dataset.s)],boxes=all('[data-s]')
 // Camera stops of a scene: [progress, region on wide screens, region on phones]
 const VIEW={hero:[[0,ALL,[626,40,570,570]]],
- link:[[0,[300,230,600,393],[372,250,458,270]],[.5,[300,230,600,393],[372,250,458,270]],[.75,ALL,[0,36,640,640]]],
  shell:[[0,TERM,[353,500,660,253]]],
  copilot:[[0,[640,386,560,366],[800,490,400,262]],[.3,[640,386,560,366],[800,490,400,262]],[.38,[640,60,560,366],[800,70,400,400]],[.5,[640,60,560,366],[800,70,400,400]],[.6,[53,62,745,435],[53,62,540,435]],[.74,[53,62,745,435],[53,62,540,435]],[.86,ALL,[53,400,640,350]]],
  build:[[0,LOW,[53,500,560,250]]],
@@ -16,7 +15,7 @@ const VIEW={hero:[[0,ALL,[626,40,570,570]]],
  git:[[0,LOW,[53,500,600,250]]],
  gh:[[0,LOW,[53,500,620,250]],[.7,LOW,[53,500,620,250]],[1,ALL,[53,36,745,716]]]}
 // Which frame shows at which progress, where even spacing would not do
-const PACE={link:[[0,0],[.52,0],[.53,1]],copilot:[[.03,0],[.3,12],[.5,16],[.62,17],[.7,18],[.8,19],[.95,22]],debug:[[.08,0],[.4,8],[.6,9],[.75,10],[.95,11]]}
+const PACE={copilot:[[.03,0],[.3,12],[.5,16],[.62,17],[.7,18],[.8,19],[.95,22]],debug:[[.08,0],[.4,8],[.6,9],[.75,10],[.95,11]]}
 // Motion that the page draws, so that it runs at the display's rate and not at that of the recorded frames.
 // All sizes are in image pixels.
 // The later frame of these scenes hides the robot. It drives the circle that drive.drive(2.0, 1.2) makes.

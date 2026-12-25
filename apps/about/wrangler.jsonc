@@ -1,0 +1,7 @@
+{
+  "name": "frc-dev-wasm-about",
+  "compatibility_date": "2026-10-01",
+  "assets": { "directory": "./public" },
+  "routes": [{ "pattern": "about.frcdev.project516.dev", "custom_domain": true }],
+  "workers_dev": false
+}

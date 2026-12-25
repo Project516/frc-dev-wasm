@@ -96,6 +96,8 @@ Most code changes do not need a doc change. Agents can read the code.
 - `apps/ide`: the static site. A Vite app on `@codingame/monaco-vscode-api` with a built-in FRC extension that runs
   in the page's extension host, so it can call the JVMs directly. The FRC Shell is in `src/frc/terminal`, Copilot in
   `src/copilot`, Java language support in `src/java`, git glue in `src/git`.
+- `apps/about`: the public site that shows the features, plain HTML and JavaScript with recorded footage of the app.
+  It is separate from the IDE and has no build step.
 - `packages/runtime`: TypeScript host for java-web. Compile, robot and test JVMs, bridge natives, the NT4 server,
   vendor and Maven library downloads, and the reading of `build.gradle`.
 - `packages/java`: Java that runs in java-web. The shim of each season, vendor `Impl` classes, the `NativeStubber`

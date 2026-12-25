@@ -27,7 +27,8 @@ async function ask(k){const f=FILM[k];if(f.asked)return;f.asked=true
   const{frames,imgs}=await data;f.frames=frames;f.n=frames.length+1;let i=0
   // Two at a time, decoded before use, so a scene that loads does not hold up the scroll
   const next=async()=>{while(i<imgs.length){const n=i++;await load(f,n+1,'data:image/webp;base64,'+imgs[n],k)}}
-  await Promise.all([next(),next()])
+  // Both end before a retry starts
+  const bad=(await Promise.allSettled([next(),next()])).find(r=>r.reason);if(bad)throw bad.reason
  }catch{setTimeout(()=>{f.asked=false;wake()},3000)}}
 function frameOf(k,p){const f=FILM[k],P=PACE[k];if(!P)return Math.round(part(p,.04,.92)*(f.n-1));let i=0;while(i<P.length-2&&p>=P[i+1][0])i++;return clamp(Math.floor(mix(P[i][1],P[i+1][1],part(p,P[i][0],P[i+1][0]))+.001),0,f.n-1)}
 function region(k,p){const V=VIEW[k],c=wide.matches?1:2;let i=0;while(i<V.length-1&&p>=V[i+1][0])i++;const A=V[i],B=V[i+1];return B?A[c].map((n,j)=>mix(n,B[c][j],ease(part(p,A[0],B[0])))):A[c]}
@@ -54,7 +55,7 @@ function draw(y,now){let i=0;while(i<spans.length-1&&y>=spans[i+1][0])i++
  if(FILM[k].pics[0]&&(key!==shown||dirty)){shown=key;dirty=false;cx.setTransform(1,0,0,1,0,0);cx.globalAlpha=1;cx.fillStyle='#181818';cx.fillRect(0,0,cv.width,cv.height)
   if(x<1)paint(k,A,v,1);if(x>0)paint(n,B,v,x);cx.globalAlpha=1}
  const cap={copilot:'Recorded with a scripted reply',gh:'Recorded with a stand-in for GitHub',git:'Recorded with a stand-in for GitHub',link:'Recorded with a stand-in for GitHub'}[x>.5?n:k]??'Recorded in FRC Dev'
- if($('cap').textContent!==cap)$('cap').textContent=cap
+ if(FILM[k].pics[0]&&$('cap').textContent!==cap)$('cap').textContent=cap
  const m=ease(part(i+g,.15,.8));$('story').style.setProperty('--bg',`rgb(${mix(243,237,m)|0} ${mix(206,241,m)|0} ${mix(98,244,m)|0})`)
  return lap&&g<.7}
 let raf=0,prev=0,lit

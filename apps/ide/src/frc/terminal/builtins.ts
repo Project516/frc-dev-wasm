@@ -29,7 +29,7 @@ export interface Session {
 
 export type Builtin = (args: string[], io: Io, session: Session, signal: AbortSignal) => Promise<number> | number
 
-const HELP = `FRC Dev shell. A bash shell in your browser, on the workspace files.
+const HELP = `FRC Dev WASM shell. A bash shell in your browser, on the workspace files.
 
   Language  pipes, redirects, && || ;, $VAR, $(cmd), arrays, functions, aliases,
             if, for, while, case, [[ ]], $(( )), here strings, globs, brace expansion

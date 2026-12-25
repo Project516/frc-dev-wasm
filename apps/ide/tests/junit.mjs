@@ -73,7 +73,7 @@ async function shell(command, timeout = 60_000) {
   await page.evaluate(() => document.querySelectorAll('.terminal-wrapper').forEach((wrapper) => (wrapper.dataset.earlier = 'true')))
   await runCommand(page, 'Terminal: Create New Terminal')
   await page.waitForFunction(
-    () => /FRC Dev shell[\s\S]*frc:\S*\$/.test(document.querySelector('.terminal-wrapper.active:not([data-earlier]) .xterm-rows')?.textContent ?? ''),
+    () => /FRC Dev WASM shell[\s\S]*frc:\S*\$/.test(document.querySelector('.terminal-wrapper.active:not([data-earlier]) .xterm-rows')?.textContent ?? ''),
     undefined,
     { timeout: 60_000 }
   )

@@ -96,9 +96,9 @@ const extensionsGallery = {
 const options: IWorkbenchConstructionOptions = {
   enableWorkspaceTrust: false,
   secretStorageProvider,
-  windowIndicator: { label: 'FRC Dev', tooltip: '', command: '' },
+  windowIndicator: { label: 'FRC Dev WASM', tooltip: '', command: '' },
   configurationDefaults: {
-    'window.title': 'FRC Dev${separator}${dirty}${activeEditorShort}',
+    'window.title': 'FRC Dev WASM${separator}${dirty}${activeEditorShort}',
     'window.titleSeparator': ': ',
     'workbench.colorTheme': 'Default Dark Modern',
     'workbench.iconTheme': 'vs-seti',
@@ -116,9 +116,9 @@ const options: IWorkbenchConstructionOptions = {
     'extensions.autoCheckUpdates': false
   },
   productConfiguration: {
-    nameShort: 'FRC Dev',
+    nameShort: 'FRC Dev WASM',
     // Help: About shows nameLong as its title, then the VS Code version and the date
-    nameLong: `FRC Dev ${__APP_VERSION__}`,
+    nameLong: `FRC Dev WASM ${__APP_VERSION__}`,
     date: __APP_DATE__,
     extensionsGallery,
     // As in VS Code, links to GitHub open without asking, which sign-in relies on

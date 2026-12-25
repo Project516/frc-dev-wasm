@@ -85,7 +85,7 @@ async function openShell() {
     }
   }
   await page.waitForFunction(
-    () => [...document.querySelectorAll('.terminal-wrapper .xterm-rows')].some((r) => r.textContent?.includes('FRC Dev shell')),
+    () => [...document.querySelectorAll('.terminal-wrapper .xterm-rows')].some((r) => r.textContent?.includes('FRC Dev WASM shell')),
     undefined,
     { timeout: 30_000 }
   )
@@ -217,9 +217,9 @@ try {
 
   await maximizePanel(false)
   await explorerRow('build.gradle').click()
-  const titled = await page.waitForFunction(() => document.title === 'FRC Dev: build.gradle', undefined, { timeout: 15_000 }).then(() => true, () => false)
-  check('the window title is "FRC Dev: <editor>"', titled, await page.title())
-  const shells = () => [...document.querySelectorAll('.terminal-wrapper .xterm-rows')].filter((r) => r.textContent?.includes('FRC Dev shell')).length
+  const titled = await page.waitForFunction(() => document.title === 'FRC Dev WASM: build.gradle', undefined, { timeout: 15_000 }).then(() => true, () => false)
+  check('the window title is "FRC Dev WASM: <editor>"', titled, await page.title())
+  const shells = () => [...document.querySelectorAll('.terminal-wrapper .xterm-rows')].filter((r) => r.textContent?.includes('FRC Dev WASM shell')).length
   const before = await page.evaluate(shells)
   await explorerRow('src').click({ button: 'right' })
   await page.locator('.context-view .action-item', { hasText: 'Open in Integrated Terminal' }).hover()
@@ -300,7 +300,7 @@ try {
 
   await page.keyboard.type('exit')
   await page.keyboard.press('Enter')
-  await page.waitForFunction(() => ![...document.querySelectorAll('.terminal-wrapper .xterm-rows')].some((r) => r.textContent?.includes('FRC Dev shell')), undefined, { timeout: 10_000 })
+  await page.waitForFunction(() => ![...document.querySelectorAll('.terminal-wrapper .xterm-rows')].some((r) => r.textContent?.includes('FRC Dev WASM shell')), undefined, { timeout: 10_000 })
   check('exit closes the terminal', true)
 } catch (error) {
   failures.push('exception')

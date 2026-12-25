@@ -122,7 +122,7 @@ export function createShellPty(deps: ShellDeps): vscode.Pseudoterminal {
     onDidClose: closed.event,
     open(dimensions) {
       if (dimensions) columns = dimensions.columns
-      emit('FRC Dev shell. Type help for commands.\r\n\r\n')
+      emit('FRC Dev WASM shell. Type help for commands.\r\n\r\n')
       editor.start()
     },
     close() {

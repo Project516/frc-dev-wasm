@@ -2,7 +2,6 @@ import type * as vscode from 'vscode'
 import { plainText } from '../plainText'
 
 const RUNTIME_BASE = new URL(`${import.meta.env.BASE_URL}runtime/`, window.location.href)
-const FIXED_FILES = ['wpilib/templates.zip', 'wpilib/examples.zip', 'wpilib/commands.zip']
 const CONCURRENCY = 4
 
 /** Runs `callback` when the page is idle, or after `timeout`. Safari has no requestIdleCallback. */
@@ -15,7 +14,7 @@ async function listFiles(runtime: URL): Promise<string[] | undefined> {
   const response = await fetch(new URL('manifest.json', runtime))
   if (!response.ok || !response.headers.get('content-type')?.includes('json')) return undefined
   const manifest: { classpath: string[] } = await response.json()
-  return [...FIXED_FILES, ...manifest.classpath]
+  return manifest.classpath
 }
 
 // Warms the HTTP cache with the files the season's runtime loads later. Progress shows in the status bar.

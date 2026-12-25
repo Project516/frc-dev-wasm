@@ -252,7 +252,6 @@ const scenarios = {
       status: () => status,
       projectRoot: () => '/workspace/MyRobot',
       onStatus: (listener) => (statusListeners.add(listener), () => statusListeners.delete(listener)),
-      nt,
     };
     workspaceFiles({});
     Object.assign(window, { [SIM_HOST_GLOBAL]: host, frcDevWasmNt4: nt, simTest: test });

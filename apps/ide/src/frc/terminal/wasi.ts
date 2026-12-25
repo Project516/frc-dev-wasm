@@ -419,7 +419,6 @@ export function run(options: RunOptions): RunResult {
     proc_exit: (code: number) => {
       throw new ProcExit(code)
     },
-    proc_raise: () => E.NOSYS,
 
     fd_close: call((fd: number) => {
       handle(fd)
@@ -447,7 +446,6 @@ export function run(options: RunOptions): RunResult {
     fd_allocate: () => E.SUCCESS,
     fd_sync: () => E.SUCCESS,
     fd_datasync: () => E.SUCCESS,
-    fd_renumber: () => E.NOSYS,
     fd_prestat_get: call((fd: number, out: number) => {
       const h = handle(fd)
       if (h.preopen === undefined) throw new WasiError(E.BADF)
@@ -617,10 +615,6 @@ export function run(options: RunOptions): RunResult {
       for (const end = performance.now() + wait; performance.now() < end; );
       v.setUint32(nevents, count, true)
     }),
-    sock_accept: () => E.NOSYS,
-    sock_recv: () => E.NOSYS,
-    sock_send: () => E.NOSYS,
-    sock_shutdown: () => E.NOSYS
   }
 
   function writeStrings(list: string[], pointers: number, buf: number) {

@@ -99,11 +99,4 @@ public final class PhoenixSim {
       devices.remove(type * 1000 + id);
     }
   }
-
-  public static void destroyAll() {
-    synchronized (LOCK) {
-      generation++;
-      devices.clear();
-    }
-  }
 }

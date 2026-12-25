@@ -15,12 +15,6 @@ export interface NtTopic {
   timestamp: number;
 }
 
-export type NtEvent =
-  | { kind: 'announce'; topic: NtTopic }
-  | { kind: 'unannounce'; topic: NtTopic }
-  | { kind: 'properties'; topic: NtTopic }
-  | { kind: 'value'; topic: NtTopic };
-
 /** What a virtual socket gives the server, so it can deliver frames. */
 export interface Nt4Peer {
   text(data: string): void;
@@ -160,7 +154,6 @@ export class Nt4Server {
   private readonly byId = new Map<number, Topic>();
   private readonly byRobotId = new Map<number, Topic>();
   private readonly clients = new Set<Client>();
-  private readonly listeners = new Set<(event: NtEvent) => void>();
   private nextId = 1;
   private clockOffset = 0;
   private clockSynced = false;
@@ -264,12 +257,6 @@ export class Nt4Server {
     };
   }
 
-  /** Listens to topic changes, for in-page tools. Returns an unsubscribe function. */
-  listen(listener: (event: NtEvent) => void): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  }
-
   getTopics(): NtTopic[] {
     return [...this.topics.values()];
   }
@@ -299,7 +286,6 @@ export class Nt4Server {
     for (const client of this.clients) {
       if (client.matches(topic, false)) this.announce(client, topic);
     }
-    this.emit({ kind: 'announce', topic });
     return topic;
   }
 
@@ -310,7 +296,6 @@ export class Nt4Server {
       client.forget(topic.id);
       if (client.announced.delete(topic.id)) this.queueText(client, { method: 'unannounce', params: { name: topic.name, id: topic.id } });
     }
-    this.emit({ kind: 'unannounce', topic });
   }
 
   private announce(client: Client, topic: Topic, pubuid?: number): void {
@@ -336,7 +321,6 @@ export class Nt4Server {
       if (client === from) params.ack = true;
       this.queueText(client, { method: 'properties', params });
     }
-    this.emit({ kind: 'properties', topic });
   }
 
   private setValue(topic: Topic, value: NtValue, ts: number, from: Client | undefined): void {
@@ -353,7 +337,6 @@ export class Nt4Server {
       client.queue(topic.id, ts, value, sub.all);
       this.arm(client.nextSend);
     }
-    this.emit({ kind: 'value', topic });
   }
 
   private forwardToRobot(topic: Topic, value: NtValue): void {
@@ -509,10 +492,6 @@ export class Nt4Server {
     if (!client.text.length) return;
     client.peer.text(JSON.stringify(client.text));
     client.text.length = 0;
-  }
-
-  private emit(event: NtEvent): void {
-    for (const listener of this.listeners) listener(event);
   }
 }
 

@@ -36,11 +36,4 @@ public final class Buffers {
     }
     return out;
   }
-
-  public static void putInts(ByteBuffer b, int[] data, int n) {
-    ByteBuffer view = b.duplicate().order(ByteOrder.nativeOrder());
-    for (int i = 0; i < n; i++) {
-      view.putInt(i * 4, data[i]);
-    }
-  }
 }

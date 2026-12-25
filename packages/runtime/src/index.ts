@@ -5,7 +5,7 @@ export { resolveProjectJars, type Libraries } from './libraries.ts';
 export { appPath } from './app-path.ts';
 export { Jvm, type JvmOptions } from './jvm.ts';
 export { JdtlsServer, type JdtlsOptions, type WorkspaceChange } from './jdtls.ts';
-export { Nt4Server, type Nt4Connection, type Nt4Peer, type NtEvent, type NtTopic, type NtValue } from './nt4-server.ts';
+export { Nt4Server, type Nt4Connection, type Nt4Peer, type NtTopic, type NtValue } from './nt4-server.ts';
 export { TestRun, type TestRunOptions } from './tester.ts';
 export { resolveTestJars, testClassNames, type TestJars, type TestResolver } from './testing.ts';
 export { isLogFile } from './logs.ts';

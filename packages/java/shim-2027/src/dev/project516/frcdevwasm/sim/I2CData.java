@@ -23,12 +23,6 @@ public final class I2CData {
     return ALL[index];
   }
 
-  public static void resetAll() {
-    for (I2CData d : ALL) {
-      d.reset();
-    }
-  }
-
   public void reset() {
     initialized.reset(false);
     read.reset();

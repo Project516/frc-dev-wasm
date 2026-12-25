@@ -6,7 +6,7 @@ import org.wpilib.hardware.hal.util.UncleanStatusException;
 
 /**
  * HAL status codes and the JNI-side error handling of HALUtil.cpp. HAL style functions return a
- * status (0 ok, negative error) and callers pass it to {@link #check} or {@link #checkRange}.
+ * status (0 ok, negative error) and callers pass it to {@link #check}.
  */
 public final class Status {
   public static final int SUCCESS = 0;
@@ -117,11 +117,6 @@ public final class Status {
     return new LastError(status, message(status));
   }
 
-  /** Message for a status, resolving HAL_USE_LAST_ERROR. */
-  public static String lastError(int status) {
-    return resolve(status).message;
-  }
-
   /** CheckStatus(status, doThrow=true). Returns true if status is 0. */
   public static boolean check(int status) {
     if (status != 0) {
@@ -133,14 +128,6 @@ public final class Status {
   public static boolean check(int status, boolean doThrow) {
     if (status != 0) {
       reportError(status, doThrow);
-    }
-    return status == 0;
-  }
-
-  /** CheckStatusRange: allocation style errors throw AllocationException. */
-  public static boolean checkRange(int status, int min, int max, int requested) {
-    if (status != 0) {
-      throwError(status);
     }
     return status == 0;
   }

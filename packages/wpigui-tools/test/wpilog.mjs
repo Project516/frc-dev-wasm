@@ -36,10 +36,6 @@ export class WpiLog {
     this.#record(id, timestamp, [...text.encode(value)]);
   }
 
-  boolean(id, timestamp, value) {
-    this.#record(id, timestamp, [value ? 1 : 0]);
-  }
-
   toBytes() {
     return Uint8Array.from(this.#bytes);
   }

@@ -557,7 +557,6 @@ final class NtInstance {
 
   // listener storage
 
-  static final int EVENT_CONNECTION = 0;
   static final int EVENT_TOPIC = 1;
   static final int EVENT_VALUE = 2;
   static final int EVENT_LOG = 3;
@@ -650,7 +649,6 @@ final class NtInstance {
 
   private final Slots<Poller> pollers;
   private final Slots<ListenerData> listeners;
-  private final ArrayList<ListenerData> connListeners = new ArrayList<>();
   private final ArrayList<ListenerData> logListeners = new ArrayList<>();
   private final ArrayList<ListenerData> timeSyncListeners = new ArrayList<>();
   private final ArrayList<LogLevels> logLevels = new ArrayList<>();
@@ -1523,7 +1521,6 @@ final class NtInstance {
     if (l == null) {
       return;
     }
-    connListeners.remove(l);
     logListeners.remove(l);
     timeSyncListeners.remove(l);
     int mask = l.eventMask;
@@ -1554,9 +1551,6 @@ final class NtInstance {
     l.sources.add(new Source(mask, subentry, log));
     int delta = mask & ~l.eventMask;
     l.eventMask |= mask;
-    if ((delta & EV_CONNECTION) != 0) {
-      connListeners.add(l);
-    }
     if ((delta & EV_LOGMESSAGE) != 0 || (delta & EV_LOG_LEVEL_BITS) != 0) {
       logListeners.add(l);
     }

@@ -1,4 +1,3 @@
-import type { Nt4Server } from './nt4-server.ts';
 import type { BridgeMessage } from './robot.ts';
 
 export type SimStatus = 'stopped' | 'starting' | 'running';
@@ -18,7 +17,6 @@ export interface SimHost {
   /** Workspace path of the robot project being simulated, where the Sim GUI keeps its layout. */
   projectRoot?(): string | undefined;
   onStatus(listener: (status: SimStatus) => void): () => void;
-  readonly nt: Pick<Nt4Server, 'listen' | 'getTopics' | 'publish' | 'now'>;
 }
 
 export const SIM_HOST_GLOBAL = 'frcDevWasmSim';

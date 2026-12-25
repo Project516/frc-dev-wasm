@@ -96,7 +96,8 @@ try {
   await about.waitFor({ state: 'hidden', timeout: 10_000 })
 
   if (existsSync(join(root, `dist/runtime/${DEFAULT_YEAR}/manifest.json`))) {
-    await expectPoll(() => [...requested].some((p) => p.endsWith(`/runtime/${DEFAULT_YEAR}/wpilib/templates.zip`)))
+    const jar = JSON.parse(readFileSync(join(root, `dist/runtime/${DEFAULT_YEAR}/manifest.json`), 'utf8')).classpath.at(-1)
+    await expectPoll(() => [...requested].some((p) => p.endsWith(`/runtime/${DEFAULT_YEAR}/${jar}`)))
     check('runtime files are prefetched in the background', true)
   }
 

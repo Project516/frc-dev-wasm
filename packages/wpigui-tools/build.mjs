@@ -221,18 +221,13 @@ function contentHash(files) {
   return hash.digest('hex');
 }
 
-// Compared by content, since a git checkout gives every file a new mtime. An object from before the stamps
-// is checked by mtime once.
+// Compared by content, since a git checkout gives every file a new mtime.
 function upToDate(obj, depFile) {
   if (!fs.existsSync(obj) || !fs.existsSync(depFile)) return false;
   const deps = depsOf(depFile);
   if (!deps.every((dep) => fs.existsSync(dep))) return false;
   const stamp = `${obj}.sha1`;
-  if (fs.existsSync(stamp)) return fs.readFileSync(stamp, 'utf8') === contentHash(deps);
-  const objTime = fs.statSync(obj).mtimeMs;
-  if (!deps.every((dep) => fs.statSync(dep).mtimeMs <= objTime)) return false;
-  fs.writeFileSync(stamp, contentHash(deps));
-  return true;
+  return fs.existsSync(stamp) && fs.readFileSync(stamp, 'utf8') === contentHash(deps);
 }
 
 // Compiles sources in parallel; returns the object files in input order.
@@ -316,7 +311,6 @@ async function buildApp(toolchain, name) {
       ...objs,
       ...archives.reverse(),
       ...targets.compileFlags,
-      ...targets.linkFlags,
       '-sALLOW_MEMORY_GROWTH=1',
       '-sINITIAL_MEMORY=64MB',
       '-sSTACK_SIZE=1MB',
@@ -329,7 +323,7 @@ async function buildApp(toolchain, name) {
       path.join(SHELL, 'persist.js'),
       '--pre-js',
       path.join(SHELL, 'files.js'),
-      ...[...targets.prejs, ...(app.prejs ?? [])].flatMap((file) => ['--pre-js', path.join(SHELL, file)]),
+      ...(app.prejs ?? []).flatMap((file) => ['--pre-js', path.join(SHELL, file)]),
       '--shell-file',
       shell(app),
       '-o',

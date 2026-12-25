@@ -4,8 +4,9 @@
 // - storage folders (the extensions' global and workspace storage, /tmp): in memory, so the synchronous calls work
 // - everything else: the workbench file system, which has no synchronous calls
 import { Buffer } from 'buffer'
-import { Readable, Writable } from 'readable-stream'
+import { Readable } from 'readable-stream'
 import * as vscode from 'vscode'
+import { callback, decode, existsFrom, nodeError, wrap, writeStreamTo } from '../../vscode-git/shims/node-fs.js'
 
 const JDK_FILES = {
   '/jdk/bin/java': '',
@@ -56,21 +57,7 @@ const relative = (path) => normalize(path).slice(extension.root.length)
 const inJdk = (path) => within(normalize(path), '/jdk')
 const inMemory = (path) => memoryRoots.some((root) => within(normalize(path), root)) || memory.dirs.has(normalize(path))
 
-function nodeError(code, path, message = code) {
-  return Object.assign(new Error(`${code}: ${message}, '${path}'`), { code, path: String(path) })
-}
-
-function toNodeError(error, path) {
-  if (error?.code && typeof error.code === 'string' && error.code.startsWith('E')) return error
-  const code =
-    error instanceof vscode.FileSystemError
-      ? { FileNotFound: 'ENOENT', FileExists: 'EEXIST', FileNotADirectory: 'ENOTDIR', FileIsADirectory: 'EISDIR', NoPermissions: 'EACCES' }[error.code] ?? 'EIO'
-      : 'EIO'
-  return nodeError(code, path, error?.message)
-}
-
 const uri = (path) => vscode.Uri.file(String(path))
-const wrap = (path, work) => Promise.resolve().then(work).catch((error) => Promise.reject(toNodeError(error, path)))
 const encode = (data, options) => (typeof data === 'string' ? Buffer.from(data, typeof options === 'string' ? options : options?.encoding ?? 'utf8') : data)
 
 export class Stats {
@@ -133,11 +120,6 @@ function extensionList(path) {
 }
 
 const readOnly = (path) => Promise.reject(nodeError('EROFS', path, 'read-only file system'))
-
-const decode = (bytes, options) => {
-  const encoding = typeof options === 'string' ? options : options?.encoding
-  return encoding ? Buffer.from(bytes).toString(encoding) : Buffer.from(bytes)
-}
 
 async function readBytes(path) {
   if (inExtension(path)) {
@@ -242,16 +224,6 @@ export const promises = {
   chmod: async () => undefined
 }
 
-const callback =
-  (operation) =>
-  (...args) => {
-    const done = args.pop()
-    operation(...args).then(
-      (result) => done(null, result),
-      (error) => done(error)
-    )
-  }
-
 export const readFile = callback(promises.readFile)
 export const writeFile = callback(promises.writeFile)
 export const copyFile = callback(promises.copyFile)
@@ -263,17 +235,7 @@ export const unlink = callback(promises.unlink)
 export const rename = callback(promises.rename)
 export const chmod = callback(promises.chmod)
 
-export function exists(path, done) {
-  promises.stat(path).then(
-    () => done(true),
-    () => done(false)
-  )
-}
-exists[Symbol.for('nodejs.util.promisify.custom')] = (path) =>
-  promises.stat(path).then(
-    () => true,
-    () => false
-  )
+export const exists = existsFrom(promises.stat)
 
 export function existsSync(path) {
   try {
@@ -333,18 +295,7 @@ export function createReadStream(path, options) {
   return stream
 }
 
-export function createWriteStream(path) {
-  const chunks = []
-  return new Writable({
-    write(chunk, _encoding, next) {
-      chunks.push(Buffer.from(chunk))
-      next()
-    },
-    final(done) {
-      promises.writeFile(path, Buffer.concat(chunks)).then(() => done(), done)
-    }
-  })
-}
+export const createWriteStream = (path) => writeStreamTo(promises.writeFile, path)
 
 export const constants = { F_OK: 0, R_OK: 4, W_OK: 2, X_OK: 1 }
 

@@ -22,6 +22,8 @@ while IFS= read -r file; do
     apps/ide/src/copilot/* | apps/ide/src/frc/terminal/*) ide=1 ;;
     # The Java language server runs on java-web; its test is in the ide group
     apps/ide/src/java/* | packages/vscode-java/*) ide=1 ;;
+    # The other extension builds use these shims too
+    packages/vscode-git/shims/*) ide=1 java=1 jb=1 tools=1 teams=1 ;;
     # test:git runs in the java group, git in the terminal in ide
     apps/ide/src/git/* | packages/vscode-git/*) ide=1 java=1 ;;
     # Helpers that the suites of every group use

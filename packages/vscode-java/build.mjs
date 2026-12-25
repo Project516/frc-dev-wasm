@@ -3,12 +3,12 @@
 // patches/<name>/ applied, bundled with Node's modules replaced by shims/, plus the resources of the released
 // vsix (the language server, schemas, snippets, webview pages). The language server's classes that patches/jdtls/
 // changes are recompiled with the JDK of a season, so fetch-deps runs first.
-import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { unzipSync, zipSync } from 'fflate'
 import { rolldown } from 'rolldown'
+import { checkout, download } from '../../scripts/pinned.mjs'
 import { WPILIB_YEARS } from '../runtime/src/years.ts'
 
 // The release of each extension: its repository and the commit of its tag, and the vsix to take resources from
@@ -84,23 +84,13 @@ const patchesOf = (name) => {
 }
 
 // A repository at a commit with only `paths` checked out and patches/<name>/ applied
-function checkout(name, repo, url, commit, paths) {
-  const git = (...args) => execFileSync('git', args, { cwd: repo, stdio: 'inherit' })
-  const head = fs.existsSync(path.join(repo, '.git')) ? execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim() : ''
-  if (head !== commit) {
-    fs.rmSync(repo, { recursive: true, force: true })
-    fs.mkdirSync(repo, { recursive: true })
-    git('init', '-q')
-    git('remote', 'add', 'origin', url)
-    git('fetch', '-q', '--depth', '1', '--filter=blob:none', 'origin', commit)
-  }
-  git('sparse-checkout', 'set', '--no-cone', ...paths)
-  git('checkout', '-q', '-f', commit)
-  for (const patch of patchesOf(name)) git('apply', patch)
+function patched(name, repo, url, commit, paths) {
+  checkout(repo, url, commit, paths)
+  for (const patch of patchesOf(name)) execFileSync('git', ['apply', patch], { cwd: repo, stdio: 'inherit' })
 }
 
 // The sources at the release commit. Project Manager's modules import each other through extension.bundle.ts, beside src.
-const sources = (name, repo) => checkout(name, repo, EXTENSIONS[name].repo, EXTENSIONS[name].commit, ['/src/', '/package.json', '/extension.bundle.ts'])
+const sources = (name, repo) => patched(name, repo, EXTENSIONS[name].repo, EXTENSIONS[name].commit, ['/src/', '/package.json', '/extension.bundle.ts'])
 
 const JDTLS_CORE = /^extension\/server\/plugins\/org\.eclipse\.jdt\.ls\.core_[^/]+\.jar$/
 const PLUGIN_JAR = /^extension\/server\/plugins\/[^/]+\.jar$/
@@ -127,7 +117,7 @@ function patchLanguageServer(files) {
   const patches = patchesOf('jdtls')
   const changed = [...new Set(patches.flatMap((patch) => [...fs.readFileSync(patch, 'utf8').matchAll(/^\+\+\+ b\/(.+\.java)$/gm)].map((m) => m[1])))]
   const repo = path.join(WORK, 'jdtls')
-  checkout('jdtls', repo, 'https://github.com/eclipse-jdtls/eclipse.jdt.ls.git', commit, changed.map((file) => `/${file}`))
+  patched('jdtls', repo, 'https://github.com/eclipse-jdtls/eclipse.jdt.ls.git', commit, changed.map((file) => `/${file}`))
 
   const work = path.join(WORK, 'jdtls-build')
   const plugins = path.join(work, 'plugins')
@@ -164,16 +154,7 @@ function patchLanguageServer(files) {
 }
 
 async function vsix({ version, vsix: url, vsixSha256 }, name) {
-  const file = path.join(WORK, `${name}-${version}.vsix`)
-  if (!fs.existsSync(file)) {
-    const res = await fetch(url)
-    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`)
-    fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()))
-  }
-  const bytes = fs.readFileSync(file)
-  const hash = createHash('sha256').update(bytes).digest('hex')
-  if (hash !== vsixSha256) throw new Error(`${file}: sha256 ${hash}, expected ${vsixSha256}`)
-  return unzipSync(bytes)
+  return unzipSync(await download(path.join(WORK, `${name}-${version}.vsix`), url, vsixSha256))
 }
 
 const shim = (file) => path.join(HERE, 'shims', file)

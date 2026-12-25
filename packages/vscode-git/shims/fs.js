@@ -2,6 +2,7 @@
 import { Buffer } from 'buffer'
 import { Readable } from 'readable-stream'
 import * as vscode from 'vscode'
+import { callback, decode } from './node-fs.js'
 
 const uri = (path) => vscode.Uri.file(String(path))
 
@@ -48,11 +49,6 @@ class Dirent {
   }
 }
 
-const decode = (bytes, options) => {
-  const encoding = typeof options === 'string' ? options : options?.encoding
-  return encoding ? Buffer.from(bytes).toString(encoding) : Buffer.from(bytes)
-}
-
 export const promises = {
   readFile: (path, options) => wrap(path, async () => decode(await vscode.workspace.fs.readFile(uri(path)), options)),
   writeFile: (path, data) => wrap(path, () => vscode.workspace.fs.writeFile(uri(path), typeof data === 'string' ? Buffer.from(data) : data)),
@@ -69,11 +65,6 @@ export const promises = {
   rename: (from, to) => wrap(from, () => vscode.workspace.fs.rename(uri(from), uri(to), { overwrite: true })),
   // No symbolic links in the browser workspace
   realpath: async (path) => String(path)
-}
-
-const callback = (operation) => (...args) => {
-  const done = args.pop()
-  operation(...args).then((result) => done(null, result), (error) => done(error))
 }
 
 export const readFile = callback(promises.readFile)

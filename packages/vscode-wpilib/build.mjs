@@ -3,12 +3,12 @@
 // applied, bundled with Node's modules replaced by shims/ and the modules that start processes replaced
 // by replacements/<year>/, plus the resources (templates, examples, webview pages) of the released vsix.
 // `--year <y>` limits it to one season.
-import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { unzipSync } from 'fflate'
 import { rolldown } from 'rolldown'
+import { checkout, download } from '../../scripts/pinned.mjs'
 import { WPILIB_YEARS } from '../runtime/src/years.ts'
 
 // The vscode-wpilib release of each season: version of its tag, commit and the sha256 of its vsix.
@@ -33,44 +33,23 @@ for (const year of years) if (!SEASONS[year]) throw new Error(`WPILib ${year} is
 
 // The sources at the season's commit with patches/<year>/ applied
 function sources(year, repo) {
-  const { commit } = SEASONS[year]
-  const git = (...args) => execFileSync('git', args, { cwd: repo, stdio: 'inherit' })
-  const head = fs.existsSync(path.join(repo, '.git')) ? execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim() : ''
-  if (head !== commit) {
-    fs.rmSync(repo, { recursive: true, force: true })
-    fs.mkdirSync(repo, { recursive: true })
-    git('init', '-q')
-    git('remote', 'add', 'origin', 'https://github.com/wpilibsuite/vscode-wpilib.git')
-    git('fetch', '-q', '--depth', '1', '--filter=blob:none', 'origin', commit)
-    git('sparse-checkout', 'set', '--no-cone', '/vscode-wpilib/src/')
-  }
-  git('checkout', '-q', '-f', commit)
+  checkout(repo, 'https://github.com/wpilibsuite/vscode-wpilib.git', SEASONS[year].commit, ['/vscode-wpilib/src/'])
   const patches = path.join(HERE, 'patches', year)
-  for (const patch of fs.readdirSync(patches).sort()) git('apply', path.join(patches, patch))
+  for (const patch of fs.readdirSync(patches).sort()) execFileSync('git', ['apply', path.join(patches, patch)], { cwd: repo, stdio: 'inherit' })
 }
 
 async function vsix({ version, vsixSha256 }) {
-  const file = path.join(WORK, `vscode-wpilib-${version}.vsix`)
-  if (!fs.existsSync(file)) {
-    const url = `https://github.com/wpilibsuite/vscode-wpilib/releases/download/v${version}/vscode-wpilib-${version}.vsix`
-    const res = await fetch(url)
-    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`)
-    fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()))
-  }
-  const bytes = fs.readFileSync(file)
-  const hash = createHash('sha256').update(bytes).digest('hex')
-  if (hash !== vsixSha256) throw new Error(`${file}: sha256 ${hash}, expected ${vsixSha256}`)
-  return unzipSync(bytes)
+  const url = `https://github.com/wpilibsuite/vscode-wpilib/releases/download/v${version}/vscode-wpilib-${version}.vsix`
+  return unzipSync(await download(path.join(WORK, `vscode-wpilib-${version}.vsix`), url, vsixSha256))
 }
 
 // What the browser needs from the vsix: no C++ resources, no compiled Node bundle
 const SKIP = [/^resources\/cpp\//, /^resources\/testing\//, /^out\//, /^i18n\//, /\.md$/, /^TODO\.txt$/, /^eslint\.config\.js$/]
 
 // Upstream modules that start processes, open sockets, need the C++ extension or set file modes, and the file of
-// replacements/<year>/ that stands in for each. builtintools.ts is only in 2026: 2027 has no tool launcher.
+// replacements/<year>/ that stands in for each.
 const REPLACED = {
   'executor.ts': 'executor.ts',
-  'builtintools.ts': 'builtintools.ts',
   'jdkdetector.ts': 'jdkdetector.ts',
   'logger.ts': 'logger.ts',
   'java/simulate.ts': 'simulate.ts',
@@ -85,19 +64,14 @@ const dep = (name) => path.join(HERE, 'node_modules', name)
 
 async function bundle(year, src, out) {
   const replacements = path.join(HERE, 'replacements', year)
-  // Swaps the replaced modules, and turns webpack's `!!raw-loader!<module>` into the module's text
+  // Swaps the replaced modules
   const replace = {
     name: 'frc-dev-wasm-replace',
     async resolveId(source, importer, options) {
-      if (source.startsWith('!!raw-loader!')) return { id: `\0raw:${path.join(HERE, 'node_modules', source.slice('!!raw-loader!'.length))}` }
       const resolved = await this.resolve(source, importer, { ...options, skipSelf: true })
       if (!resolved) return null
       const relative = path.relative(fs.realpathSync(src), resolved.id).split(path.sep).join('/')
       return REPLACED[relative] ? path.join(replacements, REPLACED[relative]) : null
-    },
-    load(id) {
-      if (id.startsWith('\0raw:')) return `export default ${JSON.stringify(fs.readFileSync(id.slice('\0raw:'.length), 'utf8'))}`
-      return null
     }
   }
   const alias = {
@@ -110,9 +84,6 @@ async function bundle(year, src, out) {
     fs: shim('fs.js'),
     child_process: shim('child_process.js'),
     net: shim('net.js'),
-    'node-fetch': shim('node-fetch.js'),
-    ncp: shim('ncp.js'),
-    mkdirp: shim('mkdirp.js'),
     'extract-zip': shim('extract-zip.js'),
     os: shim('os.js'),
     util: gitShim('small.js'),

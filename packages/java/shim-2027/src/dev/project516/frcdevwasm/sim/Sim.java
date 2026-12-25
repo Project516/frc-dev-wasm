@@ -38,10 +38,6 @@ public final class Sim {
     return true;
   }
 
-  public static boolean isInitialized() {
-    return initialized;
-  }
-
   /** Message types the page can send before the robot touches the device. */
   private static void registerWsTypes() {
     Ws.type("PWM", PwmData::ws);

@@ -163,8 +163,7 @@ export function createWpilibServices(host: FrcHost): FrcServices {
     onStatus(listener) {
       statusListeners.add(listener)
       return () => statusListeners.delete(listener)
-    },
-    nt
+    }
   }
   Object.assign(window, { [SIM_HOST_GLOBAL]: simHost, frcDevWasmNt4: nt })
   serveToolFiles(api, host.write)

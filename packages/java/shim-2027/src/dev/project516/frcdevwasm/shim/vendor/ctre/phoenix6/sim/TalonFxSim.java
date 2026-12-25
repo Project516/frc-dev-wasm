@@ -330,12 +330,6 @@ public final class TalonFxSim extends Device {
     }
   }
 
-  /** True while the request is a closed loop on the motor's sensor. */
-  public boolean isClosedLoop() {
-    return request.kind.ordinal() >= Kind.POSITION.ordinal()
-        && request.kind.ordinal() <= Kind.MOTION_MAGIC_VELOCITY.ordinal();
-  }
-
   /** Catches up to the HAL clock. */
   void sync() {
     sync(PhoenixSim.now());

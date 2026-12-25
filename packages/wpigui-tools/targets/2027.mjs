@@ -27,9 +27,6 @@ export const sourceDirs = [
 ];
 
 export const compileFlags = ['-std=c++23', '-Os', '-DNDEBUG', '-fwasm-exceptions', '--use-port=sdl3'];
-// SDL asks for a WebGL 1 context from its OpenGL ES 2 renderer.
-export const linkFlags = [];
-export const prejs = [];
 
 const W = 'wpiutil/src/main/native';
 const M = 'wpimath/src/main/native';

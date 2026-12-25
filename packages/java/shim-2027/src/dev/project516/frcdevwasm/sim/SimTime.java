@@ -26,11 +26,6 @@ public final class SimTime {
     return programStart;
   }
 
-  /** Microseconds since program start, the time base of NetworkTables and DataLog. */
-  public static long fpgaTime() {
-    return (now() - programStartTime()) / 1000;
-  }
-
   /** Sets the program start time to the current simulated time. */
   public static synchronized void restart() {
     programStart = now();

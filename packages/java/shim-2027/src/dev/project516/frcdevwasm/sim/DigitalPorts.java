@@ -61,10 +61,4 @@ public final class DigitalPorts {
   public static int remapMxpPwmChannel(int channel) {
     return channel < 14 ? channel - 10 : channel - 6;
   }
-
-  /** DIO channel of a DIO handle, or -1 if the handle is not a DIO handle. */
-  public static int digitalInputChannel(int handle) {
-    Port p = get(handle, Handles.DIO);
-    return p == null ? -1 : p.channel;
-  }
 }

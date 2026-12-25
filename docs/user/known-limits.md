@@ -4,9 +4,8 @@ What the browser IDE does not do yet, or does differently from the desktop WPILi
 
 ## Browsers
 
-- Use a Chromium browser: Chrome, Edge or a Chromebook. That is where it is tested.
-- Firefox: the workbench opens and the WPILib project creator works. Creating, building and simulating a project are not
-  tested there yet, so they may not work.
+- It should work in any modern browser. The automated tests run in Chromium, and it has been tried by hand in Firefox
+  and Ladybird.
 - Safari: creating, building and simulating a project, the tools and the Sim GUI work. Ctrl+Shift+P does not open the
   Command Palette there, F1 does. It has not been tested on a Mac yet.
 - **Open Folder** for a folder on your disk needs the File System Access API, which only Chromium browsers have.

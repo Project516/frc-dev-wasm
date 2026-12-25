@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FRC Dev: your FRC robot project in a browser tab</title>
+<title>FRC Dev WASM: your FRC robot project in a browser tab</title>
 <meta name="description" content="Edit, build, simulate and debug a WPILib Java robot project in a browser tab, with VS Code, a terminal, git and the Sim GUI. Nothing to install.">
 <link rel="canonical" href="https://about.frcdev.project516.dev/">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -41,7 +41,6 @@ nav a:first-child{font-weight:720;font-size:1.35rem;margin-right:auto}
 .hero .btn{margin-top:1.3rem}
 .stage{position:sticky;top:0;z-index:2;background:var(--bg);padding-bottom:.4rem}
 .frame{position:relative;overflow:hidden;overflow:clip;background:#181818;width:100%;height:min(50svh,100vw);margin-inline:auto}
-.cap{font-size:.95rem;padding:.4rem 1.25rem 0;text-align:center}
 .step{height:calc(var(--box) + var(--hold)*1svh);--box:calc(100svh - var(--stage,50svh))}
 .step>div{position:sticky;top:var(--stage,50svh);height:var(--box);padding:clamp(1rem,5svh,3rem) 1.25rem 0}
 @media (min-width:700px) and (orientation:landscape){
@@ -55,7 +54,6 @@ nav a:first-child{font-weight:720;font-size:1.35rem;margin-right:auto}
  .step>div{top:15svh;padding:0;display:grid;align-content:center}
 }
 #view{display:block;width:100%;height:100%}
-.addr{display:inline-block;margin-top:1rem;background:#fff;border:1.5px solid #8794a1;border-radius:14px;padding:.45rem .9rem;font-size:.95rem;font-weight:560;overflow-wrap:anywhere}
 /* inside */
 .inside{background:var(--ink);color:#fff;padding:clamp(5rem,13vw,10rem) 0}
 .inside h2{max-width:14em}
@@ -70,18 +68,17 @@ footer{background:var(--sun);padding:clamp(3.5rem,8vw,6.5rem) 0 clamp(2rem,4vw,3
 footer .wrap{display:flex;flex-wrap:wrap;gap:1.5rem 3rem;align-items:center;justify-content:space-between}
 footer p{flex-basis:100%;font-size:1rem;margin-top:2rem}
 @media(max-width:760px){nav a:not(:first-child):not(:last-child){display:none}.inside li,.limits .two{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:430px){.step .addr{font-size:.82rem;margin-top:.7rem;max-width:none}.step p{font-size:1.08rem}}
+@media(max-width:430px){.step p{font-size:1.08rem}}
 @media(max-width:340px){.step>div{padding-top:1rem}}
 @media(prefers-reduced-motion:reduce){.inside li{transition:none}}
 </style><noscript><style>#view{display:none}.frame{background:url(/film/hero.webp) center/cover}</style></noscript>
 </head><body>
 <header class="story" id="story">
-<nav><a href="#">FRC Dev</a><a href="#inside">What is inside</a><a href="#limits">Limits</a><a href="https://github.com/Project516/frc-dev-wasm">GitHub</a></nav>
+<nav><a href="#">FRC Dev WASM</a><a href="#inside">What is inside</a><a href="#limits">Limits</a><a href="https://github.com/Project516/frc-dev-wasm">GitHub</a></nav>
 <div class="grid">
 <div class="hero"><h1>Your FRC robot project, in a browser tab</h1><p>VS Code, WPILib, a terminal, git and a robot simulator. There is nothing to install.</p><a class="btn" href="https://frcdev.project516.dev/">Open the editor</a></div>
-<div class="stage" id="stage"><div class="frame" id="frame" aria-hidden="true"><canvas id="view"></canvas></div><p class="cap" id="cap">Recorded in FRC Dev</p></div>
+<div class="stage" id="stage"><div class="frame" id="frame" aria-hidden="true"><canvas id="view"></canvas></div></div>
 <div class="steps">
-<section class="step" data-s="link" style="--hold:80"><div><div><h2>Open your team&#39;s code from a link</h2><p>FRC Dev clones the repository and opens it. Put a link like this in your README.</p><p class="addr">frcdev.project516.dev/?github=your-team/robot</p></div></div></section>
 <section class="step" data-s="shell" style="--hold:130"><div><div><h2>Use a shell that works</h2><p>Pipes, loops and Tab completion all work. sort, uniq, wc and the rest of coreutils run inside the page, next to grep, find, sed, awk, jq and tar.</p></div></div></section>
 <section class="step" data-s="copilot" style="--hold:170"><div><div><h2>Ask Copilot to make the change</h2><p>In Agent mode, Copilot chat reads your project, edits the code and runs the build. You sign in with your own Copilot plan.</p></div></div></section>
 <section class="step" data-s="build" style="--hold:70"><div><div><h2>Build it with javac</h2><p>./gradlew build compiles your Java against the real WPILib jars. ./gradlew test runs your JUnit tests.</p></div></div></section>
@@ -99,9 +96,9 @@ footer p{flex-basis:100%;font-size:1rem;margin-top:2rem}
 <li><b>git</b><span>The real one, also built to WebAssembly.</span></li>
 <li><b>coreutils</b><span>The Rust version from uutils, behind a bash shell.</span></li>
 <li><b>Phoenix 6 devices</b><span>Many are simulated. Your browser downloads vendor libraries from the vendor.</span></li>
-<li><b>No build server</b><span>FRC Dev is a static site. One small proxy passes along git, sign-in and vendor downloads that browsers cannot fetch directly.</span></li>
+<li><b>No build server</b><span>FRC Dev WASM is a static site. One small proxy passes along git, sign-in and vendor downloads that browsers cannot fetch directly.</span></li>
 </ul></div></section>
-<section class="limits" id="limits"><div class="wrap"><h2>FRC Dev is in alpha</h2><div class="two"><div><h3>It cannot deploy to a robot yet</h3><p>Use the desktop WPILib tools for that. FRC Dev supports WPILib 2027 projects in Java.</p></div><div><h3>It works best in Chromium</h3><p>Use Chrome, Edge or a Chromebook. Safari mostly works. Firefox is not fully tested.</p></div><div><h3>Large projects need patience</h3><p>A large team project takes close to a minute to compile and uses more than 1 GB of memory.</p></div><div><h3>Projects stay in browser storage</h3><p>Clearing site data deletes them, so push to GitHub or export a zip.</p></div></div><a href="https://github.com/Project516/frc-dev-wasm/blob/master/docs/user/known-limits.md">Read all known limits</a></div></section>
+<section class="limits" id="limits"><div class="wrap"><h2>FRC Dev WASM is in alpha</h2><div class="two"><div><h3>It cannot deploy to a robot yet</h3><p>Use the desktop WPILib tools for that. FRC Dev WASM supports WPILib 2027 projects in Java.</p></div><div><h3>It runs in any modern browser</h3><p>Opening a folder from your disk is the one exception. That needs Chrome, Edge or a Chromebook.</p></div><div><h3>Large projects need patience</h3><p>A large team project takes close to a minute to compile and uses more than 1 GB of memory.</p></div><div><h3>Projects stay in browser storage</h3><p>Clearing site data deletes them, so push to GitHub or export a zip.</p></div></div><a href="https://github.com/Project516/frc-dev-wasm/blob/master/docs/user/known-limits.md">Read all known limits</a></div></section>
 </main>
-<footer><div class="wrap"><h2>Try it with an example project</h2><a class="btn" href="https://frcdev.project516.dev/">Open the editor</a><p>Free and open source under AGPL-3.0. FRC Dev is an independent project, not an official WPILib or FIRST product.</p></div></footer>
+<footer><div class="wrap"><h2>Try it with an example project</h2><a class="btn" href="https://frcdev.project516.dev/">Open the editor</a><p>Free and open source under AGPL-3.0. FRC Dev WASM is an independent project, not an official WPILib or FIRST product.</p></div></footer>
 <script src="/film.js"></script></body></html>

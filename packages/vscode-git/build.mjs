@@ -1,10 +1,10 @@
 // Builds VS Code's Git, Git Base and GitHub extensions for the browser into
 // apps/ide/public/runtime/vscode-git/<name>/: their sources at the commit of the workbench, bundled
 // with Node's modules replaced by shims/.
-import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { rolldown } from 'rolldown'
+import { checkout } from '../../scripts/pinned.mjs'
 
 const HERE = import.meta.dirname
 const ROOT = path.resolve(HERE, '..', '..')
@@ -17,23 +17,8 @@ const WORK = path.join(ROOT, '.cache', 'vscode-git')
 const REPO = path.join(WORK, 'vscode')
 const OUT = path.join(ROOT, 'apps', 'ide', 'public', 'runtime', 'vscode-git')
 
-const git = (...args) => execFileSync('git', args, { cwd: REPO, stdio: 'inherit' })
+checkout(REPO, 'https://github.com/microsoft/vscode.git', VSCODE_COMMIT, ['/extensions/git/', '/extensions/git-base/', '/extensions/github/', '/extensions/tsconfig.base.json'])
 
-function sources() {
-  const head = fs.existsSync(path.join(REPO, '.git')) ? execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim() : ''
-  if (head !== VSCODE_COMMIT) {
-    fs.rmSync(REPO, { recursive: true, force: true })
-    fs.mkdirSync(REPO, { recursive: true })
-    git('init', '-q')
-    git('remote', 'add', 'origin', 'https://github.com/microsoft/vscode.git')
-    git('fetch', '-q', '--depth', '1', '--filter=blob:none', 'origin', VSCODE_COMMIT)
-  }
-  // Files are downloaded as the checkout needs them
-  git('sparse-checkout', 'set', '--no-cone', '/extensions/git/', '/extensions/git-base/', '/extensions/github/', '/extensions/tsconfig.base.json')
-  git('checkout', '-q', VSCODE_COMMIT)
-}
-
-sources()
 const shim = (name) => path.join(HERE, 'shims', name)
 const dep = (name) => path.join(HERE, 'node_modules', name)
 const alias = {

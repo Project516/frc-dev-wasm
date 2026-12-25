@@ -1,4 +1,4 @@
-// The glob calls of the WPILib extension: a pattern under `cwd`, files only, relative results
+// Pattern matching and the directory walk for the glob of fs-promises.js
 import path from 'path-browserify'
 import { promises as fs } from './fs.js'
 
@@ -34,13 +34,4 @@ export async function walk(root, dir, out) {
     if ((await fs.stat(path.join(root, rel))).isDirectory()) await walk(root, rel, out)
     else out.push(rel)
   }
-}
-
-export default function glob(pattern, options, done) {
-  const re = toRegExp(pattern)
-  const files = []
-  walk(options.cwd, '', files).then(
-    () => done(null, files.filter((f) => re.test(f))),
-    (error) => done(error)
-  )
 }

@@ -2,8 +2,8 @@
 // by the site, with its file list known up front, so it also answers the synchronous calls. Everything
 // else is the workbench file system, which has no synchronous calls.
 import { Buffer } from 'buffer'
-import { Writable } from 'readable-stream'
 import * as vscode from 'vscode'
+import { callback, decode, existsFrom, nodeError, wrap, writeStreamTo } from '../../vscode-git/shims/node-fs.js'
 
 let extension = { root: '/extension/', base: '', files: new Set(), dirs: new Set() }
 
@@ -18,21 +18,7 @@ const normalize = (path) => String(path).replace(/\/+$/, '') || '/'
 const inExtension = (path) => normalize(path) === extension.root.slice(0, -1) || normalize(path).startsWith(extension.root)
 const relative = (path) => normalize(path).slice(extension.root.length)
 
-function nodeError(code, path, message = code) {
-  return Object.assign(new Error(`${code}: ${message}, '${path}'`), { code, path: String(path) })
-}
-
-function toNodeError(error, path) {
-  if (error?.code && typeof error.code === 'string' && error.code.startsWith('E')) return error
-  const code =
-    error instanceof vscode.FileSystemError
-      ? { FileNotFound: 'ENOENT', FileExists: 'EEXIST', FileNotADirectory: 'ENOTDIR', FileIsADirectory: 'EISDIR', NoPermissions: 'EACCES' }[error.code] ?? 'EIO'
-      : 'EIO'
-  return nodeError(code, path, error?.message)
-}
-
 const uri = (path) => vscode.Uri.file(String(path))
-const wrap = (path, work) => Promise.resolve().then(work).catch((error) => Promise.reject(toNodeError(error, path)))
 
 class Stats {
   constructor(type, size = 0, mtime = 0) {
@@ -73,11 +59,6 @@ function extensionList(path) {
 
 const readOnly = (path) => Promise.reject(nodeError('EROFS', path, 'read-only file system'))
 
-const decode = (bytes, options) => {
-  const encoding = typeof options === 'string' ? options : options?.encoding
-  return encoding ? Buffer.from(bytes).toString(encoding) : Buffer.from(bytes)
-}
-
 async function readBytes(path) {
   if (!inExtension(path)) return vscode.workspace.fs.readFile(uri(path))
   extensionStat(path)
@@ -108,16 +89,6 @@ export const promises = {
   chmod: async () => undefined
 }
 
-const callback =
-  (operation) =>
-  (...args) => {
-    const done = args.pop()
-    operation(...args).then(
-      (result) => done(null, result),
-      (error) => done(error)
-    )
-  }
-
 export const readFile = callback(promises.readFile)
 export const writeFile = callback(promises.writeFile)
 export const copyFile = callback(promises.copyFile)
@@ -129,18 +100,7 @@ export const unlink = callback(promises.unlink)
 export const rename = callback(promises.rename)
 export const chmod = callback(promises.chmod)
 
-// Node's fs.exists calls back with the answer only; util.promisify knows it by this symbol
-export function exists(path, done) {
-  promises.stat(path).then(
-    () => done(true),
-    () => done(false)
-  )
-}
-exists[Symbol.for('nodejs.util.promisify.custom')] = (path) =>
-  promises.stat(path).then(
-    () => true,
-    () => false
-  )
+export const exists = existsFrom(promises.stat)
 
 export function existsSync(path) {
   if (!inExtension(path)) return false
@@ -163,20 +123,7 @@ export function readFileSync(path) {
   throw nodeError('ENOSYS', path, 'synchronous reads are not available in the browser')
 }
 
-// Collects the bytes and writes them when the stream ends
-export function createWriteStream(path) {
-  const chunks = []
-  const stream = new Writable({
-    write(chunk, _encoding, next) {
-      chunks.push(Buffer.from(chunk))
-      next()
-    },
-    final(done) {
-      promises.writeFile(path, Buffer.concat(chunks)).then(() => done(), done)
-    }
-  })
-  return stream
-}
+export const createWriteStream = (path) => writeStreamTo(promises.writeFile, path)
 
 export const constants = { S_IXUSR: 0o100, S_IXGRP: 0o10, S_IXOTH: 0o1, F_OK: 0, R_OK: 4, W_OK: 2, X_OK: 1 }
 

@@ -29,6 +29,11 @@ auto-merge enabled so the change lands and deploys once CI passes. Shallow prefi
 push branches, open pull requests, and enable auto-merge, because a pull request opened with the workflow's own token
 runs no CI.
 
+## About site
+
+`.github/workflows/deploy-about.yml` deploys `apps/about` to about.frcdev.project516.dev when it changes on `master`.
+It does not wait for a release, so describe only what the released IDE does.
+
 ## CI build cache
 
 The suites need the built runtime, which takes a long time to build from nothing. CI caches `.cache` and

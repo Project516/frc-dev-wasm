@@ -14,8 +14,8 @@ ide=0 java=0 jb=0 tools=0 teams=0
 while IFS= read -r file; do
   [ -n "$file" ] || continue
   case "$file" in
-    # Text only, or tested by the checks job
-    *.md | docs/* | LICENSE | renovate.json | packages/proxy/*) ;;
+    # Text only, tested by the checks job, or not part of the IDE
+    *.md | docs/* | LICENSE | renovate.json | packages/proxy/* | apps/about/*) ;;
     # Run by hand, not in CI (scripts/ci-suites.sh)
     apps/ide/tests/junitTeam.mjs | packages/runtime/test/*) ;;
     # The IDE alone: the workbench, its git, terminal and Copilot, the tools

@@ -12,6 +12,8 @@ WPILib 2027 pre-release.
 
 ## Using it
 
+See what it does at [about.frcdev.project516.dev](https://about.frcdev.project516.dev).
+
 Open [frcdev.project516.dev](https://frcdev.project516.dev) in a Chromium browser (Chrome, Edge or a Chromebook). It opens a VS Code workbench with the WPILib
 extension. From the command palette (Ctrl+Shift+P):
 
@@ -89,6 +91,7 @@ GNU Affero General Public License v3.0, see [LICENSE](LICENSE).
   [just-bash](https://github.com/vercel-labs/just-bash) (Apache-2.0).
 - Source Control and the Clone from GitHub commands are VS Code's own Git, Git Base and GitHub extensions (MIT),
   bundled for the browser at build time.
+- The about site uses the [Figtree](https://github.com/erikdkennedy/figtree) font (OFL-1.1).
 - The WPILib commands, project creator and vendor dependency view are
   [vscode-wpilib](https://github.com/wpilibsuite/vscode-wpilib) (BSD-3-Clause), the release each season's
   installer ships, built for the browser with small patches in `packages/vscode-wpilib/patches`.

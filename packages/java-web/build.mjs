@@ -8,7 +8,7 @@ import path from 'node:path'
 
 // Built from source because npm does not serve the releases after 0.1.3
 const REPO = 'https://github.com/Project516/java-web.git'
-const COMMIT = '139ebe76020ac16b091417e784a5e4df9094af69'
+const COMMIT = '77f363235c6e71800693b648438ed76028eed419'
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..')
 const OUT = path.join(ROOT, 'apps', 'ide', 'public', 'runtime', 'java-web')

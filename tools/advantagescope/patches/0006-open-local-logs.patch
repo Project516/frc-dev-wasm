@@ -1,75 +1,92 @@
 Open log files from the local disk, by file picker or drag and drop.
-Lite only lists logs a server provides, and its drop handler needs Electron.
+Upstream only does this in the Driver Station build; Lite lists the logs a server provides.
 
 --- a/src/hub/hub.ts
 +++ b/src/hub/hub.ts
-@@ -519,7 +519,9 @@ document.addEventListener("drop", (event) => {
-   event.preventDefault();
-   event.stopPropagation();
- 
--  if (event.dataTransfer) {
-+  if (event.dataTransfer && window.platform === "lite") {
-+    window.sendMainMessage("open-local-files", Array.from(event.dataTransfer.files));
-+  } else if (event.dataTransfer) {
-     let files: string[] = [];
-     for (const file of event.dataTransfer.files) {
-       files.push(window.electron.getFilePath(file));
+@@ -540,7 +540,7 @@ document.addEventListener("drop", (event) => {
+       if (files.length > 0) {
+         window.sendMainMessage("open-files-request", { files: files });
+       }
+-    } else if (DISTRIBUTION === Distribution.LiteDS) {
++    } else {
+       let files: File[] = Array.from(event.dataTransfer.files);
+       if (files.length > 0) {
+         window.sendMainMessage("open-files-request", { files: files });
 --- a/src/main/lite/main.ts
 +++ b/src/main/lite/main.ts
-@@ -74,6 +74,24 @@ let popupMenu = new TinyPopupMenu();
- let assetsPromise: Promise<AdvantageScopeAssets>;
- let downloadInterval: number | null = null;
- let popupRequiresForceClose = false;
-+const localFiles = new Map<string, File>();
-+
-+/** Opens log files chosen or dropped by the user. */
-+function openLocalFiles(files: File[]) {
-+  if (files.length === 0) return;
-+  files.forEach((file) => localFiles.set(file.name, file));
-+  sendMessage(hubPort, "open-files", { files: files.map((file) => file.name), merge: false });
-+}
-+
+@@ -331,6 +331,16 @@ function closePopupWindow(forceClose = false) {
+   }
+ }
+ 
 +/** Shows a file picker for local logs. */
 +function pickLocalFiles() {
 +  const input = document.createElement("input");
 +  input.type = "file";
 +  input.multiple = true;
-+  input.accept = ".wpilog,.rlog,.dslog,.dsevents,.csv,.log";
-+  input.onchange = () => openLocalFiles(Array.from(input.files ?? []));
++  input.accept = ".wpilog,.wpilogxz,.rlog,.dslog,.dsevents,.csv,.log";
++  input.onchange = () => handleHubMessage({ name: "open-files-request", data: { files: Array.from(input.files ?? []) } });
 +  input.click();
 +}
- let isReloading = false;
- 
- // Set up locale
-@@ -427,6 +445,10 @@ async function handleHubMessage(message: NamedMessage) {
-       sendMessage(hubPort, "open-files", { files: message.data.files, merge: false });
++
+ /** Clears any "log" URL query parameters without reloading the page. */
+ function clearLogUrlParams() {
+   const url = new URL(window.location.href);
+@@ -605,7 +615,7 @@ async function handleHubMessage(message: NamedMessage) {
        break;
  
-+    case "open-local-files":
-+      openLocalFiles(message.data);
-+      break;
-+
-     case "alert":
-     case "error":
-       window.alert(message.data.content);
-@@ -521,8 +543,14 @@ async function handleHubMessage(message: NamedMessage) {
-         let prefsRaw = localStorage.getItem(LocalStorageKeys.PREFS);
-         if (prefsRaw !== null) mergePreferences(prefs, JSON.parse(prefsRaw));
+     case "open-files-request":
+-      if (DISTRIBUTION === Distribution.LiteDS) {
++      {
+         const files: File[] = message.data.files;
+         if (files.length === 0) break;
  
--        let response = await fetch(`logs/${encodeURIComponent(path)}?folder=${encodeURIComponent(prefs.remotePath)}`);
--        let buffer = await response.arrayBuffer();
-+        const localFile = localFiles.get(path);
-+        let buffer: ArrayBuffer;
-+        if (localFile !== undefined) {
-+          buffer = await localFile.arrayBuffer();
-+        } else {
-+          let response = await fetch(`logs/${encodeURIComponent(path)}?folder=${encodeURIComponent(prefs.remotePath)}`);
-+          buffer = await response.arrayBuffer();
-+        }
-         let array = new Uint8Array(buffer);
-         let error: string | null = null;
-         if (extension === "wpilogxz") {
-@@ -696,6 +724,12 @@ async function handleHubMessage(message: NamedMessage) {
+@@ -627,7 +637,7 @@ async function handleHubMessage(message: NamedMessage) {
+           }
+         }
+ 
+-        if (!allDsLogs) {
++        if (DISTRIBUTION === Distribution.LiteDS && !allDsLogs) {
+           window.alert(t("main.logs.nonDsLogLiteDs"));
+           break;
+         }
+@@ -752,7 +762,7 @@ async function handleHubMessage(message: NamedMessage) {
+         const uuid: string = message.data.uuid;
+         const path: string = message.data.path;
+ 
+-        if (localFiles.has(path)) {
++        if (DISTRIBUTION === Distribution.LiteDS && localFiles.has(path)) {
+           const file = localFiles.get(path)!;
+           localFiles.delete(path);
+           try {
+@@ -788,15 +798,18 @@ async function handleHubMessage(message: NamedMessage) {
+ 
+         let response: Response;
+         try {
+-          response = await fetch(
+-            new URL(
+-              `logs/${encodeURIComponent(path)}?folder=${encodeURIComponent(prefs.remotePath)}`,
+-              window.location.href
+-            ),
+-            {
+-              cache: "no-store"
+-            }
+-          );
++          const localFile = localFiles.get(path);
++          response = localFile
++            ? new Response(localFile)
++            : await fetch(
++                new URL(
++                  `logs/${encodeURIComponent(path)}?folder=${encodeURIComponent(prefs.remotePath)}`,
++                  window.location.href
++                ),
++                {
++                  cache: "no-store"
++                }
++              );
+         } catch (e) {
+           sendMessage(hubPort, "historical-data", {
+             files: [null],
+@@ -1044,6 +1057,12 @@ async function handleHubMessage(message: NamedMessage) {
                      openDownload();
                    }
                  },

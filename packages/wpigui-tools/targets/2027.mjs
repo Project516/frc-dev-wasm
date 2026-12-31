@@ -5,7 +5,7 @@
 // Apps sit on the libraries below. Adding another tool means adding an app
 // entry and any libraries it needs.
 
-export const WPILIB_VERSION = '2027.1-1.0-beta';
+export const WPILIB_VERSION = '2027.1-1.1-beta';
 
 // Directories of allwpilib that are copied and patched.
 export const sourceDirs = [

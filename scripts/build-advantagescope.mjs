@@ -13,7 +13,7 @@ const PATCHES = path.join(ROOT, 'tools', 'advantagescope', 'patches');
 const OUT = path.join(ROOT, 'apps', 'ide', 'public', 'runtime', 'tools', 'advantagescope');
 
 const REPO = 'https://github.com/Mechanical-Advantage/AdvantageScope.git';
-const COMMIT = '3920f33e276081f9545869a6bffe69f095390daa'; // v27.0.0-beta-1
+const COMMIT = '4d3a53d138fb60f26f6543ca45bd9092c64a1147'; // v27.0.0-beta-2
 const EMSCRIPTEN_VERSION = '7.0.1';
 const EMSDK = path.join(CACHE, `emsdk-${EMSCRIPTEN_VERSION}`);
 
@@ -89,7 +89,7 @@ function emscriptenEnv() {
 }
 
 function compileWasm() {
-  if (fs.existsSync(inSrc('lite', 'static', 'bundles', 'wpilogIndexer.wasm'))) return;
+  if (fs.existsSync(inSrc('bundles', 'wpilogIndexer.wasm'))) return;
   let env = emscriptenEnv();
   if (!env) {
     if (!fs.existsSync(EMSDK)) run('git', ['clone', '-q', '--depth', '1', 'https://github.com/emscripten-core/emsdk.git', EMSDK]);
@@ -141,27 +141,31 @@ function injectShim(file, shimPath) {
 
 function assemble(hash) {
   fs.rmSync(OUT, { recursive: true, force: true });
-  const staticDir = inSrc('lite', 'static');
-  fs.cpSync(staticDir, OUT, {
+  const dist = inSrc('lite', 'dist');
+  // Everything but index.html, build.json and the assets is in a folder named after the build
+  const { buildId } = JSON.parse(fs.readFileSync(path.join(dist, 'build.json'), 'utf8'));
+  const versionDir = path.join('v', buildId);
+  fs.cpSync(dist, OUT, {
     recursive: true,
     dereference: true,
     filter: (file) => {
-      const rel = path.relative(staticDir, file);
-      return rel !== 'docs' && rel !== 'bundledAssets' && !rel.endsWith('.map');
+      const rel = path.relative(dist, file);
+      return rel !== path.join(versionDir, 'docs') && rel !== 'bundledAssets' && !rel.endsWith('.map');
     },
   });
   // FTC assets are large and unused by an FRC tool.
-  fs.cpSync(path.join(staticDir, 'bundledAssets'), path.join(OUT, 'assets'), {
+  fs.cpSync(inSrc('lite', 'bundledAssets'), path.join(OUT, 'assets'), {
     recursive: true,
     filter: (file) => !path.basename(file).includes('FTC'),
   });
   fs.writeFileSync(path.join(OUT, 'assets', 'index.json'), assetIndex(path.join(OUT, 'assets')));
   fs.writeFileSync(path.join(OUT, 'logs'), '[]');
-  fs.mkdirSync(path.join(OUT, 'docs', 'build'), { recursive: true });
-  fs.writeFileSync(path.join(OUT, 'docs', 'build', 'index.html'), DOCS_STUB);
+  fs.mkdirSync(path.join(OUT, versionDir, 'docs', 'build'), { recursive: true });
+  fs.writeFileSync(path.join(OUT, versionDir, 'docs', 'build', 'index.html'), DOCS_STUB);
   // The NT4 client runs in the hub frame, so it needs the shim too.
+  // In index.html it stands before <base>, so it resolves against the page.
   injectShim(path.join(OUT, 'index.html'), '../../nt4-socket-shim.js');
-  injectShim(path.join(OUT, 'www', 'hub.html'), '../../../nt4-socket-shim.js');
+  injectShim(path.join(OUT, versionDir, 'www', 'hub.html'), '../../../../../nt4-socket-shim.js');
   fs.writeFileSync(path.join(OUT, '.frc-built'), hash);
 }
 
@@ -176,8 +180,9 @@ function main() {
   install();
   prepareAssets();
   if (readIfExists(inSrc('.frc-built')) !== hash) {
-    compile();
+    // rolldown stages the wasm files into lite/dist
     compileWasm();
+    compile();
     fs.writeFileSync(inSrc('.frc-built'), hash);
   }
   assemble(hash);

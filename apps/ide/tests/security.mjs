@@ -8,7 +8,8 @@ import { createServer } from 'vite'
 import { gitContributions } from '../src/git/manifest.ts'
 import { plainText } from '../src/plainText.ts'
 
-const source = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8')
+const SRC = new URL('../src/', import.meta.url)
+const source = (path) => readFileSync(new URL(path, SRC), 'utf8')
 
 // The pattern of VS Code's parseLinkedText for a link in a notification
 const LINK = /\[([^\]]+)\]\(((?:https?:\/\/|command:|file:)[^)\s]+)(?: (["'])(.+?)\3)?\)/i
@@ -34,7 +35,7 @@ const SAFE_MESSAGES = [
   "git/controller.ts: had ? 'Signed out of GitHub' : 'No GitHub token is stored'"
 ]
 
-function sourceFiles(dir = new URL('../src/', import.meta.url)) {
+function sourceFiles(dir = SRC) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const url = new URL(entry.name + (entry.isDirectory() ? '/' : ''), dir)
     return entry.isDirectory() ? sourceFiles(url) : /\.tsx?$/.test(entry.name) ? [url] : []
@@ -45,7 +46,7 @@ function sourceFiles(dir = new URL('../src/', import.meta.url)) {
 test('every notification built from variables goes through plainText', () => {
   const unchecked = []
   for (const url of sourceFiles()) {
-    const file = url.pathname.slice(url.pathname.indexOf('/src/') + 5)
+    const file = url.pathname.slice(SRC.pathname.length)
     const text = readFileSync(url, 'utf8')
     for (const call of text.matchAll(/\.show(?:Error|Warning|Information)Message\(\s*([^\n]*)/g)) {
       const message = call[1]

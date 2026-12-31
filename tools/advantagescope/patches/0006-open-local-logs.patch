@@ -16,7 +16,7 @@ Lite only lists logs a server provides, and its drop handler needs Electron.
        files.push(window.electron.getFilePath(file));
 --- a/src/main/lite/main.ts
 +++ b/src/main/lite/main.ts
-@@ -74,6 +74,24 @@ let popupMenu = new TinyPopupMenu();
+@@ -74,6 +74,29 @@ let popupMenu = new TinyPopupMenu();
  let assetsPromise: Promise<AdvantageScopeAssets>;
  let downloadInterval: number | null = null;
  let popupRequiresForceClose = false;
@@ -25,8 +25,13 @@ Lite only lists logs a server provides, and its drop handler needs Electron.
 +/** Opens log files chosen or dropped by the user. */
 +function openLocalFiles(files: File[]) {
 +  if (files.length === 0) return;
++  localFiles.clear();
 +  files.forEach((file) => localFiles.set(file.name, file));
-+  sendMessage(hubPort, "open-files", { files: files.map((file) => file.name), merge: false });
++  // A .dslog opens together with its .dsevents
++  const names = files
++    .map((file) => file.name)
++    .filter((name) => !name.endsWith(".dsevents") || !localFiles.has(name.slice(0, -8) + "dslog"));
++  sendMessage(hubPort, "open-files", { files: names, merge: false });
 +}
 +
 +/** Shows a file picker for local logs. */
@@ -41,7 +46,7 @@ Lite only lists logs a server provides, and its drop handler needs Electron.
  let isReloading = false;
  
  // Set up locale
-@@ -427,6 +445,10 @@ async function handleHubMessage(message: NamedMessage) {
+@@ -427,6 +450,10 @@ async function handleHubMessage(message: NamedMessage) {
        sendMessage(hubPort, "open-files", { files: message.data.files, merge: false });
        break;
  
@@ -52,7 +57,32 @@ Lite only lists logs a server provides, and its drop handler needs Electron.
      case "alert":
      case "error":
        window.alert(message.data.content);
-@@ -521,8 +543,14 @@ async function handleHubMessage(message: NamedMessage) {
+@@ -507,6 +534,24 @@ async function handleHubMessage(message: NamedMessage) {
+         const uuid: string = message.data.uuid;
+         const path: string = message.data.path;
+ 
++        // The worker expects [dslog, dsevents], and the hub asks for the .dslog of a lone .dsevents
++        if (path.endsWith(".dslog")) {
++          const files = await Promise.all(
++            [path, path.slice(0, -5) + "dsevents"].map(
++              (name) =>
++                localFiles
++                  .get(name)
++                  ?.arrayBuffer()
++                  .then(
++                    (buffer) => new Uint8Array(buffer),
++                    () => null
++                  ) ?? null
++            )
++          );
++          sendMessage(hubPort, "historical-data", { files: files, error: null, uuid: uuid });
++          break;
++        }
++
+         let extension = path.split(".").pop();
+         if (extension === "hoot" || extension === "revlog") {
+           sendMessage(hubPort, "historical-data", {
+@@ -521,8 +566,14 @@ async function handleHubMessage(message: NamedMessage) {
          let prefsRaw = localStorage.getItem(LocalStorageKeys.PREFS);
          if (prefsRaw !== null) mergePreferences(prefs, JSON.parse(prefsRaw));
  
@@ -69,7 +99,7 @@ Lite only lists logs a server provides, and its drop handler needs Electron.
          let array = new Uint8Array(buffer);
          let error: string | null = null;
          if (extension === "wpilogxz") {
-@@ -696,6 +724,12 @@ async function handleHubMessage(message: NamedMessage) {
+@@ -696,6 +747,12 @@ async function handleHubMessage(message: NamedMessage) {
                      openDownload();
                    }
                  },

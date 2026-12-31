@@ -10,7 +10,7 @@ export const EMSDK_VERSION = '6.0.10';
 
 // The allwpilib tag of each season, and where its work files go in .cache.
 export const SEASONS = {
-  2027: { tag: 'v2027.1-1.0-beta', work: '2027' },
+  2027: { tag: 'v2027.1-1.1-beta', work: '2027' },
 };
 
 const EMSDK_DIR = path.join(CACHE, `emsdk-${EMSDK_VERSION}`);

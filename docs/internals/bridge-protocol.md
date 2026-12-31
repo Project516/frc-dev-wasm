@@ -48,7 +48,7 @@ Examples:
 
 ## Changes in WPILib 2027
 
-The shim follows halsim_ws_core at `v2027.1-1.0-beta`, which changes these keys of
+The shim follows halsim_ws_core at `v2027.1-1.1-beta`, which changes these keys of
 the format above. Everything not listed here is unchanged.
 
 - Removed devices: `Accel`, `AO`, `Relay` and `dPWM`. `DIO` has no `<pulse_length`.

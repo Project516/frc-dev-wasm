@@ -180,7 +180,7 @@ try {
   await page.evaluate(async () => {
     const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('frc-dev-wasm-files')).getDirectoryHandle('workspace')
     const writable = await (await dir.getFileHandle('build.gradle', { create: true })).createWritable()
-    await writable.write('plugins {\n    id "java"\n    id "org.wpilib.GradleRIO" version "2027.1-1.0-beta"\n}\n')
+    await writable.write('plugins {\n    id "java"\n    id "org.wpilib.GradleRIO" version "2027.1-1.1-beta"\n}\n')
     await writable.close()
   })
   await ask('And the next step?')

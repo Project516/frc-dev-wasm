@@ -334,7 +334,7 @@ public class Robot extends TimedRobot {
 // A project with the stock template's test lines, and tests that pass, fail, are skipped, print, call the HAL and nest.
 const JUNIT_BUILD_GRADLE = (mockito: string, jupiter: string) => `plugins {
     id "java"
-    id "org.wpilib.GradleRIO" version "2027.1-1.0-beta"
+    id "org.wpilib.GradleRIO" version "2027.1-1.1-beta"
 }
 def ROBOT_MAIN_CLASS = "frc.robot.Main"
 dependencies {

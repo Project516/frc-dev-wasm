@@ -1,18 +1,14 @@
-Read the asset index from assets/index.json and build asset URLs from the page directory.
-A static host cannot serve both a file named assets and a directory assets/,
-and the page URL ends in index.html.
+Read the asset index from assets/index.json.
+A static host cannot serve both a file named assets and a directory assets/.
 
 --- a/src/main/lite/assetLoader.ts
 +++ b/src/main/lite/assetLoader.ts
-@@ -19,9 +19,9 @@
+@@ -19,7 +19,7 @@ export async function loadAssets(): Promise<AdvantageScopeAssets> {
    };
  
    // Request asset index
--  let response = await fetch("assets");
-+  let response = await fetch("assets/index.json");
+-  let response = await fetch(new URL("assets", window.location.href), { cache: "no-store" });
++  let response = await fetch(new URL("assets/index.json", window.location.href), { cache: "no-store" });
    let assetIndex = await response.json();
--  let currentPath = window.location.pathname;
-+  let currentPath = window.location.pathname.replace(/[^/]*$/, "");
+   let assetBasePath = new URL("assets/", window.location.href).pathname;
  
-   // Filter and sort index
-   let configPaths = Object.keys(assetIndex)

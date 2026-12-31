@@ -73,7 +73,7 @@ Upstream only does this in the Driver Station build; Lite lists the logs a serve
 -          );
 +          const localFile = localFiles.get(path);
 +          response = localFile
-+            ? new Response(localFile)
++            ? new Response(await localFile.arrayBuffer())
 +            : await fetch(
 +                new URL(
 +                  `logs/${encodeURIComponent(path)}?folder=${encodeURIComponent(prefs.remotePath)}`,

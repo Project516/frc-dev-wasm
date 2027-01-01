@@ -14,9 +14,9 @@ import { WPILIB_YEARS } from '../runtime/src/years.ts'
 // The vscode-wpilib release of each season: version of its tag, commit and the sha256 of its vsix.
 const SEASONS = {
   2027: {
-    version: '2027.1.1-beta-1',
-    commit: 'a12a671108b2c6d75a4ba50bde9ee5a04052b116',
-    vsixSha256: 'af4ce0bb1f6999323390034d45d356bf10de3746a00194c81a922977b664da7a',
+    version: '2027.1.1-beta-2',
+    commit: 'b3ba215148631d02ae2f87bbd36f4626e3f9d9c6',
+    vsixSha256: '1083b6f7426e8e26562f55b6f9204d1c95b52067251e054cbf178273a86cb42d',
     // Node's newer forms of modules, which the 2027 extension imports
     shims: { 'fs/promises': 'fs-promises.js' },
     // Downloads use the global fetch, not node-fetch

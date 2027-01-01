@@ -26,7 +26,7 @@ const LOMBOK = central('org.projectlombok', 'lombok', '1.18.48');
 const SEASONS = {
   // The next season, in pre-release
   2027() {
-    const version = '2027.1-1.0-beta';
+    const version = '2027.1-1.1-beta';
     const wpi = (name) => ({ repo: FRC_MAVEN, group: `org.wpilib.${name}`, artifact: `${name}-java`, version, sources: true });
     const wpilibj = (artifact) => ({ repo: FRC_MAVEN, group: 'org.wpilib.wpilibj', artifact, version });
     return {
@@ -69,7 +69,7 @@ const SEASONS = {
         sha256: '52381ef1422bca756c7249e197084ffcfacb704c63212ceb464faf5219f61398',
       },
       // vscode-wpilib numbers its releases apart from WPILib since the 2027 beta
-      vscodeWpilibTag: 'v2027.1.1-beta-1',
+      vscodeWpilibTag: 'v2027.1.1-beta-2',
       projectTemplates: /^(java|javaromi|javaxrp|shared)\/|^version\.txt$/,
       projectVendordeps: ['apriltag/AprilTag.json', 'cameraserver/CameraServer.json', 'commandsv2/CommandsV2.json', 'commandsv3/CommandsV3.json', 'romiVendordep/RomiVendordep.json', 'xrpVendordep/XRPVendordep.json'],
     };
